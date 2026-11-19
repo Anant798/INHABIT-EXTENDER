@@ -1,0 +1,13 @@
+{
+  "name": "inhabit-command-bus",
+  "version": "0.1.0",
+  "description": "Relay server: voice and the tablet page send commands here, Unreal applies them.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

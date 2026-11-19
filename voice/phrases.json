@@ -1,0 +1,13 @@
+[
+  { "phrase": "change the tap", "category": "tap", "value": "B" },
+  { "phrase": "show the other tap", "category": "tap", "value": "B" },
+  { "phrase": "first tap option", "category": "tap", "value": "A" },
+  { "phrase": "change the commode", "category": "commode", "value": "B" },
+  { "phrase": "change the washbasin", "category": "washbasin", "value": "B" },
+  { "phrase": "change the showerhead", "category": "showerhead", "value": "B" },
+  { "phrase": "show grey tiles", "category": "walltile", "value": "Grey" },
+  { "phrase": "show beige tiles", "category": "walltile", "value": "Beige" },
+  { "phrase": "warmer lights", "category": "lighting", "value": "Warm" },
+  { "phrase": "daylight lighting", "category": "lighting", "value": "Daylight" },
+  { "phrase": "brighter lights", "category": "lighting", "value": "Daylight" }
+]

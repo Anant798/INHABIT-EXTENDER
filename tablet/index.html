@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Inhabit — Bathroom Controls</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; background: #15181c; color: #f2f2f2; }
+  header { padding: 20px 24px 8px; }
+  h1 { font-size: 20px; margin: 0; }
+  #status { font-size: 13px; color: #9aa0a6; margin-top: 4px; }
+  #status.connected { color: #5bd68a; }
+  section { padding: 12px 24px; }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: #9aa0a6; margin: 0 0 10px; }
+  .options { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+  button.option {
+    flex: 1; min-width: 140px; padding: 18px; font-size: 16px; border-radius: 10px;
+    border: 2px solid #333; background: #1f232a; color: #f2f2f2; cursor: pointer;
+  }
+  button.option.selected { border-color: #5b8cff; background: #253154; }
+  button.option:active { transform: scale(0.98); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bathroom Controls</h1>
+  <div id="status">connecting…</div>
+</header>
+<main id="panels"></main>
+
+<script>
+// Every tap on this page is one command-bus message — the same shape voice sends.
+// shortcut: command-bus host is hardcoded to localhost; read it from a query param before showroom install.
+const BUS_URL = "ws://localhost:8787";
+
+const CATEGORIES = [
+  { key: "tap", label: "Tap", options: ["A", "B"] },
+  { key: "commode", label: "Commode", options: ["A", "B"] },
+  { key: "washbasin", label: "Washbasin", options: ["A", "B"] },
+  { key: "showerhead", label: "Showerhead", options: ["A", "B"] },
+  { key: "walltile", label: "Wall Tile", options: ["Grey", "Beige"] },
+  { key: "lighting", label: "Lighting", options: ["Warm", "Daylight"] },
+];
+
+const panels = document.getElementById("panels");
+const statusEl = document.getElementById("status");
+const buttonsByCategory = {};
+
+for (const cat of CATEGORIES) {
+  const section = document.createElement("section");
+  const h2 = document.createElement("h2");
+  h2.textContent = cat.label;
+  section.appendChild(h2);
+
+  const row = document.createElement("div");
+  row.className = "options";
+  buttonsByCategory[cat.key] = {};
+  for (const opt of cat.options) {
+    const btn = document.createElement("button");
+    btn.className = "option";
+    btn.textContent = opt;
+    btn.onclick = () => send(cat.key, opt);
+    row.appendChild(btn);
+    buttonsByCategory[cat.key][opt] = btn;
+  }
+  section.appendChild(row);
+  panels.appendChild(section);
+}
+
+function markSelected(category, value) {
+  const buttons = buttonsByCategory[category];
+  if (!buttons) return;
+  for (const [opt, btn] of Object.entries(buttons)) {
+    btn.classList.toggle("selected", opt === value);
+  }
+}
+
+function send(category, value) {
+  if (ws.readyState !== WebSocket.OPEN) return;
+  ws.send(JSON.stringify({ type: "set", category, value }));
+}
+
+let ws;
+function connect() {
+  ws = new WebSocket(BUS_URL);
+  ws.onopen = () => { statusEl.textContent = "connected"; statusEl.className = "connected"; };
+  ws.onclose = () => { statusEl.textContent = "disconnected — retrying…"; statusEl.className = ""; setTimeout(connect, 1500); };
+  ws.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.type === "state") {
+      for (const [category, value] of Object.entries(msg.state)) markSelected(category, value);
+    } else if (msg.type === "set") {
+      markSelected(msg.category, msg.value);
+    }
+  };
+}
+connect();
+</script>
+</body>
+</html>
