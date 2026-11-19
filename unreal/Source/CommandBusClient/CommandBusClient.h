@@ -1,0 +1,42 @@
+// Connects to the command bus (command-bus/server.js) and applies every {"type":"set",...}
+// message to the level's Variant Sets. Voice and the tablet page both send that same shape;
+// this component is the one place Unreal listens.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "IWebSocket.h"
+#include "CommandBusClient.generated.h"
+
+class ALevelVariantSetsActor;
+
+UCLASS(ClassGroup = (Inhabit), meta = (BlueprintSpawnableComponent))
+class COMMANDBUSCLIENT_API UCommandBusClient : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UCommandBusClient();
+
+	// ws://host:port the command bus listens on. Change the host for the showroom PC's address.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inhabit|Command Bus")
+	FString ServerUrl = TEXT("ws://localhost:8787");
+
+	// The level's Variant Sets actor. Each command-bus "category" (tap, commode, ...) must
+	// match a Variant Set name in here exactly, and each "value" (A, B, Grey, Warm, ...) a
+	// Variant name inside that set.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inhabit|Command Bus")
+	TSoftObjectPtr<ALevelVariantSetsActor> VariantSets;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+private:
+	TSharedPtr<IWebSocket> Socket;
+
+	void Connect();
+	void OnMessage(const FString& Message);
+	void ApplyCommand(const FString& Category, const FString& Value);
+	void SyncInitialState();
+};
