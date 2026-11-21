@@ -92,6 +92,62 @@ test("GET /catalogue returns product info per category", async () => {
   server.close();
 });
 
+async function say(port: number, text: string, session = "t") {
+  const res = await fetch(`http://localhost:${port}/voice`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, session }),
+  });
+  assert.equal(res.status, 200);
+  return (await res.json()) as { transcript: string; reply: string; command?: unknown };
+}
+
+test("POST /voice: a clarifying question, then the answer changes the room for every client", async (t) => {
+  const server = createServer().listen(0);
+  const port = (server.address() as { port: number }).port;
+  const unreal = await openClient(port);
+  t.after(() => {
+    unreal.ws.close();
+    server.close();
+  });
+  await unreal.next();
+
+  const q = await say(port, "show me option b");
+  assert.match(q.reply, /^Which one should I change/);
+  assert.equal(q.command, undefined);
+  assert.deepEqual(await unreal.next(), { type: "voice", transcript: "show me option b", reply: q.reply });
+
+  // A spoken command sends two messages: the change, then the caption.
+  const a = await say(port, "the tap");
+  assert.equal(a.reply, "Done. The tap is now option B.");
+  assert.deepEqual(await unreal.next(), { type: "set", category: "tap", value: "B" });
+  assert.equal(((await unreal.next()) as { type: string }).type, "voice");
+
+  const u = await say(port, "undo");
+  assert.equal(u.reply, "Undone. The tap is back to the default.");
+  assert.deepEqual(await unreal.next(), { type: "set", category: "tap", value: "" });
+});
+
+test("POST /voice: sessions don't answer each other's questions", async () => {
+  const server = createServer().listen(0);
+  const port = (server.address() as { port: number }).port;
+  await say(port, "show me option b", "tablet-1");
+  const other = await say(port, "the tap", "tablet-2");
+  assert.equal(other.reply, "Done. The tap is now option B."); // plain toggle, not tablet-1's pending "B"
+  server.close();
+});
+
+test("POST /voice rejects bad input", async () => {
+  const server = createServer().listen(0);
+  const port = (server.address() as { port: number }).port;
+  const post = (body: string, type: string) =>
+    fetch(`http://localhost:${port}/voice`, { method: "POST", headers: { "Content-Type": type }, body });
+  assert.equal((await post("{not json", "application/json")).status, 400);
+  assert.equal((await post(JSON.stringify({ text: 5 }), "application/json")).status, 400);
+  assert.equal((await post("", "audio/webm")).status, 400);
+  server.close();
+});
+
 test("an unknown category is rejected, not broadcast", async () => {
   const server = createServer().listen(0);
   const port = (server.address() as { port: number }).port;

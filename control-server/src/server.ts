@@ -1,11 +1,13 @@
 // Control Server: the hub voice, the tablet page and Unreal (via Pixel Streaming) all talk to.
-// Replaces command-bus/server.js with the same wire protocol, plus state history (undo) and
-// a product catalogue endpoint. A client sends {"type":"set","category":"tap","value":"B"}
-// and every other client receives it; {"type":"undo"} reverts the last change for everyone.
+// Protocol: docs/command-protocol.md. A client sends {"type":"set","category":"tap","value":"B"}
+// and every client receives it; {"type":"undo"} reverts the last change for everyone.
+// POST /voice takes audio (or {"text":...}) and answers with a spoken reply.
 import * as http from "http";
 import * as fs from "fs";
 import * as path from "path";
 import { WebSocketServer, WebSocket } from "ws";
+import { handle, describe, NAMES, Pending, Action } from "./intent";
+import { transcribe, speak, sttAvailable, ttsAvailable } from "./voice";
 
 export const CATEGORIES = ["tap", "commode", "washbasin", "showerhead", "walltile", "lighting"] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -16,11 +18,12 @@ interface SetCommand {
   value: string;
 }
 
-type ClientMessage = SetCommand | { type: "undo" };
-
 const CATALOGUE: Record<string, unknown> = JSON.parse(
   fs.readFileSync(path.join(__dirname, "..", "src", "catalogue.json"), "utf8"),
 );
+const TABLET_PAGE = path.join(__dirname, "..", "..", "tablet", "index.html");
+const MAX_BODY = 10 * 1024 * 1024; // 10 MB: a minute of compressed audio is far less
+const PENDING_TTL_MS = 60_000; // an unanswered "which one?" is forgotten after a minute
 
 function isSetCommand(msg: unknown): msg is SetCommand {
   if (typeof msg !== "object" || msg === null) return false;
@@ -33,52 +36,135 @@ function isSetCommand(msg: unknown): msg is SetCommand {
   );
 }
 
+function readBody(req: http.IncomingMessage): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on("data", (c: Buffer) => {
+      size += c.length;
+      if (size > MAX_BODY) {
+        reject(new Error("too_large"));
+        req.destroy();
+      } else chunks.push(c);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+}
+
+function sendJson(res: http.ServerResponse, status: number, body: unknown) {
+  res.writeHead(status, { "Content-Type": "application/json" });
+  res.end(JSON.stringify(body));
+}
+
 export function createServer() {
   const state: Partial<Record<Category, string>> = {};
-  // Undo history: each entry is {category, previousValue | undefined}. Capped so a long demo
-  // session can't grow this list forever.
-  const MAX_HISTORY = 100;
+  const MAX_HISTORY = 100; // a long demo can't grow this forever
   const history: Array<{ category: Category; previous: string | undefined }> = [];
+  // shortcut: dialogue state keyed by a client-sent session id; fine for one showroom, add auth for multi-tenant.
+  const dialogues = new Map<string, { pending: Pending; at: number }>();
+  let wss: WebSocketServer;
 
-  function broadcast(wss: WebSocketServer, payload: unknown) {
+  function broadcast(payload: unknown) {
     const out = JSON.stringify(payload);
     for (const client of wss.clients) {
       if (client.readyState === WebSocket.OPEN) client.send(out);
     }
   }
 
-  function applySet(cmd: SetCommand) {
+  function applySet(cmd: { category: Category; value: string }) {
     history.push({ category: cmd.category, previous: state[cmd.category] });
     if (history.length > MAX_HISTORY) history.shift();
     state[cmd.category] = cmd.value;
+    broadcast({ type: "set", category: cmd.category, value: cmd.value });
   }
 
-  function applyUndo(): { category: Category; value: string | undefined } | null {
+  // Returns the reply to speak, or null when there was nothing to undo.
+  function applyUndo(): string | null {
     const entry = history.pop();
     if (!entry) return null;
-    if (entry.previous === undefined) {
-      delete state[entry.category];
-    } else {
-      state[entry.category] = entry.previous;
+    if (entry.previous === undefined) delete state[entry.category];
+    else state[entry.category] = entry.previous;
+    // value "" tells clients to reset that item to its default
+    broadcast({ type: "set", category: entry.category, value: entry.previous ?? "" });
+    const verb = entry.category === "walltile" ? "are" : "is";
+    return entry.previous === undefined
+      ? `Undone. The ${NAMES[entry.category]} ${verb} back to the default.`
+      : `Undone. ${describe(entry.category, entry.previous)}`;
+  }
+
+  async function onVoice(req: http.IncomingMessage, res: http.ServerResponse) {
+    let body: Buffer;
+    try {
+      body = await readBody(req);
+    } catch {
+      return sendJson(res, 413, { error: "too_large" });
     }
-    return { category: entry.category, value: state[entry.category] };
+
+    let text: string;
+    let session = String(req.headers["x-session"] || "showroom");
+    if ((req.headers["content-type"] || "").includes("application/json")) {
+      let parsed: { text?: unknown; session?: unknown };
+      try {
+        parsed = JSON.parse(body.toString("utf8"));
+      } catch {
+        return sendJson(res, 400, { error: "bad_json" });
+      }
+      if (typeof parsed.text !== "string") return sendJson(res, 400, { error: "text_required" });
+      text = parsed.text.slice(0, 500);
+      if (typeof parsed.session === "string") session = parsed.session;
+    } else {
+      if (!body.length) return sendJson(res, 400, { error: "empty_audio" });
+      if (!sttAvailable()) return sendJson(res, 503, { error: "whisper_not_installed", fix: "run tools/setup.ps1" });
+      try {
+        text = await transcribe(body);
+      } catch (e) {
+        return sendJson(res, 422, { error: "transcription_failed", detail: (e as Error).message });
+      }
+    }
+
+    const d = dialogues.get(session);
+    const pending = d && Date.now() - d.at < PENDING_TTL_MS ? d.pending : null;
+    const turn = handle(text, pending, state);
+    dialogues.set(session, { pending: turn.pending, at: Date.now() });
+
+    let reply = turn.reply;
+    let command: Action | undefined = turn.action;
+    if (turn.action?.type === "set") applySet(turn.action);
+    if (turn.action?.type === "undo") {
+      reply = applyUndo() ?? "There's nothing to undo.";
+    }
+    broadcast({ type: "voice", transcript: text, reply });
+
+    let audio: string | undefined;
+    if (ttsAvailable()) {
+      try {
+        audio = (await speak(reply)).toString("base64");
+      } catch (e) {
+        console.warn("[voice] piper failed:", (e as Error).message); // the text reply still goes out
+      }
+    }
+    sendJson(res, 200, { transcript: text, reply, command, audio });
   }
 
   const httpServer = http.createServer((req, res) => {
-    if (req.method === "GET" && req.url === "/state") {
-      res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify(state));
-      return;
+    if (req.method === "GET" && req.url === "/state") return sendJson(res, 200, state);
+    if (req.method === "GET" && req.url === "/catalogue") return sendJson(res, 200, CATALOGUE);
+    if (req.method === "GET" && (req.url === "/" || req.url === "/index.html")) {
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      return fs.createReadStream(TABLET_PAGE).pipe(res);
     }
-    if (req.method === "GET" && req.url === "/catalogue") {
-      res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify(CATALOGUE));
+    if (req.method === "POST" && req.url === "/voice") {
+      onVoice(req, res).catch((e) => {
+        console.error("[voice]", e);
+        if (!res.headersSent) sendJson(res, 500, { error: "internal" });
+      });
       return;
     }
     res.writeHead(404).end();
   });
 
-  const wss = new WebSocketServer({ server: httpServer });
+  wss = new WebSocketServer({ server: httpServer });
 
   wss.on("connection", (ws) => {
     ws.send(JSON.stringify({ type: "state", state }));
@@ -91,24 +177,11 @@ export function createServer() {
         ws.send(JSON.stringify({ type: "error", reason: "bad_json" }));
         return;
       }
-
-      if (isSetCommand(msg)) {
-        applySet(msg);
-        broadcast(wss, { type: "set", category: msg.category, value: msg.value });
-        return;
-      }
-
+      if (isSetCommand(msg)) return applySet(msg);
       if (typeof msg === "object" && msg !== null && (msg as { type?: string }).type === "undo") {
-        const reverted = applyUndo();
-        if (reverted) {
-          // value undefined means "back to nothing selected" -- tell clients to clear that category.
-          broadcast(wss, { type: "set", category: reverted.category, value: reverted.value ?? "" });
-        } else {
-          ws.send(JSON.stringify({ type: "error", reason: "nothing_to_undo" }));
-        }
+        if (applyUndo() === null) ws.send(JSON.stringify({ type: "error", reason: "nothing_to_undo" }));
         return;
       }
-
       ws.send(JSON.stringify({ type: "error", reason: "bad_command", received: msg }));
     });
   });
@@ -119,6 +192,8 @@ export function createServer() {
 if (require.main === module) {
   const PORT = Number(process.env.PORT) || 8787;
   createServer().listen(PORT, () => {
-    console.log(`Control server listening on ws://localhost:${PORT}`);
+    console.log(`Control server on http://localhost:${PORT} (ws + /voice)`);
+    console.log(`  speech-to-text: ${sttAvailable() ? "ready" : "missing, run tools/setup.ps1"}`);
+    console.log(`  text-to-speech: ${ttsAvailable() ? "ready" : "missing, run tools/setup.ps1"}`);
   });
 }

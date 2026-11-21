@@ -29,7 +29,7 @@ const VALUE_WORDS: Record<string, string[]> = {
   Daylight: ["daylight", "bright", "brighter", "cool", "cooler", "white"],
 };
 
-const NAMES: Record<Category, string> = {
+export const NAMES: Record<Category, string> = {
   tap: "tap",
   commode: "commode",
   washbasin: "washbasin",
@@ -109,7 +109,7 @@ function list(cats: Category[]): string {
   return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
 }
 
-function describe(category: Category, value: string): string {
+export function describe(category: Category, value: string): string {
   if (category === "walltile") return `The wall tiles are now ${value.toLowerCase()}.`;
   if (category === "lighting") return `The lighting is now ${value.toLowerCase()}.`;
   return `The ${NAMES[category]} is now option ${value}.`;
