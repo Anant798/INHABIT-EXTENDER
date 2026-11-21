@@ -22,6 +22,45 @@ const CATALOGUE: Record<string, unknown> = JSON.parse(
   fs.readFileSync(path.join(__dirname, "..", "src", "catalogue.json"), "utf8"),
 );
 const TABLET_PAGE = path.join(__dirname, "..", "..", "tablet", "index.html");
+const ASSETS = path.join(__dirname, "..", "..", "tablet", "assets");
+const ASSET_TYPES: Record<string, string> = { ".svg": "image/svg+xml", ".mp4": "video/mp4", ".png": "image/png" };
+
+// Flat folder, known extensions only, so "/assets/../src/x" can't escape. Supports Range,
+// which iPad Safari needs before it will play an mp4.
+function serveAsset(req: http.IncomingMessage, res: http.ServerResponse) {
+  let name: string;
+  try {
+    name = decodeURIComponent((req.url || "").slice("/assets/".length).split("?")[0]);
+  } catch {
+    return res.writeHead(400).end();
+  }
+  const type = ASSET_TYPES[path.extname(name).toLowerCase()];
+  if (!type || /[\\/]/.test(name) || name.startsWith(".")) return res.writeHead(404).end();
+  const file = path.join(ASSETS, name);
+  let size: number;
+  try {
+    size = fs.statSync(file).size;
+  } catch {
+    return res.writeHead(404).end();
+  }
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ""));
+  if (m && (m[1] || m[2])) {
+    const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2])); // "bytes=-500" = last 500
+    const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+    if (start > end || start >= size) {
+      return res.writeHead(416, { "Content-Range": `bytes */${size}` }).end();
+    }
+    res.writeHead(206, {
+      "Content-Type": type,
+      "Content-Length": end - start + 1,
+      "Content-Range": `bytes ${start}-${end}/${size}`,
+      "Accept-Ranges": "bytes",
+    });
+    return fs.createReadStream(file, { start, end }).pipe(res);
+  }
+  res.writeHead(200, { "Content-Type": type, "Content-Length": size, "Accept-Ranges": "bytes" });
+  fs.createReadStream(file).pipe(res);
+}
 const MAX_BODY = 10 * 1024 * 1024; // 10 MB: a minute of compressed audio is far less
 const PENDING_TTL_MS = 60_000; // an unanswered "which one?" is forgotten after a minute
 
@@ -154,6 +193,7 @@ export function createServer() {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       return fs.createReadStream(TABLET_PAGE).pipe(res);
     }
+    if (req.method === "GET" && req.url?.startsWith("/assets/")) return serveAsset(req, res);
     if (req.method === "POST" && req.url === "/voice") {
       onVoice(req, res).catch((e) => {
         console.error("[voice]", e);
