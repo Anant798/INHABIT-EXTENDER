@@ -1,0 +1,97 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { handle, Pending } from "./intent";
+
+const none: Pending = null;
+
+test("clear commands act immediately and confirm out loud", () => {
+  const cases: Array<[string, string, string]> = [
+    ["change the tap", "tap", "B"],
+    ["show me commode b", "commode", "B"],
+    ["switch the washbasin to option two", "washbasin", "B"],
+    ["make the tiles grey", "walltile", "Grey"],
+    ["I want beige walls", "walltile", "Beige"],
+    ["warmer lights please", "lighting", "Warm"],
+    ["make it brighter", "lighting", "Daylight"],
+    ["grey", "walltile", "Grey"],
+    ["show the other shower", "showerhead", "B"],
+    ["Change the tab.", "tap", "B"], // Whisper mishearing of "tap"
+  ];
+  for (const [text, category, value] of cases) {
+    const t = handle(text, none, {});
+    assert.deepEqual(t.action, { type: "set", category, value }, text);
+    assert.match(t.reply, /^Done\./, text);
+    assert.equal(t.pending, null, text);
+  }
+});
+
+test("'change' toggles from the current option", () => {
+  assert.deepEqual(handle("change the tap", none, { tap: "B" }).action, { type: "set", category: "tap", value: "A" });
+  assert.deepEqual(handle("other lighting", none, { lighting: "Warm" }).action, {
+    type: "set",
+    category: "lighting",
+    value: "Daylight",
+  });
+});
+
+test("asking for what is already shown says so and does nothing", () => {
+  const t = handle("show tap b", none, { tap: "B" });
+  assert.equal(t.action, undefined);
+  assert.equal(t.reply, "The tap is already option B.");
+});
+
+test("value without an item asks which item, then the answer completes it", () => {
+  const q = handle("show me option b", none, {});
+  assert.equal(q.action, undefined);
+  assert.match(q.reply, /^Which one should I change/);
+  assert.equal(q.pending?.kind, "which");
+
+  const a = handle("the commode", q.pending, {});
+  assert.deepEqual(a.action, { type: "set", category: "commode", value: "B" });
+  assert.equal(a.pending, null);
+});
+
+test("two items named asks which one", () => {
+  const q = handle("change the tap or the shower", none, {});
+  assert.equal(q.reply, "Did you mean the tap or the shower head?");
+  const a = handle("the shower", q.pending, {});
+  assert.deepEqual(a.action, { type: "set", category: "showerhead", value: "B" });
+});
+
+test("a misheard item asks for confirmation; yes applies, no cancels", () => {
+  const q = handle("change the comode", none, {});
+  assert.equal(q.action, undefined);
+  assert.equal(q.reply, "Did you mean the commode?");
+  assert.equal(q.pending?.kind, "confirm");
+
+  const yes = handle("yes", q.pending, {});
+  assert.deepEqual(yes.action, { type: "set", category: "commode", value: "B" });
+
+  const no = handle("no", q.pending, {});
+  assert.equal(no.action, undefined);
+  assert.match(no.reply, /cancelled/);
+  assert.equal(no.pending, null);
+});
+
+test("a colour on the wrong item offers the right one", () => {
+  const q = handle("make the tap grey", none, {});
+  assert.equal(q.action, undefined);
+  assert.equal(q.reply, "The tap doesn't come in grey. Did you mean the wall tiles?");
+  assert.deepEqual(handle("yes", q.pending, {}).action, { type: "set", category: "walltile", value: "Grey" });
+});
+
+test("'ok, change the commode' while a question is open is a new request, not a yes", () => {
+  const q = handle("change the comode", none, {});
+  const t = handle("ok change the washbasin", q.pending, {});
+  assert.deepEqual(t.action, { type: "set", category: "washbasin", value: "B" });
+});
+
+test("undo, help, silence and nonsense", () => {
+  assert.deepEqual(handle("undo that", none, {}).action, { type: "undo" });
+  assert.deepEqual(handle("go back", none, {}).action, { type: "undo" });
+  assert.match(handle("what can I say", none, {}).reply, /You can say/);
+  assert.match(handle("", none, {}).reply, /didn't hear/);
+  const t = handle("what's the weather like", none, {});
+  assert.equal(t.action, undefined);
+  assert.match(t.reply, /didn't catch that/);
+});

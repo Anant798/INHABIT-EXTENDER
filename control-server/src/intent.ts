@@ -1,0 +1,223 @@
+// Turns one transcribed sentence into a command, a clarifying question, or a confirmation
+// question. Deterministic phrase rules (no LLM), as agreed in the team's decision doc.
+// Pure function: the caller keeps `pending` between turns and applies the returned action.
+import type { Category } from "./server";
+
+export const OPTIONS: Record<Category, [string, string]> = {
+  tap: ["A", "B"],
+  commode: ["A", "B"],
+  washbasin: ["A", "B"],
+  showerhead: ["A", "B"],
+  walltile: ["Grey", "Beige"],
+  lighting: ["Warm", "Daylight"],
+};
+
+const CATEGORY_WORDS: Record<Category, string[]> = {
+  tap: ["tap", "taps", "faucet", "faucets", "mixer", "tab"],
+  commode: ["commode", "toilet", "wc", "closet", "loo"],
+  washbasin: ["washbasin", "basin", "sink", "vanity"],
+  showerhead: ["shower", "showerhead", "showers"],
+  walltile: ["tile", "tiles", "wall", "walls", "tiling"],
+  lighting: ["light", "lights", "lighting", "lamp", "lamps"],
+};
+// "tab" is how Whisper often hears "tap"; listed as exact on purpose.
+
+const VALUE_WORDS: Record<string, string[]> = {
+  Grey: ["grey", "gray", "silver"],
+  Beige: ["beige", "cream", "sand", "brown"],
+  Warm: ["warm", "warmer", "cosy", "cozy", "yellow", "soft", "softer", "dim", "dimmer"],
+  Daylight: ["daylight", "bright", "brighter", "cool", "cooler", "white"],
+};
+
+const NAMES: Record<Category, string> = {
+  tap: "tap",
+  commode: "commode",
+  washbasin: "washbasin",
+  showerhead: "shower head",
+  walltile: "wall tiles",
+  lighting: "lighting",
+};
+
+const YES = ["yes", "yeah", "yep", "yup", "sure", "correct", "right", "ok", "okay", "go ahead", "do it"];
+const NO = ["no", "nope", "cancel", "wrong", "never mind", "nevermind", "don't", "dont"];
+const UNDO = ["undo", "go back", "revert", "change it back", "put it back", "previous one"];
+
+export type Action = { type: "set"; category: Category; value: string } | { type: "undo" };
+
+export type Pending =
+  | { kind: "confirm"; action: Action }
+  | { kind: "which"; value: string | null; candidates: Category[] }
+  | null;
+
+export interface Turn {
+  reply: string;
+  action?: Action;
+  pending: Pending;
+}
+
+type State = Partial<Record<Category, string>>;
+
+const ALL = Object.keys(OPTIONS) as Category[];
+
+function words(text: string): string[] {
+  return text.toLowerCase().replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(Boolean);
+}
+
+function hasPhrase(norm: string, phrases: string[]): boolean {
+  return phrases.some((p) => new RegExp(`(^| )${p}( |$)`).test(norm));
+}
+
+function editDistance(a: string, b: string): number {
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = tmp;
+    }
+  }
+  return row[b.length];
+}
+
+function findCategories(ws: string[]): { exact: Category[]; fuzzy: Category[] } {
+  const exact = ALL.filter((c) => ws.some((w) => CATEGORY_WORDS[c].includes(w)));
+  // Misheard words ("comod", "basen"): close to a 5+ letter word -> ask to confirm, never act.
+  const near = (w: string, v: string) => v.length >= 5 && editDistance(w, v) <= (v.length >= 7 ? 2 : 1);
+  const fuzzy = exact.length
+    ? []
+    : ALL.filter((c) => ws.some((w) => w.length >= 4 && CATEGORY_WORDS[c].some((v) => near(w, v))));
+  return { exact, fuzzy };
+}
+
+// Returns "A"/"B"/a colour or mood, "toggle" for "other/different/next", or null.
+function findValue(norm: string): string | null {
+  for (const [value, list] of Object.entries(VALUE_WORDS)) {
+    if (hasPhrase(norm, list)) return value;
+  }
+  if (/(^| )(option|model|version|number|design) (a|1|one)( |$)/.test(norm) || hasPhrase(norm, ["first", "original"]))
+    return "A";
+  if (/(^| )(option|model|version|number|design) (b|2|two)( |$)/.test(norm) || hasPhrase(norm, ["second"])) return "B";
+  if (/ (a|b)$/.test(norm)) return norm.endsWith("a") ? "A" : "B"; // "tap b", "show me commode a"
+  if (hasPhrase(norm, ["other", "another", "different", "next", "change", "switch", "swap"])) return "toggle";
+  return null;
+}
+
+function list(cats: Category[]): string {
+  const names = cats.map((c) => `the ${NAMES[c]}`);
+  return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
+}
+
+function describe(category: Category, value: string): string {
+  if (category === "walltile") return `The wall tiles are now ${value.toLowerCase()}.`;
+  if (category === "lighting") return `The lighting is now ${value.toLowerCase()}.`;
+  return `The ${NAMES[category]} is now option ${value}.`;
+}
+
+// Resolve a value word against one category. Returns the concrete option or an error reply.
+function resolve(category: Category, value: string | null, state: State): { value: string } | { reply: string } {
+  const [first, second] = OPTIONS[category];
+  if (value === null || value === "toggle") return { value: state[category] === second ? first : second };
+  if (value === "A") return { value: first };
+  if (value === "B") return { value: second };
+  if (OPTIONS[category].includes(value)) return { value };
+  return { reply: `The ${NAMES[category]} doesn't come in ${value.toLowerCase()}.` };
+}
+
+// Colours and moods belong to exactly one item ("grey" -> wall tiles); A/B belong to none.
+function categoryForValue(value: string | null): Category | null {
+  if (!value || value === "A" || value === "B") return null;
+  return ALL.find((c) => OPTIONS[c].includes(value)) ?? null;
+}
+
+function apply(category: Category, value: string | null, state: State): Turn {
+  const r = resolve(category, value, state);
+  if ("reply" in r) {
+    const owner = categoryForValue(value);
+    if (owner) {
+      const action: Action = { type: "set", category: owner, value: value! };
+      return { reply: `${r.reply} Did you mean the ${NAMES[owner]}?`, pending: { kind: "confirm", action } };
+    }
+    return { reply: r.reply, pending: null };
+  }
+  if (state[category] === r.value) {
+    return { reply: describe(category, r.value).replace(" now ", " already "), pending: null };
+  }
+  return { reply: `Done. ${describe(category, r.value)}`, action: { type: "set", category, value: r.value }, pending: null };
+}
+
+export const HELP =
+  "You can say things like: change the tap, show commode B, grey tiles, warmer lights, or undo.";
+
+export function handle(text: string, pending: Pending, state: State): Turn {
+  const ws = words(text);
+  const norm = ws.join(" ");
+  if (!norm) return { reply: "Sorry, I didn't hear anything. Please try again.", pending };
+
+  const { exact, fuzzy } = findCategories(ws);
+  const value = findValue(norm);
+
+  if (pending && hasPhrase(norm, NO) && exact.length === 0) {
+    return { reply: "Okay, cancelled. What would you like to change?", pending: null };
+  }
+  // A bare "yes" confirms; "ok, change the commode" is a new request, not a yes.
+  if (pending?.kind === "confirm" && hasPhrase(norm, YES) && exact.length === 0) {
+    const a = pending.action;
+    return a.type === "set"
+      ? { reply: `Done. ${describe(a.category, a.value)}`, action: a, pending: null }
+      : { reply: "", action: a, pending: null };
+  }
+
+  if (hasPhrase(norm, UNDO)) return { reply: "", action: { type: "undo" }, pending: null };
+  if (hasPhrase(norm, ["help", "what can i say", "what can you do"])) return { reply: HELP, pending };
+
+  // Answer to "which one?": the item named now plus the value remembered from before.
+  if (pending?.kind === "which") {
+    const named = exact.filter((c) => pending.candidates.includes(c));
+    if (named.length === 1) return apply(named[0], value && value !== "toggle" ? value : pending.value, state);
+    if (fuzzy.length === 1 && pending.candidates.includes(fuzzy[0]))
+      return apply(fuzzy[0], value && value !== "toggle" ? value : pending.value, state);
+  }
+
+  let cats = exact;
+  if (cats.length === 0) {
+    const owner = categoryForValue(value);
+    if (owner) cats = [owner]; // "make it grey" -> wall tiles
+  }
+
+  if (cats.length > 1) {
+    // "grey wall and tiles" both mean wall tiles; a colour/mood picks its owner among several.
+    const owner = categoryForValue(value);
+    if (owner && cats.includes(owner)) cats = [owner];
+  }
+
+  if (cats.length === 1) return apply(cats[0], value, state);
+
+  if (cats.length > 1) {
+    return {
+      reply: `Did you mean ${list(cats)}?`,
+      pending: { kind: "which", value: value === "toggle" ? null : value, candidates: cats },
+    };
+  }
+
+  if (fuzzy.length === 1) {
+    const r = resolve(fuzzy[0], value, state);
+    if ("value" in r) {
+      const action: Action = { type: "set", category: fuzzy[0], value: r.value };
+      return { reply: `Did you mean the ${NAMES[fuzzy[0]]}?`, pending: { kind: "confirm", action } };
+    }
+  }
+  if (fuzzy.length > 1) {
+    return { reply: `Did you mean ${list(fuzzy)}?`, pending: { kind: "which", value, candidates: fuzzy } };
+  }
+
+  if (value) {
+    return {
+      reply: `Which one should I change: ${list(ALL)}?`,
+      pending: { kind: "which", value: value === "toggle" ? null : value, candidates: ALL },
+    };
+  }
+
+  return { reply: `Sorry, I didn't catch that. ${HELP}`, pending: null };
+}
