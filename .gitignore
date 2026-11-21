@@ -1,12 +1,14 @@
 # Node
 node_modules/
 npm-debug.log*
+control-server/dist/
 
-# Unreal Engine (project is added later; binaries/caches never go in git)
-unreal/*/Binaries/
-unreal/*/Intermediate/
-unreal/*/Saved/
-unreal/*/DerivedDataCache/
+# Unreal Engine (project lives directly in unreal/)
+unreal/Binaries/
+unreal/Intermediate/
+unreal/Saved/
+unreal/DerivedDataCache/
+unreal/.vs/
 *.sln
 *.VC.db
 *.VC.opendb
@@ -15,6 +17,10 @@ unreal/*/DerivedDataCache/
 *.blend1
 *.blend2
 blender/**/export/
+
+# Downloaded tools and models (fetched by tools/setup.ps1)
+tools/bin/
+tools/models/
 
 # OS
 .DS_Store

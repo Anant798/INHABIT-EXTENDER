@@ -1,0 +1,111 @@
+// shortcut: no auth/reconnect tests yet; add before the showroom demo, not before this.
+import test from "node:test";
+import assert from "node:assert/strict";
+import WebSocket from "ws";
+import { createServer } from "./server";
+
+// Queue messages from the moment the socket is created, not from when "open" resolves --
+// the server sends its initial state message immediately on connect, and a listener
+// attached after awaiting "open" can miss it (this bit command-bus/test.js before).
+function openClient(port: number) {
+  const ws = new WebSocket(`ws://localhost:${port}`);
+  const queue: unknown[] = [];
+  const waiters: Array<(msg: unknown) => void> = [];
+  ws.on("message", (raw) => {
+    const msg = JSON.parse(raw.toString());
+    if (waiters.length) waiters.shift()!(msg);
+    else queue.push(msg);
+  });
+  const next = () => (queue.length ? Promise.resolve(queue.shift()) : new Promise((r) => waiters.push(r)));
+  return new Promise<{ ws: WebSocket; next: () => Promise<unknown> }>((resolve) =>
+    ws.once("open", () => resolve({ ws, next })),
+  );
+}
+
+test("a command from one client reaches another, and GET /state reflects it", async () => {
+  const server = createServer().listen(0);
+  const port = (server.address() as { port: number }).port;
+
+  const tablet = await openClient(port);
+  await tablet.next();
+  const unreal = await openClient(port);
+  await unreal.next();
+
+  tablet.ws.send(JSON.stringify({ type: "set", category: "tap", value: "B" }));
+  assert.deepEqual(await unreal.next(), { type: "set", category: "tap", value: "B" });
+
+  const state = (await (await fetch(`http://localhost:${port}/state`)).json()) as Record<string, string>;
+  assert.equal(state.tap, "B");
+
+  tablet.ws.close();
+  unreal.ws.close();
+  server.close();
+});
+
+test("undo reverts the last change and tells every client", async () => {
+  const server = createServer().listen(0);
+  const port = (server.address() as { port: number }).port;
+
+  const a = await openClient(port);
+  await a.next();
+  const b = await openClient(port);
+  await b.next();
+
+  a.ws.send(JSON.stringify({ type: "set", category: "lighting", value: "Warm" }));
+  await b.next();
+  a.ws.send(JSON.stringify({ type: "set", category: "lighting", value: "Daylight" }));
+  await b.next();
+
+  a.ws.send(JSON.stringify({ type: "undo" }));
+  assert.deepEqual(await b.next(), { type: "set", category: "lighting", value: "Warm" });
+
+  const state = (await (await fetch(`http://localhost:${port}/state`)).json()) as Record<string, string>;
+  assert.equal(state.lighting, "Warm");
+
+  a.ws.close();
+  b.ws.close();
+  server.close();
+});
+
+test("undo with nothing to undo replies with an error, not a crash", async () => {
+  const server = createServer().listen(0);
+  const port = (server.address() as { port: number }).port;
+
+  const a = await openClient(port);
+  await a.next();
+
+  a.ws.send(JSON.stringify({ type: "undo" }));
+  const reply = await a.next();
+  assert.equal((reply as { type: string }).type, "error");
+
+  a.ws.close();
+  server.close();
+});
+
+test("GET /catalogue returns product info per category", async () => {
+  const server = createServer().listen(0);
+  const port = (server.address() as { port: number }).port;
+
+  const catalogue = (await (await fetch(`http://localhost:${port}/catalogue`)).json()) as Record<string, unknown[]>;
+  assert.ok(Array.isArray(catalogue.tap) && catalogue.tap.length === 2);
+
+  server.close();
+});
+
+test("an unknown category is rejected, not broadcast", async () => {
+  const server = createServer().listen(0);
+  const port = (server.address() as { port: number }).port;
+
+  const a = await openClient(port);
+  await a.next();
+  const b = await openClient(port);
+  await b.next();
+
+  a.ws.send(JSON.stringify({ type: "set", category: "bathtub", value: "X" }));
+  const reply = await a.next();
+  assert.equal((reply as { type: string }).type, "error");
+
+  a.ws.close();
+  b.ws.close();
+  server.close();
+});

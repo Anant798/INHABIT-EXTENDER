@@ -1,0 +1,26 @@
+{
+  "tap": [
+    { "value": "A", "brand": "Kohler", "model": "TBD", "label": "Tap — Option A" },
+    { "value": "B", "brand": "Kohler", "model": "TBD", "label": "Tap — Option B" }
+  ],
+  "commode": [
+    { "value": "A", "brand": "Kohler", "model": "TBD", "label": "Commode — Option A" },
+    { "value": "B", "brand": "Kohler", "model": "TBD", "label": "Commode — Option B" }
+  ],
+  "washbasin": [
+    { "value": "A", "brand": "Kohler", "model": "TBD", "label": "Washbasin — Option A" },
+    { "value": "B", "brand": "Kohler", "model": "TBD", "label": "Washbasin — Option B" }
+  ],
+  "showerhead": [
+    { "value": "A", "brand": "Kohler", "model": "TBD", "label": "Showerhead — Option A" },
+    { "value": "B", "brand": "Kohler", "model": "TBD", "label": "Showerhead — Option B" }
+  ],
+  "walltile": [
+    { "value": "Grey", "label": "Wall Tile — Grey" },
+    { "value": "Beige", "label": "Wall Tile — Beige" }
+  ],
+  "lighting": [
+    { "value": "Warm", "label": "Lighting — Warm (~3000K)" },
+    { "value": "Daylight", "label": "Lighting — Daylight (~5000K)" }
+  ]
+}
