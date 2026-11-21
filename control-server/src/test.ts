@@ -125,7 +125,7 @@ test("POST /voice: a clarifying question, then the answer changes the room for e
 
   const u = await say(port, "undo");
   assert.equal(u.reply, "Undone. The tap is back to the default.");
-  assert.deepEqual(await unreal.next(), { type: "set", category: "tap", value: "" });
+  assert.deepEqual(await unreal.next(), { type: "set", category: "tap", value: "A" }); // default, never ""
 });
 
 test("POST /voice: sessions don't answer each other's questions", async () => {

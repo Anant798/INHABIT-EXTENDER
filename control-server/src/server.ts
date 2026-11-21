@@ -6,7 +6,7 @@ import * as http from "http";
 import * as fs from "fs";
 import * as path from "path";
 import { WebSocketServer, WebSocket } from "ws";
-import { handle, describe, NAMES, Pending, Action } from "./intent";
+import { handle, describe, NAMES, OPTIONS, Pending, Action } from "./intent";
 import { transcribe, speak, sttAvailable, ttsAvailable } from "./voice";
 
 export const CATEGORIES = ["tap", "commode", "washbasin", "showerhead", "walltile", "lighting"] as const;
@@ -124,8 +124,8 @@ export function createServer() {
     if (!entry) return null;
     if (entry.previous === undefined) delete state[entry.category];
     else state[entry.category] = entry.previous;
-    // value "" tells clients to reset that item to its default
-    broadcast({ type: "set", category: entry.category, value: entry.previous ?? "" });
+    // Back to "nothing chosen" = the scene's default, which is the first option.
+    broadcast({ type: "set", category: entry.category, value: entry.previous ?? OPTIONS[entry.category][0] });
     const verb = entry.category === "walltile" ? "are" : "is";
     return entry.previous === undefined
       ? `Undone. The ${NAMES[entry.category]} ${verb} back to the default.`

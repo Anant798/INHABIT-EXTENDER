@@ -1,51 +1,62 @@
-# Inhabit Prototype
+# inhabit · prototype
 
-Voice-controlled interactive bathroom visualisation prototype, built by Glyptika Studios LLP.
-Delivery: first week of January 2027. Full spec, scope and timeline: see the team brief
-(linked by the project owner).
+Voice-controlled interactive bathroom visualisation, built by Glyptika Studios LLP.
+Delivery: first week of January 2027.
 
 ## How it fits together
 
-One **command bus** (`command-bus/`) is the hub. Voice and the tablet page are just two
-clients that send it commands; Unreal Engine is the client that applies them.
+The **control server** (`control-server/`) is the hub. The website or tablet sends it speech
+or taps; it decides what was meant, asks back when unsure, and tells Unreal what to change.
 
 ```
-Push-to-talk mic -> Whisper -> phrase matcher --\
-                                                  >-- command bus (WebSocket) -- Unreal (Variant Manager)
-Tablet web page -------------------------------/
+mic (website/tablet) --audio--> control server: ffmpeg -> Whisper -> phrase rules -> Piper reply
+tablet buttons ------json-----> control server
+                                     | WebSocket, JSON (docs/command-protocol.md)
+                                     v
+                     Unreal (Variant Manager, Pixel Streaming)
 ```
 
-## Repo layout
+All speech runs offline on the PC: whisper.cpp for speech-to-text, Piper for the spoken reply.
 
-| Folder | Owns | Status |
+## Folders
+
+| Folder | What | Status |
 | --- | --- | --- |
-| `command-bus/` | Unreal developer | Working Node.js relay server |
-| `tablet/` | Graphic designer + Unreal developer | Static web page, talks to the command bus |
-| `voice/` | Unreal developer | Push-to-talk -> Whisper -> phrase match -> command bus |
-| `unreal/` | Unreal developer | UE5 project (added once scaffolded in-editor; large binary files use Git LFS) |
-| `blender/` | 3D artist | Room scene + 8 hardware models, exported as FBX for Unreal |
-| `docs/` | PM/QA | Links to the team brief and specs |
+| `control-server/` | TypeScript server: state, undo, catalogue, `/voice` with clarification | Working, 19 tests |
+| `tablet/` | Branded control page with hold-to-talk, served by the control server at `/` | Working |
+| `tools/` | `setup.ps1` downloads whisper.cpp, Piper and their models (git-ignored) | Working |
+| `unreal/` | UE 5.7 project: `CommandBusClient` applies commands to Variant Sets | Builds; no level yet |
+| `blender/` | Room shell at 10 x 8 x 12 ft, placeholder fixtures | Waiting on Kohler CAD |
+| `docs/` | `command-protocol.md`: the JSON contract between server, website and Unreal | Agreed |
 
-## Command protocol
+## Run it
 
-Every client speaks one JSON message shape over WebSocket:
-
-```json
-{"type": "set", "category": "tap", "value": "B"}
-```
-
-`category` is one of: `tap`, `commode`, `washbasin`, `showerhead`, `walltile`, `lighting`.
-The bus keeps the last value per category as shared state (`GET /state`) so a client that
-joins late (e.g. Unreal after a relaunch) can sync up immediately.
-
-## Getting started
+Needs Node 22+ and ffmpeg on PATH (`winget install Gyan.FFmpeg`).
 
 ```powershell
-cd command-bus
+powershell -ExecutionPolicy Bypass -File tools\setup.ps1
+cd control-server
 npm install
 npm test
+npm run build
 npm start
 ```
 
-Then open `tablet/index.html` in a browser (it connects to `ws://localhost:8787`) and watch
-`npm start`'s console log the commands arriving.
+Open http://localhost:8787. Hold the button and speak, or type a command such as
+"change the tap", "grey tiles", "warmer lights", "show me option B", "undo".
+
+The microphone only works on `localhost` or `https` (a browser rule). For a tablet on the
+showroom network, open the page through the HTTPS tunnel, not the PC's LAN IP.
+
+## What the voice understands
+
+Deterministic phrase rules (`control-server/src/intent.ts`), no LLM:
+
+- **Clear request:** acts and confirms. "Change the tap" → "Done. The tap is now option B."
+- **Item missing:** asks which. "Show me option B" → "Which one should I change: …?"
+- **Two items:** "Did you mean the tap or the shower head?"
+- **Misheard word:** confirms first. "Change the comode" → "Did you mean the commode?" (yes / no)
+- **Wrong option for an item:** "The tap doesn't come in grey. Did you mean the wall tiles?"
+- **Undo, help**, and a plain reply for anything else.
+
+A question waits 60 seconds for an answer, then is forgotten.

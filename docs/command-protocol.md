@@ -33,8 +33,7 @@ only source of truth for what is selected.
 | Message | When | What a client does |
 | --- | --- | --- |
 | `{"type":"state","state":{"tap":"B",...}}` | Once, right after connecting | Apply every entry |
-| `{"type":"set","category":"tap","value":"B"}` | Every change, to every client | Apply it |
-| `{"type":"set","category":"tap","value":""}` | Undo back to "nothing chosen" | Reset that item to its default |
+| `{"type":"set","category":"tap","value":"B"}` | Every change (and every undo), to every client | Apply it |
 | `{"type":"error","reason":"bad_command"}` | Only to the sender, on a bad message | Log it |
 | `{"type":"voice","transcript":"...","reply":"..."}` | After each spoken command, to every client | Show the caption (optional) |
 
