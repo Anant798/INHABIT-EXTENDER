@@ -81,13 +81,25 @@ function editDistance(a: string, b: string): number {
   return row[b.length];
 }
 
+// Misheard words ("comod", "former" for "warmer"): close to a 5+ letter word -> ask, never act.
+function near(w: string, v: string): boolean {
+  // Two edits only for long words or same-length swaps ("former"/"warmer"), so "show" != "shower".
+  const max = v.length >= 7 || (v.length >= 6 && w.length === v.length) ? 2 : 1;
+  return w.length >= 4 && v.length >= 5 && editDistance(w, v) <= max;
+}
+
+function findFuzzyValue(ws: string[]): string | null {
+  for (const [value, list] of Object.entries(VALUE_WORDS)) {
+    if (ws.some((w) => list.some((v) => near(w, v)))) return value;
+  }
+  return null;
+}
+
 function findCategories(ws: string[]): { exact: Category[]; fuzzy: Category[] } {
   const exact = ALL.filter((c) => ws.some((w) => CATEGORY_WORDS[c].includes(w)));
-  // Misheard words ("comod", "basen"): close to a 5+ letter word -> ask to confirm, never act.
-  const near = (w: string, v: string) => v.length >= 5 && editDistance(w, v) <= (v.length >= 7 ? 2 : 1);
   const fuzzy = exact.length
     ? []
-    : ALL.filter((c) => ws.some((w) => w.length >= 4 && CATEGORY_WORDS[c].some((v) => near(w, v))));
+    : ALL.filter((c) => ws.some((w) => CATEGORY_WORDS[c].some((v) => near(w, v))));
   return { exact, fuzzy };
 }
 
@@ -169,6 +181,9 @@ export function handle(text: string, pending: Pending, state: State): Turn {
       : { reply: "", action: a, pending: null };
   }
 
+  if (!pending && exact.length === 0 && !value && (hasPhrase(norm, YES) || hasPhrase(norm, NO))) {
+    return { reply: "There's nothing to confirm right now. What would you like to change?", pending: null };
+  }
   if (hasPhrase(norm, UNDO)) return { reply: "", action: { type: "undo" }, pending: null };
   if (hasPhrase(norm, ["help", "what can i say", "what can you do"])) return { reply: HELP, pending };
 
@@ -190,6 +205,16 @@ export function handle(text: string, pending: Pending, state: State): Turn {
     // "grey wall and tiles" both mean wall tiles; a colour/mood picks its owner among several.
     const owner = categoryForValue(value);
     if (owner && cats.includes(owner)) cats = [owner];
+  }
+
+  // No clear value but a word close to one ("former lights"): confirm rather than toggle.
+  if (value === null || value === "toggle") {
+    const guess = findFuzzyValue(ws);
+    const owner = categoryForValue(guess);
+    if (guess && owner && (cats.length === 0 || (cats.length === 1 && cats[0] === owner))) {
+      const action: Action = { type: "set", category: owner, value: guess };
+      return { reply: `Did you mean ${guess.toLowerCase()} ${NAMES[owner]}?`, pending: { kind: "confirm", action } };
+    }
   }
 
   if (cats.length === 1) return apply(cats[0], value, state);

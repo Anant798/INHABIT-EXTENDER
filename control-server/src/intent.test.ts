@@ -73,6 +73,22 @@ test("a misheard item asks for confirmation; yes applies, no cancels", () => {
   assert.equal(no.pending, null);
 });
 
+test("a misheard colour or mood asks instead of guessing", () => {
+  // Real Whisper output for "Warmer lights please"; must not toggle to Daylight.
+  const q = handle("Former lights, please.", none, { lighting: "Warm" });
+  assert.equal(q.action, undefined);
+  assert.equal(q.reply, "Did you mean warm lighting?");
+  assert.deepEqual(handle("yes", q.pending, {}).action, { type: "set", category: "lighting", value: "Warm" });
+
+  assert.equal(handle("make it baige", none, {}).reply, "Did you mean beige wall tiles?");
+  // Plain "change the lights" still toggles.
+  assert.deepEqual(handle("change the lights", none, { lighting: "Warm" }).action, {
+    type: "set",
+    category: "lighting",
+    value: "Daylight",
+  });
+});
+
 test("a colour on the wrong item offers the right one", () => {
   const q = handle("make the tap grey", none, {});
   assert.equal(q.action, undefined);
@@ -91,6 +107,7 @@ test("undo, help, silence and nonsense", () => {
   assert.deepEqual(handle("go back", none, {}).action, { type: "undo" });
   assert.match(handle("what can I say", none, {}).reply, /You can say/);
   assert.match(handle("", none, {}).reply, /didn't hear/);
+  assert.match(handle("Yes.", none, {}).reply, /nothing to confirm/);
   const t = handle("what's the weather like", none, {});
   assert.equal(t.action, undefined);
   assert.match(t.reply, /didn't catch that/);

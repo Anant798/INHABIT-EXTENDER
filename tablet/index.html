@@ -19,6 +19,17 @@
   }
   button.option.selected { border-color: #5b8cff; background: #253154; }
   button.option:active { transform: scale(0.98); }
+  #voice { position: sticky; top: 0; z-index: 1; background: #15181c; padding: 12px 24px 16px; border-bottom: 1px solid #2a2f37; }
+  .voice-row { display: flex; gap: 10px; }
+  #talk {
+    padding: 18px 22px; font-size: 16px; border-radius: 10px; border: 2px solid #5b8cff;
+    background: #253154; color: #f2f2f2; cursor: pointer; touch-action: none; user-select: none;
+  }
+  #talk.recording { background: #8a2b2b; border-color: #ff6b6b; }
+  #talk:disabled { opacity: .5; cursor: default; }
+  #typed { flex: 1; padding: 14px; font-size: 16px; border-radius: 10px; border: 2px solid #333; background: #1f232a; color: #f2f2f2; }
+  #heard { font-size: 13px; color: #9aa0a6; margin-top: 10px; min-height: 1em; }
+  #reply { font-size: 18px; margin-top: 4px; min-height: 1.3em; }
 </style>
 </head>
 <body>
@@ -26,12 +37,21 @@
   <h1>Bathroom Controls</h1>
   <div id="status">connecting…</div>
 </header>
+<div id="voice">
+  <form class="voice-row" id="typeForm">
+    <button type="button" id="talk" aria-label="Hold to talk">Hold to talk</button>
+    <input id="typed" type="text" placeholder="…or type: change the tap" aria-label="Type a command" autocomplete="off" />
+  </form>
+  <div id="heard" aria-live="polite"></div>
+  <div id="reply" aria-live="polite"></div>
+</div>
 <main id="panels"></main>
 
 <script>
-// Every tap on this page is one command-bus message — the same shape voice sends.
-// shortcut: command-bus host is hardcoded to localhost; read it from a query param before showroom install.
-const BUS_URL = "ws://localhost:8787";
+// Every tap on this page is one control-server message, the same shape voice sends.
+// The control server serves this page, so it lives at the same host (localhost, LAN or tunnel).
+const HTTP_BASE = location.protocol.startsWith("http") ? location.origin : "http://localhost:8787";
+const BUS_URL = HTTP_BASE.replace(/^http/, "ws");
 
 const CATEGORIES = [
   { key: "tap", label: "Tap", options: ["A", "B"] },
@@ -91,10 +111,101 @@ function connect() {
       for (const [category, value] of Object.entries(msg.state)) markSelected(category, value);
     } else if (msg.type === "set") {
       markSelected(msg.category, msg.value);
+    } else if (msg.type === "voice") {
+      showCaption(msg.transcript, msg.reply); // so every screen shows what was said
     }
   };
 }
 connect();
+
+// ---- Voice: hold to talk (or type), server runs Whisper + clarification + Piper ----
+const SESSION = "tablet-" + Math.random().toString(36).slice(2, 8);
+const talkBtn = document.getElementById("talk");
+const typed = document.getElementById("typed");
+const heardEl = document.getElementById("heard");
+const replyEl = document.getElementById("reply");
+let player = null;
+
+function showCaption(transcript, reply) {
+  heardEl.textContent = transcript ? `Heard: “${transcript}”` : "";
+  replyEl.textContent = reply;
+}
+
+async function postVoice(body, type) {
+  replyEl.textContent = "…";
+  try {
+    const res = await fetch(HTTP_BASE + "/voice", {
+      method: "POST",
+      headers: { "Content-Type": type, "X-Session": SESSION },
+      body,
+    });
+    const data = await res.json();
+    if (!res.ok) { replyEl.textContent = "Voice error: " + (data.error || res.status); return; }
+    showCaption(data.transcript, data.reply);
+    if (data.audio) {
+      if (player) player.pause();
+      player = new Audio("data:audio/wav;base64," + data.audio);
+      player.play().catch(() => {}); // autoplay can be blocked; the caption still shows
+    }
+  } catch {
+    replyEl.textContent = "Couldn't reach the control server.";
+  }
+}
+
+document.getElementById("typeForm").onsubmit = (e) => {
+  e.preventDefault();
+  const text = typed.value.trim();
+  if (!text) return;
+  typed.value = "";
+  postVoice(JSON.stringify({ text, session: SESSION }), "application/json");
+};
+
+let recorder = null;
+let holding = false;
+
+async function startTalking() {
+  if (holding) return;
+  holding = true;
+  talkBtn.classList.add("recording");
+  talkBtn.textContent = "Listening… release to send";
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch {
+    stopTalking();
+    replyEl.textContent = "Microphone permission was denied.";
+    return;
+  }
+  const chunks = [];
+  recorder = new MediaRecorder(stream);
+  recorder.ondataavailable = (ev) => chunks.push(ev.data);
+  recorder.onstop = () => {
+    stream.getTracks().forEach((t) => t.stop());
+    const type = recorder.mimeType || "audio/webm";
+    const blob = new Blob(chunks, { type });
+    if (blob.size) postVoice(blob, type);
+  };
+  recorder.start();
+  if (!holding) recorder.stop(); // released before the mic opened
+}
+
+function stopTalking() {
+  holding = false;
+  talkBtn.classList.remove("recording");
+  talkBtn.textContent = "Hold to talk";
+  if (recorder && recorder.state === "recording") recorder.stop();
+}
+
+if (!navigator.mediaDevices || !window.MediaRecorder) {
+  // Browsers only allow the mic on https or localhost.
+  talkBtn.disabled = true;
+  talkBtn.textContent = "Mic needs https";
+} else {
+  talkBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); startTalking(); });
+  ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => talkBtn.addEventListener(ev, stopTalking));
+  talkBtn.addEventListener("keydown", (e) => { if ((e.code === "Space" || e.code === "Enter") && !e.repeat) { e.preventDefault(); startTalking(); } });
+  talkBtn.addEventListener("keyup", (e) => { if (e.code === "Space" || e.code === "Enter") stopTalking(); });
+}
 </script>
 </body>
 </html>
