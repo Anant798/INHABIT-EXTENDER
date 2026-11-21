@@ -1,26 +1,26 @@
 {
   "tap": [
-    { "value": "A", "brand": "Kohler", "model": "TBD", "label": "Tap — Option A" },
-    { "value": "B", "brand": "Kohler", "model": "TBD", "label": "Tap — Option B" }
+    { "value": "A", "brand": "Kohler", "collection": "Purist", "model": "K-14404-4A", "label": "Tall single-handle faucet", "mount": "Deck, single hole" },
+    { "value": "B", "brand": "Kohler", "collection": "Purist", "model": "K-T14414-4", "label": "Wall-mount faucet trim", "mount": "Wall, valve required" }
   ],
   "commode": [
-    { "value": "A", "brand": "Kohler", "model": "TBD", "label": "Commode — Option A" },
-    { "value": "B", "brand": "Kohler", "model": "TBD", "label": "Commode — Option B" }
+    { "value": "A", "brand": "Kohler", "collection": "Veil", "model": "K-6299", "label": "Wall-hung compact elongated toilet", "mount": "Wall-hung" },
+    { "value": "B", "brand": "Kohler", "collection": "Veil", "model": "K-6300", "label": "Hidden-cord wall-hung toilet", "mount": "Wall-hung" }
   ],
   "washbasin": [
-    { "value": "A", "brand": "Kohler", "model": "TBD", "label": "Washbasin — Option A" },
-    { "value": "B", "brand": "Kohler", "model": "TBD", "label": "Washbasin — Option B" }
+    { "value": "A", "brand": "Kohler", "collection": "Veil", "model": "K-20704", "label": "21 in oval vessel basin", "mount": "Vessel, above counter" },
+    { "value": "B", "brand": "Kohler", "collection": "Veil", "model": "K-20703", "label": "16 in round vessel basin", "mount": "Tall vessel or pedestal" }
   ],
   "showerhead": [
-    { "value": "A", "brand": "Kohler", "model": "TBD", "label": "Showerhead — Option A" },
-    { "value": "B", "brand": "Kohler", "model": "TBD", "label": "Showerhead — Option B" }
+    { "value": "A", "brand": "Kohler", "collection": "Purist", "model": "K-939-G", "label": "Single-function showerhead, 1.75 gpm", "mount": "Wall, on K-933 shower arm" },
+    { "value": "B", "brand": "Kohler", "collection": "Purist", "model": "K-23219-G", "label": "2-in-1 multifunction shower combo, 1.75 gpm", "mount": "Wall, on K-933 shower arm" }
   ],
   "walltile": [
-    { "value": "Grey", "label": "Wall Tile — Grey" },
-    { "value": "Beige", "label": "Wall Tile — Beige" }
+    { "value": "Grey", "label": "Wall tile, grey" },
+    { "value": "Beige", "label": "Wall tile, beige" }
   ],
   "lighting": [
-    { "value": "Warm", "label": "Lighting — Warm (~3000K)" },
-    { "value": "Daylight", "label": "Lighting — Daylight (~5000K)" }
+    { "value": "Warm", "label": "Lighting, warm (~3000 K)" },
+    { "value": "Daylight", "label": "Lighting, daylight (~5000 K)" }
   ]
 }

@@ -13,8 +13,8 @@ Message format: `../docs/command-protocol.md`.
 ## Still to do in the editor
 
 1. **Level:** import `../blender/export/room_shell.fbx` (re-export from
-   `../blender/room/room_shell.blend` when the 3D artist updates it). Swap the `_PLACEHOLDER`
-   meshes for the Kohler models once they exist.
+   `../blender/room/room_shell.blend` when the 3D artist updates it). It holds the room and
+   both options of all eight Kohler fixtures, already in place (see `../blender/README.md`).
 2. **Variant Sets:** add one Level Variant Sets actor. One Variant Set per category, named
    exactly `tap`, `commode`, `washbasin`, `showerhead`, `walltile`, `lighting`. Inside each,
    one Variant per value: `A`/`B`, `Grey`/`Beige`, `Warm`/`Daylight`. Each captures the

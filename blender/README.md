@@ -1,36 +1,47 @@
-# Blender assets
+# Blender scene
 
-Owner: 3D artist. Nothing to commit yet — waiting on client reference images and dimensioned
-drawings (due 20 Nov per the brief). Kohler CAD references, once downloaded from Studio Kohler,
-go in `E:\Projects\Inhabit\3d files\Kohler` (outside this repo — CAD source files are large and
-license-restricted; only the exported, cleaned assets below belong in git, via Git LFS).
+`room/room_shell.blend` is the whole bathroom: the 10 x 8 x 12 ft room (3.048 x 2.438 x 3.658 m)
+and the eight Kohler fixtures, both options of each. Export it to `export/room_shell.fbx`
+(git-ignored) for Unreal: File > Export > FBX, Apply Scale "FBX All".
 
-## Standards (see the team brief for the full spec)
+## Fixtures (collection `Fixtures`)
 
-- Scale: metric, 1 Blender unit = 1 metre; Z up, product faces +Y
-- Pivots at the real mounting point, so variants swap in place
-- Naming: `SM_Tap_A`, `M_Tile_Wall_Grey`, `T_Tile_Wall_Grey_BaseColor`
-- Export: FBX per asset, applied transforms, one material slot per surface type
-- Textures: PBR, 2K hardware / 4K tiles, separate normal + roughness maps
+Option A is visible, option B hidden; Unreal's Variant Sets switch them.
 
-## Status
+| Object | Kohler model | Placed |
+| --- | --- | --- |
+| `SM_Tap_A` | Purist K-14404-4A tall single-handle faucet | Counter, behind the basin |
+| `SM_Tap_B` | Purist K-T14414-4 wall-mount faucet trim | East wall, 1.15 m |
+| `SM_Commode_A` | Veil K-6299 wall-hung compact elongated | West wall, rim 430 mm |
+| `SM_Commode_B` | Veil K-6300 hidden-cord wall-hung | West wall, rim 430 mm |
+| `SM_Washbasin_A` | Veil K-20704 21 in oval vessel | Counter, east wall |
+| `SM_Washbasin_B` | Veil K-20703 16 in round vessel | Counter, east wall |
+| `SM_Showerhead_A` | Purist K-939-G single-function showerhead | On the arm |
+| `SM_Showerhead_B` | Purist K-23219-G 2-in-1 shower combo | On the arm |
+| `SM_ShowerArm` | Purist K-933 shower arm and flange (shared) | North wall, flange at 2.03 m |
+| `SM_Vanity_Counter` | Placeholder slab, 1000 x 550 mm, top 720 mm | East wall |
 
-- [x] `room/room_shell.blend` — floor, 4 walls, false ceiling, built to the exact spec
-      (3.048 x 2.438 x 3.658 m / 10x8x12 ft, false ceiling at 2.95 m placeholder height),
-      plus 3 crude placeholder blockouts (`_PLACEHOLDER` suffix) standing in for the commode,
-      washbasin and shower until the real Kohler models exist. Exported to
-      `export/room_shell.fbx` for Unreal.
-- [ ] False-ceiling height and design confirmed with client (currently a flat placeholder,
-      not the real coffer/cove detail)
-- [ ] 8 hardware models, built from Kohler CAD + client drawings — CAD folder
-      (`E:\Projects\Inhabit\3d files\Kohler`) is still empty, nothing to model from yet
-- [ ] Materials: PBR wall tile (2 colours), floor tile, chrome/ceramic fixture materials
+Known clash: **Tap A with Basin B.** The deck tap's spout (~960 mm) sits below the tall
+vessel's rim (1,103 mm). Every other pairing works. Needs a client decision.
 
-## Layout
+## Where the models come from
 
-```
-blender/
-  room/room_shell.blend    # committed
-  hardware/tap_a.blend, tap_b.blend, commode_a.blend, ...   # not started
-  export/*.fbx              (git-ignored — regenerate, don't commit the output)
-```
+Kohler CAD library (`https://techcomm.kohler.com/techcomm/cad/<model>.obj`), downloaded to
+`E:\Projects\Inhabit\3d files\Kohler\<item>\<A|B>_K-<model>\` with the .3ds, .skp and 2D
+.dwg/.dxf drawings. They stay outside git (Kohler's files, 126 MB).
+The OBJs are in inches with mixed axes. To re-import one: File > Import > Wavefront OBJ with
+Forward Y, Up Z, scale 0.0254, then rotate X 90° for K-6300 and K-20704, and X 90° then Z -90°
+for K-14404-4A. All the others need no rotation. Then set the pivot as below.
+
+## Conventions
+
+- 1 unit = 1 m, Z up. Each fixture's back is at local +Y and its front faces -Y.
+- Pivot at the real mounting point: back-face centre for wall items, base centre for deck items.
+- Materials: `M_Chrome` (metal 1.0, roughness 0.08), `M_Ceramic_White` (roughness 0.15).
+
+## Still to do
+
+- [ ] False-ceiling design and height with the client (flat placeholder at 2.95 m)
+- [ ] Wall tile materials (grey, beige) and floor tile, 4K tileable PBR
+- [ ] Real vanity counter design
+- [ ] Shower glass and mirror, if the client wants them

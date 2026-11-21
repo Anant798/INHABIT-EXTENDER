@@ -26,7 +26,7 @@ All speech runs offline on the PC: whisper.cpp for speech-to-text, Piper for the
 | `tablet/` | Branded control page with hold-to-talk, served by the control server at `/` | Working |
 | `tools/` | `setup.ps1` downloads whisper.cpp, Piper and their models (git-ignored) | Working |
 | `unreal/` | UE 5.7 project: `CommandBusClient` applies commands to Variant Sets | Builds; no level yet |
-| `blender/` | Room shell at 10 x 8 x 12 ft, placeholder fixtures | Waiting on Kohler CAD |
+| `blender/` | 10 x 8 x 12 ft room with all 8 Kohler fixtures (A and B) placed | Ready for Unreal; tiles and ceiling to do |
 | `docs/` | `command-protocol.md`: the JSON contract between server, website and Unreal | Agreed |
 
 ## Run it
