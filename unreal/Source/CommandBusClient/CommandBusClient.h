@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "GameFramework/Actor.h"
 #include "IWebSocket.h"
 #include "CommandBusClient.generated.h"
 
@@ -22,9 +23,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inhabit|Command Bus")
 	FString ServerUrl = TEXT("ws://localhost:8787");
 
-	// The level's Variant Sets actor. Each command-bus "category" (tap, commode, ...) must
-	// match a Variant Set name in here exactly, and each "value" (A, B, Grey, Warm, ...) a
-	// Variant name inside that set.
+	// The level's Variant Sets actor; left empty, the first one in the level is used. Each
+	// command-bus "category" (tap, commode, ...) must match a Variant Set name in here exactly,
+	// and each "value" (A, B, Grey, Warm, ...) a Variant name inside that set.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inhabit|Command Bus")
 	TSoftObjectPtr<ALevelVariantSetsActor> VariantSets;
 
@@ -39,4 +40,17 @@ private:
 	void OnMessage(const FString& Message);
 	void ApplyCommand(const FString& Category, const FString& Value);
 	void SyncInitialState();
+};
+
+// Drop one in the level and it listens; the build script (unreal/Scripts) places it.
+UCLASS(ClassGroup = (Inhabit))
+class COMMANDBUSCLIENT_API ACommandBusActor : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ACommandBusActor() { Client = CreateDefaultSubobject<UCommandBusClient>(TEXT("CommandBusClient")); }
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Inhabit|Command Bus")
+	TObjectPtr<UCommandBusClient> Client;
 };

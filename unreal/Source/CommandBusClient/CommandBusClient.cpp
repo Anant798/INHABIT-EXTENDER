@@ -6,6 +6,10 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "LevelVariantSetsActor.h"
+#include "EngineUtils.h"
+#include "Modules/ModuleManager.h"
+
+IMPLEMENT_MODULE(FDefaultModuleImpl, CommandBusClient);
 
 UCommandBusClient::UCommandBusClient()
 {
@@ -41,18 +45,24 @@ void UCommandBusClient::Connect()
 	{
 		UE_LOG(LogTemp, Log, TEXT("[CommandBus] connected"));
 	});
-	Socket->OnConnectionError().AddLambda([](const FString& Error)
+	// A failed connect (server not up yet) fires only OnConnectionError, never OnClosed: retry from both.
+	auto Retry = [this]()
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[CommandBus] connection error: %s"), *Error);
-	});
-	Socket->OnClosed().AddLambda([this](int32, const FString&, bool)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[CommandBus] closed, retrying in 2s"));
 		FTimerHandle Unused;
 		if (UWorld* World = GetWorld())
 		{
 			World->GetTimerManager().SetTimer(Unused, this, &UCommandBusClient::Connect, 2.0f, false);
 		}
+	};
+	Socket->OnConnectionError().AddLambda([Retry](const FString& Error)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CommandBus] connection error: %s, retrying in 2s"), *Error);
+		Retry();
+	});
+	Socket->OnClosed().AddLambda([Retry](int32, const FString&, bool)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CommandBus] closed, retrying in 2s"));
+		Retry();
 	});
 	Socket->OnMessage().AddUObject(this, &UCommandBusClient::OnMessage);
 
@@ -100,6 +110,12 @@ void UCommandBusClient::OnMessage(const FString& Message)
 void UCommandBusClient::ApplyCommand(const FString& Category, const FString& Value)
 {
 	ALevelVariantSetsActor* Actor = VariantSets.LoadSynchronous();
+	if (!Actor && GetWorld())
+	{
+		TActorIterator<ALevelVariantSetsActor> It(GetWorld());
+		Actor = It ? *It : nullptr;
+		VariantSets = Actor;
+	}
 	if (!Actor)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[CommandBus] no VariantSets actor assigned, dropping %s=%s"), *Category, *Value);

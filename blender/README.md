@@ -2,7 +2,11 @@
 
 `room/room_shell.blend` is the whole bathroom: the 10 x 8 x 12 ft room (3.048 x 2.438 x 3.658 m)
 and the eight Kohler fixtures, both options of each. Export it to `export/room_shell.fbx`
-(git-ignored) for Unreal: File > Export > FBX, Apply Scale "FBX All".
+(git-ignored) for Unreal: File > Export > FBX, Object Types Mesh only, Apply Scale "FBX Units
+Scale", Apply Modifiers on, Smoothing Face. **Unhide every object first** (including the
+monitor-icon "disable in viewports" on the option B fixtures and turning hide-in-render off):
+Blender doesn't update a disabled object's position, so the exporter writes it at a stale spot.
+Then run `../unreal/Scripts/build_level.py` (see `../unreal/README.md`).
 
 ## Fixtures (collection `Fixtures`)
 

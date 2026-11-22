@@ -10,26 +10,47 @@ Pixel Streaming 2. Builds from the command line without opening the editor:
 
 Message format: `../docs/command-protocol.md`.
 
-## Still to do in the editor
+## The level is built by a script
 
-1. **Level:** import `../blender/export/room_shell.fbx` (re-export from
-   `../blender/room/room_shell.blend` when the 3D artist updates it). It holds the room and
-   both options of all eight Kohler fixtures, already in place (see `../blender/README.md`).
-2. **Variant Sets:** add one Level Variant Sets actor. One Variant Set per category, named
-   exactly `tap`, `commode`, `washbasin`, `showerhead`, `walltile`, `lighting`. Inside each,
-   one Variant per value: `A`/`B`, `Grey`/`Beige`, `Warm`/`Daylight`. Each captures the
-   mesh, material or light change for that option.
-3. **Listener:** add a `CommandBusClient` component to a persistent actor (GameMode or a
-   `BP_CommandBusManager`), set `VariantSets` to the actor from step 2, leave `ServerUrl` as
-   `ws://localhost:8787`.
-4. **Test:** start the control server (`cd ../control-server; npm start`), open
-   http://localhost:8787, press Play. Tapping an option or saying "change the tap" should flip
-   the Variant Set.
-5. **Camera:** match the Blender `Camera` (the TV view): x 1.52, y -1.75, z 1.45 m, 21 mm,
-   looking north, with the south wall hidden from it. See `../blender/renders/`.
-6. **Lighting:** Lumen. Warm and Daylight must differ as much as the Blender renders do; the
-   light values per state are in the `inhabit_variants.py` text block in the .blend.
-7. **Pixel Streaming:** the signalling server ships with the engine at
+`Scripts/build_level.py` makes `/Game/Maps/Bathroom` (the startup map) from the Blender export.
+Nothing in `Content/` is edited by hand: change the .blend or the script, then rebuild.
+
+```powershell
+& "C:\Program Files\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor.exe" "$PWD\Inhabit.uproject" -ExecutePythonScript="$PWD\Scripts\build_level.py"
+```
+
+Close the editor first. The editor opens, builds the level (about 2 minutes) and quits. Before
+building, export `../blender/export/room_shell.fbx` from `../blender/room/room_shell.blend` (see
+`../blender/README.md`). It needs the full editor: the headless `-run=pythonscript` commandlet
+crashes in UE 5.7.4's FBX importer.
+
+What it builds:
+
+| Part | What |
+| --- | --- |
+| Textures, materials | `/Game/Inhabit/Textures` from `../blender/textures`; one master `M_Inhabit` (plus `M_Inhabit_Glass`), an `MI_` instance per Blender material with the same values |
+| Meshes | `/Game/Inhabit/Meshes`, one actor per Blender object, all at the origin (vertices are in world space) |
+| Lights | Blender's 12 lights as rect and spot lights, watts x 683 = lumens. Fixed exposure in the `PostProcess` volume (`EXPOSURE` in the script) |
+| `Camera_TV` | The Blender TV view, auto-activates for player 0. The south wall is hidden in game but still casts shadows |
+| `LVS_Bathroom` | Variant Sets `tap`, `commode`, `washbasin`, `showerhead` (`A`/`B` swap visibility), `walltile` (`Beige`/`Grey` swap wall materials), `lighting` (`Warm`/`Daylight` set every light's intensity and colour, and the LED strip material) |
+| `CommandBus` | `ACommandBusActor`: the listener. Finds the Variant Sets actor by itself, retries every 2 s until the control server is up |
+
+Renderer (`Config/DefaultEngine.ini`): DX12 SM6, Lumen with hardware ray tracing, ray-traced
+shadows (the long cove strips need area shadows), no baked lighting.
+
+## Test
+
+Start the control server (`cd ../control-server; npm start`), then launch the game:
+
+```powershell
+& "C:\Program Files\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor.exe" "$PWD\Inhabit.uproject" -game -windowed -ResX=1600 -ResY=900
+```
+
+Open http://localhost:8787; tapping an option or saying "change the tap" flips the Variant Set.
+
+## Still to do
+
+1. **Pixel Streaming:** the signalling server ships with the engine at
    `Engine/Plugins/Media/PixelStreaming2/Resources/WebServers/SignallingWebServer`
    (`platform_scripts/cmd/start.bat`). It pins Node 22.14 and its scripts pause for a key
    press, so run it by hand in its own terminal. Launch the packaged game with

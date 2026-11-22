@@ -29,3 +29,7 @@ Thumbs.db
 # Env / secrets
 .env
 *.local
+
+# Unreal per-user folders
+unreal/Content/Developers/
+unreal/Content/Collections/

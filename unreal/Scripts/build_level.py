@@ -1,0 +1,401 @@
+# Builds /Game/Maps/Bathroom from the Blender export: textures, materials, meshes, lights,
+# TV camera, Variant Sets (tap, commode, washbasin, showerhead, walltile, lighting) and the
+# command-bus listener. Re-run it whenever the .blend changes; it replaces /Game/Inhabit and the map.
+#   UnrealEditor.exe Inhabit.uproject -ExecutePythonScript=<abs path>/Scripts/build_level.py
+# (full editor, it quits when done: the -run=pythonscript commandlet crashes in UE 5.7.4's FBX
+# importer, and its legacy importer drops the towels as "degenerate".)
+# Inputs: ../blender/export/room_shell.fbx (export it from room_shell.blend, see blender/README.md)
+#         ../blender/textures/*.jpg
+import os
+import unreal
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+FBX = os.path.join(ROOT, "blender", "export", "room_shell.fbx")
+TEX_DIR = os.path.join(ROOT, "blender", "textures")
+G = "/Game/Inhabit"
+MAP = "/Game/Maps/Bathroom"
+EXPOSURE = -11.6  # manual exposure compensation (EV), same for both lighting states so Warm reads dimmer than Daylight
+
+EAL = unreal.EditorAssetLibrary
+MEL = unreal.MaterialEditingLibrary
+VML = unreal.VariantManagerLibrary
+tools = unreal.AssetToolsHelpers.get_asset_tools()
+
+unreal.EditorLoadingAndSavingUtils.new_blank_map(False)  # the old map may be open; unload it before deleting
+for p in (G, MAP):
+    if EAL.does_directory_exist(p) or EAL.does_asset_exist(p):
+        EAL.delete_directory(p) if EAL.does_directory_exist(p) else EAL.delete_asset(p)
+
+
+def ue(x, y, z):
+    """Blender metres (Z up, right-handed) -> Unreal cm (Y flipped)."""
+    return unreal.Vector(x * 100, -y * 100, z * 100)
+
+
+# ---------------------------------------------------------------- textures
+def import_file(path, dest, options=None, factory=None):
+    t = unreal.AssetImportTask()
+    t.filename, t.destination_path = path, dest
+    t.automated, t.save, t.replace_existing = True, True, True
+    if options:
+        t.options = options
+    if factory:
+        t.factory = factory
+    tools.import_asset_tasks([t])
+    return [unreal.load_asset(p) for p in t.imported_object_paths]
+
+
+TEX = {}
+for f in sorted(os.listdir(TEX_DIR)):
+    tex = import_file(os.path.join(TEX_DIR, f), G + "/Textures", factory=unreal.TextureFactory())[0]
+    name = os.path.splitext(f)[0]
+    if name.endswith("_N"):  # OpenGL normal maps from Blender
+        tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
+        tex.set_editor_property("srgb", False)
+        tex.set_editor_property("flip_green_channel", True)
+    elif name.endswith("_R"):
+        tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+        tex.set_editor_property("srgb", False)
+    EAL.save_loaded_asset(tex)
+    TEX[name] = tex
+
+
+# ---------------------------------------------------------------- master materials
+def new_material(name):
+    return tools.create_asset(name, G + "/Materials", unreal.Material, unreal.MaterialFactoryNew())
+
+
+def expr(mat, cls, x, y, **props):
+    e = MEL.create_material_expression(mat, cls, x, y)
+    for k, v in props.items():
+        e.set_editor_property(k, v)
+    return e
+
+
+def scalar(mat, name, value, x, y):
+    return expr(mat, unreal.MaterialExpressionScalarParameter, x, y, parameter_name=name, default_value=value)
+
+
+def vector(mat, name, value, x, y):
+    return expr(mat, unreal.MaterialExpressionVectorParameter, x, y, parameter_name=name, default_value=value)
+
+
+def texparam(mat, name, tex, sampler, x, y):
+    return expr(mat, unreal.MaterialExpressionTextureSampleParameter2D, x, y,
+                parameter_name=name, texture=tex, sampler_type=sampler)
+
+
+def lerp(mat, a, a_out, b, b_out, alpha, x, y):
+    l = expr(mat, unreal.MaterialExpressionLinearInterpolate, x, y)
+    MEL.connect_material_expressions(a, a_out, l, "A")
+    MEL.connect_material_expressions(b, b_out, l, "B")
+    MEL.connect_material_expressions(alpha, "", l, "Alpha")
+    return l
+
+
+def mul(mat, a, a_out, b, b_out, x, y):
+    m = expr(mat, unreal.MaterialExpressionMultiply, x, y)
+    MEL.connect_material_expressions(a, a_out, m, "A")
+    MEL.connect_material_expressions(b, b_out, m, "B")
+    return m
+
+
+# Opaque master. Each map has a Use* switch (0/1 lerp) so untextured materials share it.
+M = new_material("M_Inhabit")
+S = unreal.MaterialSamplerType
+tint = vector(M, "Tint", unreal.LinearColor(1, 1, 1, 1), -900, -300)
+base = texparam(M, "BaseTex", TEX["T_Plaster_D"], S.SAMPLERTYPE_COLOR, -900, -150)
+use_base = scalar(M, "UseBaseTex", 0, -900, 50)
+base_col = lerp(M, tint, "", mul(M, base, "RGB", tint, "", -600, -150), "", use_base, -350, -250)
+MEL.connect_material_property(base_col, "", unreal.MaterialProperty.MP_BASE_COLOR)
+
+rough = texparam(M, "RoughTex", TEX["T_WallTile_R"], S.SAMPLERTYPE_MASKS, -900, 150)
+rough_c = scalar(M, "Roughness", 0.5, -900, 350)
+use_rough = scalar(M, "UseRoughTex", 0, -900, 450)
+MEL.connect_material_property(lerp(M, rough_c, "", rough, "R", use_rough, -350, 200), "", unreal.MaterialProperty.MP_ROUGHNESS)
+
+MEL.connect_material_property(scalar(M, "Metallic", 0, -350, 400), "", unreal.MaterialProperty.MP_METALLIC)
+
+nrm = texparam(M, "NormalTex", TEX["T_WallTile_N"], S.SAMPLERTYPE_NORMAL, -900, 600)
+flat = expr(M, unreal.MaterialExpressionConstant3Vector, -900, 800, constant=unreal.LinearColor(0, 0, 1, 1))
+use_nrm = scalar(M, "UseNormalTex", 0, -900, 900)
+MEL.connect_material_property(lerp(M, flat, "", nrm, "RGB", use_nrm, -350, 650), "", unreal.MaterialProperty.MP_NORMAL)
+
+emis = scalar(M, "Emissive", 0, -600, 1000)
+MEL.connect_material_property(mul(M, base_col, "", emis, "", -350, 1000), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+MEL.recompile_material(M)
+EAL.save_loaded_asset(M)
+
+# Translucent master for the shower glass and the amber bottles.
+MG = new_material("M_Inhabit_Glass")
+MG.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+MG.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+MEL.connect_material_property(vector(MG, "Tint", unreal.LinearColor(0.95, 0.98, 0.97, 1), -400, -100), "", unreal.MaterialProperty.MP_BASE_COLOR)
+MEL.connect_material_property(scalar(MG, "Opacity", 0.12, -400, 100), "", unreal.MaterialProperty.MP_OPACITY)
+MEL.connect_material_property(scalar(MG, "Roughness", 0.02, -400, 200), "", unreal.MaterialProperty.MP_ROUGHNESS)
+MEL.connect_material_property(expr(MG, unreal.MaterialExpressionConstant, -400, 300, r=1.0), "", unreal.MaterialProperty.MP_SPECULAR)
+MEL.recompile_material(MG)
+EAL.save_loaded_asset(MG)
+
+
+# ---------------------------------------------------------------- material instances
+# Values copied from the Blender materials (linear colours).
+WARM, DAY = (1.0, 0.78, 0.56), (1.0, 0.97, 0.94)
+MATS = {
+    # name: (parent, {scalars}, {textures}, tint)
+    "M_FloorStone": (M, dict(UseBaseTex=1, UseRoughTex=1, UseNormalTex=1), dict(BaseTex="T_FloorStone_D", RoughTex="T_FloorStone_R", NormalTex="T_FloorStone_N"), None),
+    "M_Plaster": (M, dict(UseBaseTex=1, Roughness=0.9), dict(BaseTex="T_Plaster_D"), None),
+    "M_Walnut": (M, dict(UseBaseTex=1, UseNormalTex=1, Roughness=0.5), dict(BaseTex="T_Walnut_D", NormalTex="T_Walnut_N"), None),
+    "M_CounterStone": (M, dict(UseBaseTex=1, Roughness=0.4), dict(BaseTex="T_CounterStone_D"), None),
+    "M_Ceramic_White": (M, dict(Roughness=0.15), {}, (0.92, 0.92, 0.90)),
+    "M_Ceramic_Dark": (M, dict(Roughness=0.55), {}, (0.06, 0.05, 0.045)),
+    "M_Metal_MatteBlack": (M, dict(Roughness=0.42, Metallic=0.6), {}, (0.018, 0.018, 0.018)),
+    "M_Mirror": (M, dict(Roughness=0.02, Metallic=1), {}, (0.9, 0.9, 0.9)),
+    "M_Label": (M, dict(Roughness=0.6), {}, (0.85, 0.82, 0.75)),
+    "M_Leaf_Olive": (M, dict(Roughness=0.55), {}, (0.10, 0.14, 0.06)),
+    "M_Stem": (M, dict(Roughness=0.7), {}, (0.12, 0.09, 0.06)),
+    "M_Oak": (M, dict(Roughness=0.55), {}, (0.5, 0.36, 0.22)),
+    "M_Paper": (M, dict(Roughness=0.9), {}, (0.92, 0.92, 0.90)),
+    "M_Plastic_Black": (M, dict(Roughness=0.35), {}, (0.02, 0.02, 0.02)),
+    "M_Soap": (M, dict(Roughness=0.4), {}, (0.8, 0.74, 0.62)),
+    "M_Towel": (M, dict(Roughness=0.95), {}, (0.42, 0.36, 0.29)),
+    "M_Towel_Band": (M, dict(Roughness=0.9), {}, (0.20, 0.16, 0.12)),
+    "M_Towel_White": (M, dict(Roughness=0.95), {}, (0.82, 0.80, 0.76)),
+    "M_BathMat": (M, dict(Roughness=1.0), {}, (0.55, 0.50, 0.43)),
+    "M_LED_Warm": (M, dict(Emissive=40, Roughness=1), {}, WARM),
+    "M_LED_Day": (M, dict(Emissive=40, Roughness=1), {}, DAY),
+    "M_Glass": (MG, dict(Opacity=0.12, Roughness=0.02), {}, (0.95, 0.98, 0.97)),
+    "M_Glass_Amber": (MG, dict(Opacity=0.7, Roughness=0.05), {}, (0.55, 0.22, 0.04)),
+}
+for c in ("Beige", "Grey"):
+    # UseNormalTex < 1 flattens the relief: at 1 the cove's grazing light makes the tiles look rocky.
+    MATS["M_WallTile_" + c] = (M, dict(UseBaseTex=1, UseRoughTex=1, UseNormalTex=0.4), dict(BaseTex=f"T_WallTile_{c}_D", RoughTex="T_WallTile_R", NormalTex="T_WallTile_N"), None)
+    MATS["M_WallFluted_" + c] = (M, dict(UseBaseTex=1, UseRoughTex=1, UseNormalTex=1), dict(BaseTex=f"T_WallFluted_{c}_D", RoughTex="T_WallTile_R", NormalTex="T_WallFluted_N"), None)
+
+MI = {}
+for name, (parent, scalars, texs, col) in MATS.items():
+    mi = tools.create_asset("MI" + name[1:], G + "/Materials", unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    MEL.set_material_instance_parent(mi, parent)
+    for k, v in scalars.items():
+        MEL.set_material_instance_scalar_parameter_value(mi, k, v)
+    for k, v in texs.items():
+        MEL.set_material_instance_texture_parameter_value(mi, k, TEX[v])
+    if col:
+        MEL.set_material_instance_vector_parameter_value(mi, "Tint", unreal.LinearColor(*col, 1))
+    EAL.save_loaded_asset(mi)
+    MI[name] = mi
+
+
+# ---------------------------------------------------------------- meshes
+ui = unreal.FbxImportUI()
+ui.import_materials = ui.import_textures = ui.import_as_skeletal = False
+ui.static_mesh_import_data.combine_meshes = False
+ui.static_mesh_import_data.generate_lightmap_u_vs = False
+ui.static_mesh_import_data.auto_generate_collision = False
+MESH = {}
+for sm in import_file(FBX, G + "/Meshes", ui):
+    if not isinstance(sm, unreal.StaticMesh):
+        continue
+    name = sm.get_name().replace("room_shell_", "")
+    for i, slot in enumerate(sm.static_materials):
+        sm.set_material(i, MI[str(slot.material_slot_name)])
+    EAL.save_loaded_asset(sm)
+    MESH[name] = sm
+assert "SM_Towel_Bath" in MESH and "SM_Showerhead_B" in MESH, sorted(MESH)
+
+
+# ---------------------------------------------------------------- level
+les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+les.new_level(MAP)
+
+
+def spawn(cls, loc=unreal.Vector(0, 0, 0), rot=unreal.Rotator(0, 0, 0), label=None):
+    a = eas.spawn_actor_from_class(cls, loc, rot)
+    if label:
+        a.set_actor_label(label)
+    return a
+
+
+ACT = {}
+for name, sm in MESH.items():
+    a = spawn(unreal.StaticMeshActor, label=name)  # vertices are baked in world space, so all sit at the origin
+    c = a.static_mesh_component
+    c.set_static_mesh(sm)
+    c.set_mobility(unreal.ComponentMobility.MOVABLE)  # variants toggle visibility at runtime
+    ACT[name] = a
+
+# The south wall is the TV's side: hidden from view but still shadows and bounces light (Blender: visible_camera off).
+south = ACT["SM_Room_Wall_South"].static_mesh_component
+south.set_editor_property("hidden_in_game", True)
+south.set_editor_property("cast_hidden_shadow", True)
+south.set_editor_property("affect_indirect_lighting_while_hidden", True)
+
+
+# ---------------------------------------------------------------- lights (from room_shell.blend, Lighting collection)
+# Blender watts -> lumens at 683 lm/W; only the ratios matter, exposure is fixed in the post-process volume.
+LM_PER_W = 683
+DOWN = unreal.Rotator(roll=0, pitch=-90, yaw=0)
+RECTS = {  # name: (x, y, z, size_x, size_y, rotator)
+    "L_Cove_North": (1.524, 2.378, 2.935, 3.048, 0.03, DOWN),
+    "L_Cove_South": (1.524, 0.06, 2.935, 3.048, 0.03, DOWN),
+    "L_Cove_West": (0.06, 1.219, 2.935, 0.03, 2.438, DOWN),
+    "L_Cove_East": (2.988, 1.219, 2.935, 0.03, 2.438, DOWN),
+    "L_Niche_Shower": (2.325, 2.498, 1.34, 1.0, 0.08, DOWN),
+    "L_Niche_West": (-0.075, 1.6, 1.39, 0.12, 1.25, DOWN),
+    "L_Vanity_Under": (2.56, 1.05, 0.29, 0.06, 0.95, DOWN),
+    "L_Mirror_Back": (3.036, 1.05, 1.70, 0.7, 0.7, unreal.Rotator(0, 0, 0)),  # faces the wall behind the mirror
+    "L_Daylight_Fill": (1.524, 1.219, 2.795, 2.6, 2.0, DOWN),
+}
+SPOTS = {"L_Down_Vanity": (2.70, 1.05), "L_Down_Shower": (2.30, 1.95), "L_Down_Centre": (1.00, 1.00)}
+
+# Per state watts (Blender inhabit_variants.py). Fill 200, not Blender's 350: Lumen's bounce is brighter than Cycles here.
+NICHE = {"L_Niche_Shower": 21.6, "L_Niche_West": 25.2, "L_Vanity_Under": 10}
+STATES = {
+    "Warm": dict(color=WARM, cove=80, niche=1.0, mirror=60, down=6, fill=0),
+    "Daylight": dict(color=DAY, cove=150, niche=0.6, mirror=40, down=45, fill=200),
+}
+
+
+def watts(name, s):
+    if name.startswith("L_Cove"):
+        return s["cove"] * (0.8 if name.endswith(("West", "East")) else 1)
+    if name in NICHE:
+        return NICHE[name] * s["niche"]
+    if name == "L_Mirror_Back":
+        return s["mirror"]
+    if name == "L_Daylight_Fill":
+        return s["fill"]
+    return s["down"]
+
+
+def srgb(c):  # light colour is an sRGB FColor; Blender gives linear
+    f = lambda v: 1.055 * v ** (1 / 2.4) - 0.055 if v > 0.0031308 else 12.92 * v
+    return unreal.Color(r=round(f(c[0]) * 255), g=round(f(c[1]) * 255), b=round(f(c[2]) * 255), a=255)
+
+
+LIGHTS = {}
+for name, (x, y, z, sx, sy, rot) in RECTS.items():
+    a = spawn(unreal.RectLight, ue(x, y, z), rot, name)
+    lc = a.rect_light_component
+    # Down-facing: local Y = world Y, local Z = world X. Mirror light: Y = world Y, Z = up.
+    lc.set_editor_property("source_width", sy * 100)
+    lc.set_editor_property("source_height", sx * 100)
+    lc.set_editor_property("barn_door_angle", 88)
+    LIGHTS[name] = a
+for name, (x, y) in SPOTS.items():
+    a = spawn(unreal.SpotLight, ue(x, y, 2.79), DOWN, name)
+    lc = a.spot_light_component
+    lc.set_editor_property("outer_cone_angle", 35)  # Blender spot size 70 deg, blend 0.6
+    lc.set_editor_property("inner_cone_angle", 14)
+    lc.set_editor_property("source_radius", 3)
+    LIGHTS[name] = a
+for a in LIGHTS.values():
+    lc = a.light_component
+    lc.set_mobility(unreal.ComponentMobility.MOVABLE)
+    lc.set_editor_property("intensity_units", unreal.LightUnits.LUMENS)
+    lc.set_editor_property("attenuation_radius", 800)
+
+
+def apply_lighting(state):
+    s = STATES[state]
+    for name, a in LIGHTS.items():
+        lc = a.light_component
+        lc.set_intensity(watts(name, s) * LM_PER_W)
+        lc.set_light_color(unreal.LinearColor(*s["color"], 1))
+    led = MI["M_LED_" + ("Warm" if state == "Warm" else "Day")]
+    for n in ACT:
+        if n.startswith(("SM_LED_", "SM_Downlight_")):
+            ACT[n].static_mesh_component.set_material(0, led)
+
+
+# ---------------------------------------------------------------- camera, exposure
+cam = spawn(unreal.CameraActor, ue(1.52, -1.75, 1.45), unreal.Rotator(roll=0, pitch=-2, yaw=-90), "Camera_TV")
+cc = cam.camera_component
+cc.set_editor_property("field_of_view", 81.2)  # 21 mm on a 36 mm sensor
+cc.set_editor_property("constrain_aspect_ratio", False)
+cam.set_editor_property("auto_activate_for_player", unreal.AutoReceiveInput.PLAYER0)
+
+ppv = spawn(unreal.PostProcessVolume, label="PostProcess")
+ppv.set_editor_property("unbound", True)
+pp = ppv.settings
+for k, v in dict(auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL,
+                 auto_exposure_apply_physical_camera_exposure=False,
+                 auto_exposure_bias=EXPOSURE,
+                 vignette_intensity=0.25, bloom_intensity=0.4,
+                 lumen_final_gather_quality=2.0, lumen_reflection_quality=2.0,
+                 lumen_scene_lighting_quality=2.0).items():
+    pp.set_editor_property("override_" + k, True)
+    pp.set_editor_property(k, v)
+ppv.set_editor_property("settings", pp)
+
+spawn(unreal.CommandBusActor, label="CommandBus")  # finds the Variant Sets actor by itself
+
+
+# ---------------------------------------------------------------- variant sets
+def prop(actor, suffix):
+    hits = [p for p in VML.get_capturable_properties(actor) if p.endswith(suffix)]
+    assert hits, (actor.get_actor_label(), suffix)
+    return hits[0]
+
+
+def material_prop(actor):
+    props = VML.get_capturable_properties(actor)
+    hits = [p for p in props if "Material" in p and "Overlay" not in p and "Cache" not in p]
+    assert hits, props
+    return hits[0]
+
+
+lvs = VML.create_level_variant_sets_asset("LVS_Bathroom", G)
+VML.create_level_variant_sets_actor(lvs)
+
+
+def variant_set(name, values, setup, actors):
+    """setup(value) puts the level in that state; then every actor's props are captured into it."""
+    vs = unreal.VariantSet()
+    vs.set_display_text(name)
+    VML.add_variant_set(lvs, vs)
+    for value in values:
+        var = unreal.Variant()
+        var.set_display_text(value)
+        VML.add_variant(vs, var)
+        setup(value)
+        for actor, paths in actors:
+            VML.add_actor_binding(var, actor)
+            for p in paths:
+                VML.capture_property(var, actor, p)
+    setup(values[0])  # leave the level in the default state
+
+
+for cat, key in (("tap", "Tap"), ("commode", "Commode"), ("washbasin", "Washbasin"), ("showerhead", "Showerhead")):
+    a, b = ACT[f"SM_{key}_A"], ACT[f"SM_{key}_B"]
+    vis = prop(a, "/ Visible")
+
+    def setup(v, a=a, b=b):
+        a.static_mesh_component.set_visibility(v == "A")
+        b.static_mesh_component.set_visibility(v == "B")
+
+    variant_set(cat, ["A", "B"], setup, [(a, [vis]), (b, [vis])])
+
+WALLS = {"SM_Room_Wall_South": "M_WallTile_", "SM_Room_Wall_North": "M_WallTile_", "SM_Room_Wall_East": "M_WallTile_",
+         "SM_Room_Wall_West": "M_WallFluted_", "SM_Room_Ledge": "M_WallFluted_"}
+
+
+def setup_tile(v):
+    for n, m in WALLS.items():
+        ACT[n].static_mesh_component.set_material(0, MI[m + v])
+
+
+setup_tile("Beige")
+variant_set("walltile", ["Beige", "Grey"], setup_tile, [(ACT[n], [material_prop(ACT[n])]) for n in WALLS])
+
+apply_lighting("Warm")
+leds = [ACT[n] for n in ACT if n.startswith(("SM_LED_", "SM_Downlight_"))]
+variant_set("lighting", ["Warm", "Daylight"], apply_lighting,
+            [(a, [prop(a, "/ Intensity"), prop(a, "/ Light Color")]) for a in LIGHTS.values()]
+            + [(a, [material_prop(a)]) for a in leds])
+
+les.save_current_level()
+EAL.save_loaded_asset(lvs)
+unreal.log("INHABIT_BUILD_OK meshes=%d lights=%d" % (len(MESH), len(LIGHTS)))
+unreal.SystemLibrary.quit_editor()

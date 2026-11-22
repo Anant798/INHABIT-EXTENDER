@@ -25,7 +25,7 @@ All speech runs offline on the PC: whisper.cpp for speech-to-text, Piper for the
 | `control-server/` | TypeScript server: state, undo, catalogue, `/voice` with clarification | Working, 19 tests |
 | `tablet/` | Branded control page with hold-to-talk, served by the control server at `/` | Working |
 | `tools/` | `setup.ps1` downloads whisper.cpp, Piper and their models (git-ignored) | Working |
-| `unreal/` | UE 5.7 project: `CommandBusClient` applies commands to Variant Sets | Builds; no level yet |
+| `unreal/` | UE 5.7 project: Bathroom level (built by `Scripts/build_level.py`), Variant Sets for all six categories, `CommandBus` listener | Working end to end: voice/tablet → server → Unreal; Pixel Streaming not set up |
 | `blender/` | 10 x 8 x 12 ft room, finished (stone tiles, fluted wall, cove lighting, vanity), all 8 Kohler fixtures | Ready for Unreal |
 | `docs/` | `command-protocol.md`: the JSON contract between server, website and Unreal | Agreed |
 
