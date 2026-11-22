@@ -24,8 +24,8 @@ All speech runs offline on the PC: whisper.cpp for speech-to-text, Piper for the
 | --- | --- | --- |
 | `control-server/` | TypeScript server: state, undo, catalogue, `/voice` with clarification | Working, 19 tests |
 | `tablet/` | Branded control page with hold-to-talk, served by the control server at `/` | Working |
-| `tools/` | `setup.ps1` downloads whisper.cpp, Piper and their models (git-ignored) | Working |
-| `unreal/` | UE 5.7 project: Bathroom level (built by `Scripts/build_level.py`), Variant Sets for all six categories, `CommandBus` listener | Working end to end: voice/tablet → server → Unreal; Pixel Streaming not set up |
+| `tools/` | `setup.ps1` downloads whisper.cpp, Piper and their models and builds the Pixel Streaming web server (git-ignored); `start-demo.ps1` starts everything | Working |
+| `unreal/` | UE 5.7 project: Bathroom level (built by `Scripts/build_level.py`), Variant Sets for all six categories, `CommandBus` listener | Working end to end: voice/tablet → server → Unreal → browser via Pixel Streaming |
 | `blender/` | 10 x 8 x 12 ft room, finished (stone tiles, fluted wall, cove lighting, vanity), all 8 Kohler fixtures | Ready for Unreal |
 | `docs/` | `command-protocol.md`: the JSON contract between server, website and Unreal | Agreed |
 
@@ -44,6 +44,16 @@ npm start
 
 Open http://localhost:8787. Hold the button and speak, or type a command such as
 "change the tap", "grey tiles", "warmer lights", "show me option B", "undo".
+
+**The whole demo** (control server, Pixel Streaming, Unreal rendering offscreen), once the
+steps above and the level build (`unreal/README.md`) are done:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\start-demo.ps1
+```
+
+The room streams at http://localhost:8080 (the TV), the tablet page is http://localhost:8787.
+Unreal has no window; stop it with `Stop-Process -Name UnrealEditor`.
 
 The microphone only works on `localhost` or `https` (a browser rule). For a tablet on the
 showroom network, open the page through the HTTPS tunnel, not the PC's LAN IP.

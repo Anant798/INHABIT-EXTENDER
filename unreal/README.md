@@ -48,13 +48,19 @@ Start the control server (`cd ../control-server; npm start`), then launch the ga
 
 Open http://localhost:8787; tapping an option or saying "change the tap" flips the Variant Set.
 
-## Still to do
+## Pixel Streaming
 
-1. **Pixel Streaming:** the signalling server ships with the engine at
-   `Engine/Plugins/Media/PixelStreaming2/Resources/WebServers/SignallingWebServer`
-   (`platform_scripts/cmd/start.bat`). It pins Node 22.14 and its scripts pause for a key
-   press, so run it by hand in its own terminal. Launch the packaged game with
-   `-PixelStreamingURL=ws://localhost:8888 -RenderOffscreen`.
+`../tools/start-demo.ps1` runs it all (see the top-level README). The pieces:
 
-`Binaries/`, `Intermediate/`, `Saved/` are git-ignored. Before the first big import, run
-`git lfs track "*.uasset" "*.umap"` so binary assets go through Git LFS.
+- **Signalling server + player page:** the engine's `PixelStreaming2/Resources/WebServers`, copied
+  to `../tools/bin/ps-web` and built by `../tools/setup.ps1`. Runs on the system Node 24; the
+  engine's own `start.bat` is skipped because it downloads a private Node and asks an online
+  service for the public IP. Player page on port 8080, Unreal connects on 8888.
+- **Unreal:** `-game -RenderOffscreen -PixelStreamingConnectionURL=ws://localhost:8888`
+  (`-PixelStreamingURL` still works but is the legacy name). Uncooked for now; package the game
+  before the showroom.
+
+On the showroom network, other devices open `http://<PC's IP>:8080`. That works on one LAN
+without a TURN server; across the internet it needs TURN (not set up).
+
+`Binaries/`, `Intermediate/`, `Saved/` are git-ignored. `*.uasset` and `*.umap` go through Git LFS.

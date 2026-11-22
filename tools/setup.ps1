@@ -36,3 +36,19 @@ Get-File "$voice.json" (Join-Path $models 'en_US-lessac-medium.onnx.json')
 
 if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { Write-Warning 'ffmpeg not on PATH: install it (winget install Gyan.FFmpeg).' }
 Write-Host 'Voice tools ready.'
+
+# Pixel Streaming signalling server + player page, copied from the engine and built with the system Node
+# (the engine's own start.bat downloads a private Node and looks up the public IP online; we need neither).
+$ue = if ($env:UE_ROOT) { $env:UE_ROOT } else { 'C:\Program Files\Epic Games\UE_5.7' }
+$ps = Join-Path $bin 'ps-web'
+if (Test-Path (Join-Path $ps 'SignallingWebServer\dist\index.js')) { Write-Host "have  $ps" } else {
+    Copy-Item -Recurse -Force (Join-Path $ue 'Engine\Plugins\Media\PixelStreaming2\Resources\WebServers') $ps
+    $env:WEBPACK_OUTPUT_PATH = Join-Path $ps 'SignallingWebServer\www'
+    npm --prefix $ps install --no-audit --no-fund; if ($LASTEXITCODE) { throw 'npm install failed' }
+    foreach ($step in @('Common:build:cjs', 'Common:build:esm', 'Signalling:build:cjs', 'SignallingWebServer:build',
+                        'Frontend\library:build:esm', 'Frontend\ui-library:build:esm', 'Frontend\implementations\typescript:build:dev')) {
+        $dir, $script = $step -split ':', 2
+        npm --prefix (Join-Path $ps $dir) run $script; if ($LASTEXITCODE) { throw "build failed: $step" }
+    }
+}
+Write-Host 'Pixel Streaming web server ready.'
