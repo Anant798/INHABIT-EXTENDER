@@ -9,7 +9,10 @@ import { WebSocketServer, WebSocket } from "ws";
 import { handle, describe, NAMES, OPTIONS, Pending, Action } from "./intent";
 import { transcribe, speak, sttAvailable, ttsAvailable } from "./voice";
 
-export const CATEGORIES = ["tap", "commode", "washbasin", "showerhead", "walltile", "lighting"] as const;
+export const CATEGORIES = [
+  "tap", "commode", "washbasin", "showerhead", "walltile", "lighting",
+  "tapfinish", "showerheadfinish", "commodefinish", "washbasinfinish",
+] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 interface SetCommand {
@@ -71,7 +74,8 @@ function isSetCommand(msg: unknown): msg is SetCommand {
     m.type === "set" &&
     typeof m.category === "string" &&
     (CATEGORIES as readonly string[]).includes(m.category) &&
-    typeof m.value === "string"
+    typeof m.value === "string" &&
+    OPTIONS[m.category as Category].includes(m.value)
   );
 }
 
@@ -99,7 +103,8 @@ function sendJson(res: http.ServerResponse, status: number, body: unknown) {
 export function createServer() {
   const state: Partial<Record<Category, string>> = {};
   const MAX_HISTORY = 100; // a long demo can't grow this forever
-  const history: Array<{ category: Category; previous: string | undefined }> = [];
+  // One entry per user action; an action can change two items (the tap/basin pairing below).
+  const history: Array<Array<{ category: Category; previous: string | undefined }>> = [];
   // shortcut: dialogue state keyed by a client-sent session id; fine for one showroom, add auth for multi-tenant.
   const dialogues = new Map<string, { pending: Pending; at: number }>();
   let wss: WebSocketServer;
@@ -111,21 +116,48 @@ export function createServer() {
     }
   }
 
-  function applySet(cmd: { category: Category; value: string }) {
-    history.push({ category: cmd.category, previous: state[cmd.category] });
+  // Kohler pairing: the deck tap (A) tops out at 1.02 m, under the tall basin's (B) 1.10 m rim,
+  // so it can't pour into it. Picking one of them brings the other to a model that fits.
+  function pairing(cmd: { category: Category; value: string }): { change: SetCommand; note: string } | null {
+    const tap = state.tap ?? OPTIONS.tap[0];
+    const basin = state.washbasin ?? OPTIONS.washbasin[0];
+    if (cmd.category === "washbasin" && cmd.value === "B" && tap === "A")
+      return {
+        change: { type: "set", category: "tap", value: "B" },
+        note: "The tall basin needs the wall-mounted tap, so the tap is now option B too.",
+      };
+    if (cmd.category === "tap" && cmd.value === "A" && basin === "B")
+      return {
+        change: { type: "set", category: "washbasin", value: "A" },
+        note: "The deck tap is too short for the tall basin, so the washbasin is now option A too.",
+      };
+    return null;
+  }
+
+  // Returns a note to add to the reply when the pairing rule changed a second item.
+  function applySet(cmd: { category: Category; value: string }): string | null {
+    const pair = pairing(cmd);
+    const changes = pair ? [cmd, pair.change] : [cmd];
+    history.push(changes.map((c) => ({ category: c.category, previous: state[c.category] })));
     if (history.length > MAX_HISTORY) history.shift();
-    state[cmd.category] = cmd.value;
-    broadcast({ type: "set", category: cmd.category, value: cmd.value });
+    for (const c of changes) {
+      state[c.category] = c.value;
+      broadcast({ type: "set", category: c.category, value: c.value });
+    }
+    return pair?.note ?? null;
   }
 
   // Returns the reply to speak, or null when there was nothing to undo.
   function applyUndo(): string | null {
-    const entry = history.pop();
-    if (!entry) return null;
-    if (entry.previous === undefined) delete state[entry.category];
-    else state[entry.category] = entry.previous;
-    // Back to "nothing chosen" = the scene's default, which is the first option.
-    broadcast({ type: "set", category: entry.category, value: entry.previous ?? OPTIONS[entry.category][0] });
+    const changes = history.pop();
+    if (!changes) return null;
+    for (const c of changes) {
+      if (c.previous === undefined) delete state[c.category];
+      else state[c.category] = c.previous;
+      // Back to "nothing chosen" = the scene's default, which is the first option.
+      broadcast({ type: "set", category: c.category, value: c.previous ?? OPTIONS[c.category][0] });
+    }
+    const entry = changes[0];
     const verb = entry.category === "walltile" ? "are" : "is";
     return entry.previous === undefined
       ? `Undone. The ${NAMES[entry.category]} ${verb} back to the default.`
@@ -169,7 +201,10 @@ export function createServer() {
 
     let reply = turn.reply;
     let command: Action | undefined = turn.action;
-    if (turn.action?.type === "set") applySet(turn.action);
+    if (turn.action?.type === "set") {
+      const note = applySet(turn.action);
+      if (note) reply = `${reply} ${note}`;
+    }
     if (turn.action?.type === "undo") {
       reply = applyUndo() ?? "There's nothing to undo.";
     }
@@ -217,7 +252,11 @@ export function createServer() {
         ws.send(JSON.stringify({ type: "error", reason: "bad_json" }));
         return;
       }
-      if (isSetCommand(msg)) return applySet(msg);
+      if (isSetCommand(msg)) {
+        const note = applySet(msg);
+        if (note) broadcast({ type: "voice", transcript: "", reply: note }); // tablet taps see why
+        return;
+      }
       if (typeof msg === "object" && msg !== null && (msg as { type?: string }).type === "undo") {
         if (applyUndo() === null) ws.send(JSON.stringify({ type: "error", reason: "nothing_to_undo" }));
         return;

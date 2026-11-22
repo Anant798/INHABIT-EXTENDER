@@ -3,14 +3,32 @@
 // Pure function: the caller keeps `pending` between turns and applies the returned action.
 import type { Category } from "./server";
 
-export const OPTIONS: Record<Category, [string, string]> = {
+// Kohler finishes (codes in catalogue.json). The first option is what the scene starts with.
+const METAL = ["Black", "Chrome", "Brass", "Bronze"];
+const CERAMIC = ["White", "Biscuit", "Dune", "Black"];
+
+export const OPTIONS: Record<Category, string[]> = {
   tap: ["A", "B"],
   commode: ["A", "B"],
   washbasin: ["A", "B"],
   showerhead: ["A", "B"],
-  walltile: ["Grey", "Beige"],
+  walltile: ["Beige", "Grey"], // first = what the scene starts with
   lighting: ["Warm", "Daylight"],
+  tapfinish: METAL,
+  showerheadfinish: METAL,
+  commodefinish: CERAMIC,
+  washbasinfinish: CERAMIC,
 };
+
+// Each piece's finish is its own category, reached by naming the piece plus a finish word or
+// colour ("brass tap", "change the basin colour"); "change the tap" still swaps the model.
+const FINISH_OF: Partial<Record<Category, Category>> = {
+  tap: "tapfinish",
+  showerhead: "showerheadfinish",
+  commode: "commodefinish",
+  washbasin: "washbasinfinish",
+};
+const FINISH_WORDS = ["finish", "finishes", "colour", "color", "colours", "colors", "metal", "shade"];
 
 const CATEGORY_WORDS: Record<Category, string[]> = {
   tap: ["tap", "taps", "faucet", "faucets", "mixer", "tab"],
@@ -19,14 +37,32 @@ const CATEGORY_WORDS: Record<Category, string[]> = {
   showerhead: ["shower", "showerhead", "showers"],
   walltile: ["tile", "tiles", "wall", "walls", "tiling"],
   lighting: ["light", "lights", "lighting", "lamp", "lamps"],
+  tapfinish: [],
+  showerheadfinish: [],
+  commodefinish: [],
+  washbasinfinish: [],
 };
 // "tab" is how Whisper often hears "tap"; listed as exact on purpose.
 
+// A word may name values of several items ("silver", "white", "black"); the item named decides.
 const VALUE_WORDS: Record<string, string[]> = {
   Grey: ["grey", "gray", "silver"],
   Beige: ["beige", "cream", "sand", "brown"],
   Warm: ["warm", "warmer", "cosy", "cozy", "yellow", "soft", "softer", "dim", "dimmer"],
   Daylight: ["daylight", "bright", "brighter", "cool", "cooler", "white"],
+  Black: ["black", "matte black", "matt black"],
+  Chrome: ["chrome", "polished", "silver"],
+  Brass: ["brass", "gold", "golden"],
+  Bronze: ["bronze", "copper"],
+  White: ["white"],
+  Biscuit: ["biscuit", "ivory", "off white"],
+  Dune: ["dune", "taupe"],
+};
+
+const LABELS: Record<string, string> = {
+  Chrome: "polished chrome",
+  Brass: "brushed brass",
+  Bronze: "brushed bronze",
 };
 
 export const NAMES: Record<Category, string> = {
@@ -36,6 +72,10 @@ export const NAMES: Record<Category, string> = {
   showerhead: "shower head",
   walltile: "wall tiles",
   lighting: "lighting",
+  tapfinish: "tap finish",
+  showerheadfinish: "shower finish",
+  commodefinish: "commode colour",
+  washbasinfinish: "washbasin colour",
 };
 
 const YES = ["yes", "yeah", "yep", "yup", "sure", "correct", "right", "ok", "okay", "go ahead", "do it"];
@@ -58,6 +98,7 @@ export interface Turn {
 type State = Partial<Record<Category, string>>;
 
 const ALL = Object.keys(OPTIONS) as Category[];
+const ITEMS = ALL.filter((c) => !Object.values(FINISH_OF).includes(c)); // what "option b" can mean
 
 function words(text: string): string[] {
   return text.toLowerCase().replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(Boolean);
@@ -116,6 +157,17 @@ function findValue(norm: string): string | null {
   return null;
 }
 
+// The value the sentence gives for one item: its own words first ("white" is Daylight for lights).
+function valueIn(norm: string, category: Category): string | null {
+  return OPTIONS[category].find((v) => VALUE_WORDS[v] && hasPhrase(norm, VALUE_WORDS[v])) ?? null;
+}
+
+// "brass tap" / "tap finish" -> the tap's finish; plain "tap" stays the tap.
+function toFinish(norm: string, category: Category): Category {
+  const f = FINISH_OF[category];
+  return f && (hasPhrase(norm, FINISH_WORDS) || valueIn(norm, f)) ? f : category;
+}
+
 function list(cats: Category[]): string {
   const names = cats.map((c) => `the ${NAMES[c]}`);
   return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
@@ -124,23 +176,36 @@ function list(cats: Category[]): string {
 export function describe(category: Category, value: string): string {
   if (category === "walltile") return `The wall tiles are now ${value.toLowerCase()}.`;
   if (category === "lighting") return `The lighting is now ${value.toLowerCase()}.`;
+  if (category === "tapfinish" || category === "showerheadfinish")
+    return `The ${NAMES[category]} is now ${value === "Black" ? "matte black" : LABELS[value]}.`;
+  if (category === "commodefinish" || category === "washbasinfinish")
+    return `The ${NAMES[category]} is now ${value.toLowerCase()}.`;
   return `The ${NAMES[category]} is now option ${value}.`;
 }
 
 // Resolve a value word against one category. Returns the concrete option or an error reply.
 function resolve(category: Category, value: string | null, state: State): { value: string } | { reply: string } {
-  const [first, second] = OPTIONS[category];
-  if (value === null || value === "toggle") return { value: state[category] === second ? first : second };
+  const opts = OPTIONS[category];
+  const [first, second] = opts;
+  if (value === null || value === "toggle") {
+    // Next option, wrapping: two-option items flip, finishes step through the range.
+    return { value: opts[(opts.indexOf(state[category] ?? first) + 1) % opts.length] };
+  }
   if (value === "A") return { value: first };
   if (value === "B") return { value: second };
   if (OPTIONS[category].includes(value)) return { value };
   return { reply: `The ${NAMES[category]} doesn't come in ${value.toLowerCase()}.` };
 }
 
-// Colours and moods belong to exactly one item ("grey" -> wall tiles); A/B belong to none.
+// Items a colour or mood belongs to ("grey" -> wall tiles, "black" -> four finishes); A/B: none.
+function ownersOf(value: string | null): Category[] {
+  if (!value || value === "A" || value === "B" || value === "toggle") return [];
+  return ALL.filter((c) => OPTIONS[c].includes(value));
+}
+
 function categoryForValue(value: string | null): Category | null {
-  if (!value || value === "A" || value === "B") return null;
-  return ALL.find((c) => OPTIONS[c].includes(value)) ?? null;
+  const owners = ownersOf(value);
+  return owners.length === 1 ? owners[0] : null;
 }
 
 function apply(category: Category, value: string | null, state: State): Turn {
@@ -160,15 +225,17 @@ function apply(category: Category, value: string | null, state: State): Turn {
 }
 
 export const HELP =
-  "You can say things like: change the tap, show commode B, grey tiles, warmer lights, or undo.";
+  "You can say things like: change the tap, brass tap, show commode B, black basin, grey tiles, warmer lights, or undo.";
 
 export function handle(text: string, pending: Pending, state: State): Turn {
   const ws = words(text);
   const norm = ws.join(" ");
   if (!norm) return { reply: "Sorry, I didn't hear anything. Please try again.", pending };
 
-  const { exact, fuzzy } = findCategories(ws);
-  const value = findValue(norm);
+  const found = findCategories(ws);
+  const exact = [...new Set(found.exact.map((c) => toFinish(norm, c)))];
+  const fuzzy = found.fuzzy;
+  const value = exact.length === 1 ? (valueIn(norm, exact[0]) ?? findValue(norm)) : findValue(norm);
 
   if (pending && hasPhrase(norm, NO) && exact.length === 0) {
     return { reply: "Okay, cancelled. What would you like to change?", pending: null };
@@ -189,17 +256,17 @@ export function handle(text: string, pending: Pending, state: State): Turn {
 
   // Answer to "which one?": the item named now plus the value remembered from before.
   if (pending?.kind === "which") {
-    const named = exact.filter((c) => pending.candidates.includes(c));
+    // "the tap" also answers "the tap finish or the shower finish?"
+    const named = exact
+      .map((c) => (pending.candidates.includes(c) ? c : (FINISH_OF[c] ?? c)))
+      .filter((c) => pending.candidates.includes(c));
     if (named.length === 1) return apply(named[0], value && value !== "toggle" ? value : pending.value, state);
     if (fuzzy.length === 1 && pending.candidates.includes(fuzzy[0]))
       return apply(fuzzy[0], value && value !== "toggle" ? value : pending.value, state);
   }
 
   let cats = exact;
-  if (cats.length === 0) {
-    const owner = categoryForValue(value);
-    if (owner) cats = [owner]; // "make it grey" -> wall tiles
-  }
+  if (cats.length === 0) cats = ownersOf(value); // "make it grey" -> wall tiles; "black" -> ask which
 
   if (cats.length > 1) {
     // "grey wall and tiles" both mean wall tiles; a colour/mood picks its owner among several.
@@ -239,8 +306,8 @@ export function handle(text: string, pending: Pending, state: State): Turn {
 
   if (value) {
     return {
-      reply: `Which one should I change: ${list(ALL)}?`,
-      pending: { kind: "which", value: value === "toggle" ? null : value, candidates: ALL },
+      reply: `Which one should I change: ${list(ITEMS)}?`,
+      pending: { kind: "which", value: value === "toggle" ? null : value, candidates: ITEMS },
     };
   }
 

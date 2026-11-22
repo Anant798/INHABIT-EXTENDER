@@ -25,6 +25,13 @@
     border: 2px solid transparent; background: var(--stone); color: var(--charcoal); cursor: pointer;
   }
   button.option.selected { background: var(--charcoal); color: var(--offwhite); border-color: var(--brass); }
+  .finishes { display: flex; gap: 8px; flex-wrap: wrap; margin: -2px 0 14px; }
+  button.finish {
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px 8px 8px; font: inherit; font-size: 14px;
+    border-radius: 999px; border: 2px solid var(--stone); background: #fff; color: var(--charcoal); cursor: pointer;
+  }
+  button.finish .dot { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(0,0,0,.15); }
+  button.finish.selected { border-color: var(--charcoal); box-shadow: inset 0 0 0 1px var(--brass); }
   button.option:active { transform: scale(0.98); }
   button:focus-visible, input:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
   #voice { position: sticky; top: 0; z-index: 1; background: var(--offwhite); padding: 12px 24px 16px; border-bottom: 1px solid var(--stone); }
@@ -83,14 +90,28 @@
 const HTTP_BASE = location.protocol.startsWith("http") ? location.origin : "http://localhost:8787";
 const BUS_URL = HTTP_BASE.replace(/^http/, "ws");
 
+// Kohler finishes; values match control-server/src/catalogue.json. First option = scene default.
+const METAL = [
+  { value: "Black", label: "Matte Black", swatch: "#1d1c1b" },
+  { value: "Chrome", label: "Chrome", swatch: "linear-gradient(135deg,#f4f5f6,#9ea3a8 60%,#e6e8ea)" },
+  { value: "Brass", label: "Brushed Brass", swatch: "linear-gradient(135deg,#d9bd7f,#a8803f)" },
+  { value: "Bronze", label: "Brushed Bronze", swatch: "linear-gradient(135deg,#8a6a4e,#4f3a2a)" },
+];
+const CERAMIC = [
+  { value: "White", label: "White", swatch: "#f8f7f3" },
+  { value: "Biscuit", label: "Biscuit", swatch: "#e9dcc4" },
+  { value: "Dune", label: "Dune", swatch: "#c9b89c" },
+  { value: "Black", label: "Black", swatch: "#1d1c1b" },
+];
 const CATEGORIES = [
-  { key: "tap", label: "Tap", options: ["A", "B"] },
-  { key: "commode", label: "Commode", options: ["A", "B"] },
-  { key: "washbasin", label: "Washbasin", options: ["A", "B"] },
-  { key: "showerhead", label: "Showerhead", options: ["A", "B"] },
-  { key: "walltile", label: "Wall Tile", options: ["Grey", "Beige"] },
+  { key: "tap", label: "Tap", options: ["A", "B"], finish: { key: "tapfinish", options: METAL } },
+  { key: "commode", label: "Commode", options: ["A", "B"], finish: { key: "commodefinish", options: CERAMIC } },
+  { key: "washbasin", label: "Washbasin", options: ["A", "B"], finish: { key: "washbasinfinish", options: CERAMIC } },
+  { key: "showerhead", label: "Showerhead", options: ["A", "B"], finish: { key: "showerheadfinish", options: METAL } },
+  { key: "walltile", label: "Wall Tile", options: ["Beige", "Grey"] },
   { key: "lighting", label: "Lighting", options: ["Warm", "Daylight"] },
 ];
+const DEFAULTS = {};
 
 const panels = document.getElementById("panels");
 const statusEl = document.getElementById("status");
@@ -114,6 +135,28 @@ for (const cat of CATEGORIES) {
     buttonsByCategory[cat.key][opt] = btn;
   }
   section.appendChild(row);
+  DEFAULTS[cat.key] = cat.options[0];
+
+  if (cat.finish) {
+    const frow = document.createElement("div");
+    frow.className = "finishes";
+    frow.setAttribute("role", "group");
+    frow.setAttribute("aria-label", `${cat.label} finish`);
+    buttonsByCategory[cat.finish.key] = {};
+    for (const f of cat.finish.options) {
+      const btn = document.createElement("button");
+      btn.className = "finish";
+      const dot = document.createElement("span");
+      dot.className = "dot";
+      dot.style.background = f.swatch;
+      btn.append(dot, f.label);
+      btn.onclick = () => send(cat.finish.key, f.value);
+      frow.appendChild(btn);
+      buttonsByCategory[cat.finish.key][f.value] = btn;
+    }
+    section.appendChild(frow);
+    DEFAULTS[cat.finish.key] = cat.finish.options[0].value;
+  }
   panels.appendChild(section);
 }
 
@@ -122,6 +165,7 @@ function markSelected(category, value) {
   if (!buttons) return;
   for (const [opt, btn] of Object.entries(buttons)) {
     btn.classList.toggle("selected", opt === value);
+    btn.setAttribute("aria-pressed", String(opt === value));
   }
 }
 
@@ -138,7 +182,8 @@ function connect() {
   ws.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
     if (msg.type === "state") {
-      for (const [category, value] of Object.entries(msg.state)) markSelected(category, value);
+      // Items nobody changed yet show the scene's default.
+      for (const [category, value] of Object.entries({ ...DEFAULTS, ...msg.state })) markSelected(category, value);
     } else if (msg.type === "set") {
       markSelected(msg.category, msg.value);
     } else if (msg.type === "voice") {

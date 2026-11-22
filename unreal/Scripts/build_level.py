@@ -172,6 +172,23 @@ for c in ("Beige", "Grey"):
     MATS["M_WallTile_" + c] = (M, dict(UseBaseTex=1, UseRoughTex=1, UseNormalTex=0.4), dict(BaseTex=f"T_WallTile_{c}_D", RoughTex="T_WallTile_R", NormalTex="T_WallTile_N"), None)
     MATS["M_WallFluted_" + c] = (M, dict(UseBaseTex=1, UseRoughTex=1, UseNormalTex=1), dict(BaseTex=f"T_WallFluted_{c}_D", RoughTex="T_WallTile_R", NormalTex="T_WallFluted_N"), None)
 
+# Finish options (control-server catalogue.json): Kohler metals for taps and shower trim, Kohler
+# ceramic colours for the commode and basin. Linear colours, eyeballed from Kohler's swatches.
+FINISHES = {
+    "tapfinish": "Metal", "showerheadfinish": "Metal", "commodefinish": "Ceramic", "washbasinfinish": "Ceramic",
+}
+FINISH_VALUES = {"Metal": ["Black", "Chrome", "Brass", "Bronze"], "Ceramic": ["White", "Biscuit", "Dune", "Black"]}
+MATS.update({
+    "M_Metal_Black": (M, dict(Roughness=0.42, Metallic=0.6), {}, (0.018, 0.018, 0.018)),
+    "M_Metal_Chrome": (M, dict(Roughness=0.06, Metallic=1), {}, (0.92, 0.92, 0.92)),
+    "M_Metal_Brass": (M, dict(Roughness=0.32, Metallic=1), {}, (0.80, 0.60, 0.33)),
+    "M_Metal_Bronze": (M, dict(Roughness=0.38, Metallic=1), {}, (0.36, 0.23, 0.14)),
+    "M_Ceramic_White": (M, dict(Roughness=0.15), {}, (0.92, 0.92, 0.90)),
+    "M_Ceramic_Biscuit": (M, dict(Roughness=0.15), {}, (0.81, 0.72, 0.55)),
+    "M_Ceramic_Dune": (M, dict(Roughness=0.15), {}, (0.58, 0.48, 0.33)),
+    "M_Ceramic_Black": (M, dict(Roughness=0.12), {}, (0.02, 0.02, 0.02)),
+})
+
 MI = {}
 for name, (parent, scalars, texs, col) in MATS.items():
     mi = tools.create_asset("MI" + name[1:], G + "/Materials", unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
@@ -329,6 +346,16 @@ for k, v in dict(auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL,
     pp.set_editor_property(k, v)
 ppv.set_editor_property("settings", pp)
 
+# The mirror (east wall, faces west) gets a planar reflection: a true mirror image, where Lumen's
+# traced reflection smeared and doubled the shower head. Fade distances keep it off the wall 2 cm behind.
+mirror = spawn(unreal.PlanarReflection, ue(3.008, 1.05, 1.70), unreal.Rotator(roll=0, pitch=90, yaw=0), "MirrorReflection")
+mirror.set_actor_scale3d(unreal.Vector(0.9, 0.9, 1))
+prc = mirror.get_component_by_class(unreal.PlanarReflectionComponent)
+prc.set_editor_property("distance_from_plane_fadeout_start", 0.5)
+prc.set_editor_property("distance_from_plane_fadeout_end", 1.5)
+prc.set_editor_property("normal_distortion_strength", 0)
+prc.set_editor_property("screen_percentage", 100)  # default 50 renders the mirror image soft
+
 spawn(unreal.CommandBusActor, label="CommandBus")  # finds the Variant Sets actor by itself
 
 
@@ -367,15 +394,39 @@ def variant_set(name, values, setup, actors):
     setup(values[0])  # leave the level in the default state
 
 
-for cat, key in (("tap", "Tap"), ("commode", "Commode"), ("washbasin", "Washbasin"), ("showerhead", "Showerhead")):
-    a, b = ACT[f"SM_{key}_A"], ACT[f"SM_{key}_B"]
-    vis = prop(a, "/ Visible")
+# Each option shows its own meshes. Showerhead B hangs from its own, lower arm (heads at ~1.75 m).
+MODELS = {
+    "tap": (["SM_Tap_A"], ["SM_Tap_B"]),
+    "commode": (["SM_Commode_A"], ["SM_Commode_B"]),
+    "washbasin": (["SM_Washbasin_A"], ["SM_Washbasin_B"]),
+    "showerhead": (["SM_Showerhead_A", "SM_ShowerArm_A"], ["SM_Showerhead_B", "SM_ShowerArm_B"]),
+}
+for cat, (a_names, b_names) in MODELS.items():
+    acts = [(ACT[n], "A") for n in a_names] + [(ACT[n], "B") for n in b_names]
 
-    def setup(v, a=a, b=b):
-        a.static_mesh_component.set_visibility(v == "A")
-        b.static_mesh_component.set_visibility(v == "B")
+    def setup(v, acts=acts):
+        for actor, opt in acts:
+            actor.static_mesh_component.set_visibility(v == opt)
 
-    variant_set(cat, ["A", "B"], setup, [(a, [vis]), (b, [vis])])
+    variant_set(cat, ["A", "B"], setup, [(actor, [prop(actor, "/ Visible")]) for actor, _ in acts])
+
+# Finish of each piece: swaps the material on both models (and the shower's arm, mixer and drain).
+FINISH_MESHES = {
+    "tapfinish": ["SM_Tap_A", "SM_Tap_B"],
+    "showerheadfinish": ["SM_Showerhead_A", "SM_Showerhead_B", "SM_ShowerArm_A", "SM_ShowerArm_B",
+                         "SM_ShowerMixer_Plate", "SM_ShowerMixer_Lever", "SM_Shower_Drain"],
+    "commodefinish": ["SM_Commode_A", "SM_Commode_B"],
+    "washbasinfinish": ["SM_Washbasin_A", "SM_Washbasin_B"],
+}
+for cat, names in FINISH_MESHES.items():
+    kind = FINISHES[cat]
+    acts = [ACT[n] for n in names]
+
+    def setup(v, acts=acts, kind=kind):
+        for actor in acts:
+            actor.static_mesh_component.set_material(0, MI[f"M_{kind}_{v}"])
+
+    variant_set(cat, FINISH_VALUES[kind], setup, [(actor, [material_prop(actor)]) for actor in acts])
 
 WALLS = {"SM_Room_Wall_South": "M_WallTile_", "SM_Room_Wall_North": "M_WallTile_", "SM_Room_Wall_East": "M_WallTile_",
          "SM_Room_Wall_West": "M_WallFluted_", "SM_Room_Ledge": "M_WallFluted_"}

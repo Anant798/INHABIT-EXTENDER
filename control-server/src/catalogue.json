@@ -22,5 +22,29 @@
   "lighting": [
     { "value": "Warm", "label": "Lighting, warm (~3000 K)" },
     { "value": "Daylight", "label": "Lighting, daylight (~5000 K)" }
+  ],
+  "tapfinish": [
+    { "value": "Black", "label": "Matte Black", "code": "-BL" },
+    { "value": "Chrome", "label": "Polished Chrome", "code": "-CP" },
+    { "value": "Brass", "label": "Vibrant Brushed Moderne Brass", "code": "-2MB" },
+    { "value": "Bronze", "label": "Vibrant Brushed Bronze", "code": "-BV" }
+  ],
+  "showerheadfinish": [
+    { "value": "Black", "label": "Matte Black", "code": "-BL" },
+    { "value": "Chrome", "label": "Polished Chrome", "code": "-CP" },
+    { "value": "Brass", "label": "Vibrant Brushed Moderne Brass", "code": "-2MB" },
+    { "value": "Bronze", "label": "Vibrant Brushed Bronze", "code": "-BV" }
+  ],
+  "commodefinish": [
+    { "value": "White", "label": "White", "code": "-0" },
+    { "value": "Biscuit", "label": "Biscuit", "code": "-96" },
+    { "value": "Dune", "label": "Dune", "code": "-NY" },
+    { "value": "Black", "label": "Black Black", "code": "-7" }
+  ],
+  "washbasinfinish": [
+    { "value": "White", "label": "White", "code": "-0" },
+    { "value": "Biscuit", "label": "Biscuit", "code": "-96" },
+    { "value": "Dune", "label": "Dune", "code": "-NY" },
+    { "value": "Black", "label": "Black Black", "code": "-7" }
   ]
 }

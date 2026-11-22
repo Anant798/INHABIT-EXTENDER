@@ -22,11 +22,13 @@ Option A is visible, option B hidden; Unreal's Variant Sets switch them.
 | `SM_Washbasin_B` | Veil K-20703 16 in round vessel | Counter, east wall |
 | `SM_Showerhead_A` | Purist K-939-G single-function showerhead | On the arm |
 | `SM_Showerhead_B` | Purist K-23219-G 2-in-1 shower combo | On the arm |
-| `SM_ShowerArm` | Purist K-933 shower arm and flange (shared) | North wall, flange at 2.03 m |
+| `SM_ShowerArm_A` | Purist K-933 shower arm and flange, for showerhead A | North wall, flange at 2.03 m |
+| `SM_ShowerArm_B` | Same arm, for showerhead B (client: B hung too high) | North wall, flange at 1.88 m, heads ~1.75 m |
 | `SM_Vanity_Counter` | Stone top, 1000 x 550 mm, top 720 mm (not Kohler) | East wall |
 
-Known clash: **Tap A with Basin B.** The deck tap's spout (~960 mm) sits below the tall
-vessel's rim (1,103 mm). Every other pairing works. Needs a client decision.
+**Tap A can't go with Basin B:** the deck tap tops out at 1,018 mm, under the tall vessel's
+1,103 mm rim. The control server enforces the pairing (choosing one switches the other, see
+`docs/command-protocol.md`). Every other pairing fits.
 
 ## Room finish (look: warm stone spa, see `renders/`)
 

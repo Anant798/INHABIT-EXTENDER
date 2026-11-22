@@ -18,15 +18,21 @@ only source of truth for what is selected.
 | `{"type":"set","category":"tap","value":"B"}` | Select option `B` for the tap |
 | `{"type":"undo"}` | Revert the last change |
 
-`category` is exactly one of: `tap`, `commode`, `washbasin`, `showerhead`, `walltile`, `lighting`.
-
-`value` per category (case-sensitive):
+`category` and `value` (case-sensitive; the first value is what the scene starts with). The
+server rejects any other pair with an `error`:
 
 | category | values |
 | --- | --- |
 | `tap`, `commode`, `washbasin`, `showerhead` | `A`, `B` |
-| `walltile` | `Grey`, `Beige` |
+| `walltile` | `Beige`, `Grey` |
 | `lighting` | `Warm`, `Daylight` |
+| `tapfinish`, `showerheadfinish` | `Black`, `Chrome`, `Brass`, `Bronze` (Kohler -BL, -CP, -2MB, -BV) |
+| `commodefinish`, `washbasinfinish` | `White`, `Biscuit`, `Dune`, `Black` (Kohler -0, -96, -NY, -7) |
+
+**Pairing rule:** the deck tap (`tap` `A`) can't pour into the tall basin (`washbasin` `B`): its
+spout is under the basin's rim. Setting `washbasin` `B` while the tap is `A` also sets `tap` `B`;
+setting `tap` `A` while the basin is `B` also sets `washbasin` `A`. Clients receive both `set`
+messages and a `voice` caption saying why; one `undo` reverts both.
 
 ## Messages the server sends
 

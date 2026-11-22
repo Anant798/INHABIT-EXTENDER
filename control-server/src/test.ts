@@ -185,3 +185,42 @@ test("an unknown category is rejected, not broadcast", async () => {
   b.ws.close();
   server.close();
 });
+
+test("tall basin with the deck tap: the tap follows, says why, and one undo reverts both", async (t) => {
+  const server = createServer().listen(0);
+  const port = (server.address() as { port: number }).port;
+  const unreal = await openClient(port);
+  t.after(() => {
+    unreal.ws.close();
+    server.close();
+  });
+  await unreal.next();
+
+  const r = await say(port, "show washbasin b");
+  assert.equal(r.reply, "Done. The washbasin is now option B. The tall basin needs the wall-mounted tap, so the tap is now option B too.");
+  assert.deepEqual(await unreal.next(), { type: "set", category: "washbasin", value: "B" });
+  assert.deepEqual(await unreal.next(), { type: "set", category: "tap", value: "B" });
+  await unreal.next(); // caption
+
+  const back = await say(port, "tap a");
+  assert.match(back.reply, /washbasin is now option A too/);
+  let state = (await (await fetch(`http://localhost:${port}/state`)).json()) as Record<string, string>;
+  assert.deepEqual([state.tap, state.washbasin], ["A", "A"]);
+
+  await say(port, "undo");
+  state = (await (await fetch(`http://localhost:${port}/state`)).json()) as Record<string, string>;
+  assert.deepEqual([state.tap, state.washbasin], ["B", "B"]); // both back in one step
+});
+
+test("a value an item doesn't have is rejected, not broadcast", async () => {
+  const server = createServer().listen(0);
+  const port = (server.address() as { port: number }).port;
+  const a = await openClient(port);
+  await a.next();
+  a.ws.send(JSON.stringify({ type: "set", category: "tap", value: "Z" }));
+  assert.equal(((await a.next()) as { type: string }).type, "error");
+  a.ws.send(JSON.stringify({ type: "set", category: "tapfinish", value: "Brass" }));
+  assert.deepEqual(await a.next(), { type: "set", category: "tapfinish", value: "Brass" });
+  a.ws.close();
+  server.close();
+});

@@ -32,7 +32,8 @@ What it builds:
 | Meshes | `/Game/Inhabit/Meshes`, one actor per Blender object, all at the origin (vertices are in world space) |
 | Lights | Blender's 12 lights as rect and spot lights, watts x 683 = lumens. Fixed exposure in the `PostProcess` volume (`EXPOSURE` in the script) |
 | `Camera_TV` | The Blender TV view, auto-activates for player 0. The south wall is hidden in game but still casts shadows |
-| `LVS_Bathroom` | Variant Sets `tap`, `commode`, `washbasin`, `showerhead` (`A`/`B` swap visibility), `walltile` (`Beige`/`Grey` swap wall materials), `lighting` (`Warm`/`Daylight` set every light's intensity and colour, and the LED strip material) |
+| `LVS_Bathroom` | Variant Sets `tap`, `commode`, `washbasin`, `showerhead` (`A`/`B` swap visibility; showerhead B has its own lower arm), `tapfinish`, `showerheadfinish`, `commodefinish`, `washbasinfinish` (swap the material on both models; the shower one also covers arms, mixer and drain), `walltile` (`Beige`/`Grey` swap wall materials), `lighting` (`Warm`/`Daylight` set every light's intensity and colour, and the LED strip material) |
+| `MirrorReflection` | Planar reflection on the mirror: a true mirror image (Lumen's reflection smeared and doubled it). Needs `r.AllowGlobalClipPlane` |
 | `CommandBus` | `ACommandBusActor`: the listener. Finds the Variant Sets actor by itself, retries every 2 s until the control server is up |
 
 Renderer (`Config/DefaultEngine.ini`): DX12 SM6, Lumen with hardware ray tracing, ray-traced

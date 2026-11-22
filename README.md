@@ -76,6 +76,10 @@ Deterministic phrase rules (`control-server/src/intent.ts`), no LLM:
 - **Two items:** "Did you mean the tap or the shower head?"
 - **Misheard word:** confirms first. "Change the comode" → "Did you mean the commode?" (yes / no)
 - **Wrong option for an item:** "The tap doesn't come in grey. Did you mean the wall tiles?"
+- **Finishes:** a piece plus a colour or the word finish/colour changes that piece's finish:
+  "brass tap", "chrome shower", "black basin", "change the commode colour" (steps through them).
+  "Make it black" asks which piece. Plain "change the tap" still swaps the model.
+- **Pairing:** the tall basin needs the wall tap; picking one brings the other along and says so.
 - **Undo, help**, and a plain reply for anything else.
 
 A question waits 60 seconds for an answer, then is forgotten.

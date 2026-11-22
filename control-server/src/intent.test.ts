@@ -112,3 +112,41 @@ test("undo, help, silence and nonsense", () => {
   assert.equal(t.action, undefined);
   assert.match(t.reply, /didn't catch that/);
 });
+
+test("finishes: naming a piece with a finish or colour changes its finish, not its model", () => {
+  const cases: Array<[string, string, string]> = [
+    ["make the tap brass", "tapfinish", "Brass"],
+    ["chrome shower please", "showerheadfinish", "Chrome"],
+    ["gold tap", "tapfinish", "Brass"],
+    ["black basin", "washbasinfinish", "Black"],
+    ["biscuit commode", "commodefinish", "Biscuit"],
+    ["change the tap finish", "tapfinish", "Chrome"], // steps from the default matte black
+  ];
+  for (const [text, category, value] of cases) {
+    assert.deepEqual(handle(text, none, {}).action, { type: "set", category, value }, text);
+  }
+  assert.equal(handle("brass tap", none, {}).reply, "Done. The tap finish is now brushed brass.");
+  // Plain "change the tap" still swaps the model; "white lights" is still daylight.
+  assert.deepEqual(handle("change the tap", none, {}).action, { type: "set", category: "tap", value: "B" });
+  assert.deepEqual(handle("white lights", none, {}).action, { type: "set", category: "lighting", value: "Daylight" });
+  // Finishes step through the whole range and wrap.
+  assert.deepEqual(handle("change the tap colour", none, { tapfinish: "Bronze" }).action, {
+    type: "set",
+    category: "tapfinish",
+    value: "Black",
+  });
+});
+
+test("a finish shared by several pieces asks which, and naming the piece answers it", () => {
+  const q = handle("make it black", none, {});
+  assert.equal(q.action, undefined);
+  assert.match(q.reply, /^Did you mean the tap finish, .* or the washbasin colour\?$/);
+  const a = handle("the commode", q.pending, {});
+  assert.deepEqual(a.action, { type: "set", category: "commodefinish", value: "Black" });
+});
+
+test("a finish the piece doesn't come in says so", () => {
+  const t = handle("make the basin bronze", none, {});
+  assert.equal(t.action, undefined);
+  assert.match(t.reply, /doesn't come in bronze/);
+});
