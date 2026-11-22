@@ -94,6 +94,7 @@ for K-14404-4A. All the others need no rotation. Then set the pivot as below.
 
 ## Still to do
 
+- [x] Realism pass: wall tiles regenerated (fine limestone grain, per-tile tone, 2.5 mm grout a shade darker, satin face, matte joints); south wall texture mapping fixed after the door cut; 300 mm bar pulls on the vanity (follow the tap finish); recessed downlights with trim ring and baffle
 - [x] Textiles: hanging bath and hand towels are Blender cloth simulations (over the bar; from the hook), baked to mesh; rolled towels are true spirals; ribbed charcoal bath mat. Sage green towels with a cream band. Fabric relief from in-house `T_Terry_*` and `T_MatRib_*` textures (1 UV = 10 cm)
 - [x] Shower screen: the glass panel has a slim matte black frame (`SM_Shower_Channel_*`, `SM_Shower_Frame_*`) and a ceiling support rod (`SM_Shower_Post`); they follow the shower finish in Unreal. Glass is faintly green-tinted
 - [x] Door on the south wall: 800 x 2100 mm walnut flush door, walnut frame and architrave, matte black lever (`SM_Door_*`), hidden from the Blender still camera like the wall

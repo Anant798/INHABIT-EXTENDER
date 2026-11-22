@@ -346,7 +346,13 @@ for k, v in dict(auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL,
                  vignette_intensity=0.25, bloom_intensity=0.4,
                  lumen_final_gather_quality=2.0, lumen_reflection_quality=2.0,
                  lumen_scene_lighting_quality=2.0,
-                 lumen_front_layer_translucency_reflections=True).items():  # shower glass reflects the room
+                 lumen_front_layer_translucency_reflections=True,  # shower glass reflects the room
+                 # Camera-like finish: white balance part-way to the warm lamps (warm, not yellow), a
+                 # touch more contrast, a little less saturation, faint film grain.
+                 white_temp=5800.0,
+                 color_contrast=unreal.Vector4(1.06, 1.06, 1.06, 1.0),
+                 color_saturation=unreal.Vector4(0.92, 0.92, 0.92, 1.0),
+                 film_grain_intensity=0.08).items():
     pp.set_editor_property("override_" + k, True)
     pp.set_editor_property(k, v)
 ppv.set_editor_property("settings", pp)
@@ -417,7 +423,7 @@ for cat, (a_names, b_names) in MODELS.items():
 
 # Finish of each piece: swaps the material on both models (and the shower's arm, mixer and drain).
 FINISH_MESHES = {
-    "tapfinish": ["SM_Tap_A", "SM_Tap_B"],
+    "tapfinish": ["SM_Tap_A", "SM_Tap_B", "SM_Vanity_Pull_0", "SM_Vanity_Pull_1"],  # pulls match the tap
     "showerheadfinish": ["SM_Showerhead_A", "SM_Showerhead_B", "SM_ShowerArm_A", "SM_ShowerArm_B",
                          "SM_ShowerMixer_Plate", "SM_ShowerMixer_Lever", "SM_Shower_Drain",
                          "SM_Shower_Channel_Wall", "SM_Shower_Channel_Floor", "SM_Shower_Post",
