@@ -1,19 +1,19 @@
 {
   "tap": [
-    { "value": "A", "name": "Purist Tall Deck Tap", "brand": "Kohler", "collection": "Purist", "model": "K-14404-4A", "label": "Tall single-handle faucet", "mount": "Deck, single hole" },
-    { "value": "B", "name": "Purist Wall-Mount Tap", "brand": "Kohler", "collection": "Purist", "model": "K-T14414-4", "label": "Wall-mount faucet trim", "mount": "Wall, valve required" }
+    { "value": "A", "name": "Purist Tall Deck Tap", "brand": "Kohler", "collection": "Purist", "model": "K-14404-4A", "label": "Tall single-handle faucet", "mount": "Deck, single hole", "image": "/assets/thumb-tap-A.png" },
+    { "value": "B", "name": "Purist Wall-Mount Tap", "brand": "Kohler", "collection": "Purist", "model": "K-T14414-4", "label": "Wall-mount faucet trim", "mount": "Wall, valve required", "image": "/assets/thumb-tap-B.png" }
   ],
   "commode": [
-    { "value": "A", "name": "Veil Compact", "brand": "Kohler", "collection": "Veil", "model": "K-6299", "label": "Wall-hung compact elongated toilet", "mount": "Wall-hung" },
-    { "value": "B", "name": "Veil Hidden-Cord", "brand": "Kohler", "collection": "Veil", "model": "K-6300", "label": "Hidden-cord wall-hung toilet", "mount": "Wall-hung" }
+    { "value": "A", "name": "Veil Compact", "brand": "Kohler", "collection": "Veil", "model": "K-6299", "label": "Wall-hung compact elongated toilet", "mount": "Wall-hung", "image": "/assets/thumb-commode-A.png" },
+    { "value": "B", "name": "Veil Hidden-Cord", "brand": "Kohler", "collection": "Veil", "model": "K-6300", "label": "Hidden-cord wall-hung toilet", "mount": "Wall-hung", "image": "/assets/thumb-commode-B.png" }
   ],
   "washbasin": [
-    { "value": "A", "name": "Veil Oval Vessel", "brand": "Kohler", "collection": "Veil", "model": "K-20704", "label": "21 in oval vessel basin", "mount": "Vessel, above counter" },
-    { "value": "B", "name": "Veil Tall Round Vessel", "brand": "Kohler", "collection": "Veil", "model": "K-20703", "label": "16 in round vessel basin", "mount": "Tall vessel or pedestal" }
+    { "value": "A", "name": "Veil Oval Vessel", "brand": "Kohler", "collection": "Veil", "model": "K-20704", "label": "21 in oval vessel basin", "mount": "Vessel, above counter", "image": "/assets/thumb-washbasin-A.png" },
+    { "value": "B", "name": "Veil Tall Round Vessel", "brand": "Kohler", "collection": "Veil", "model": "K-20703", "label": "16 in round vessel basin", "mount": "Tall vessel or pedestal", "image": "/assets/thumb-washbasin-B.png" }
   ],
   "showerhead": [
-    { "value": "A", "name": "Purist Single-Spray", "brand": "Kohler", "collection": "Purist", "model": "K-939-G", "label": "Single-function showerhead, 1.75 gpm", "mount": "Wall, on K-933 shower arm" },
-    { "value": "B", "name": "Purist 2-in-1 Combo", "brand": "Kohler", "collection": "Purist", "model": "K-23219-G", "label": "2-in-1 multifunction shower combo, 1.75 gpm", "mount": "Wall, on K-933 shower arm" }
+    { "value": "A", "name": "Purist Single-Spray", "brand": "Kohler", "collection": "Purist", "model": "K-939-G", "label": "Single-function showerhead, 1.75 gpm", "mount": "Wall, on K-933 shower arm", "image": "/assets/thumb-showerhead-A.png" },
+    { "value": "B", "name": "Purist 2-in-1 Combo", "brand": "Kohler", "collection": "Purist", "model": "K-23219-G", "label": "2-in-1 multifunction shower combo, 1.75 gpm", "mount": "Wall, on K-933 shower arm", "image": "/assets/thumb-showerhead-B.png" }
   ],
   "walltile": [
     { "value": "Beige", "name": "Beige Stone", "label": "Wall tile, beige", "swatch": "#d9c4a3" },
@@ -30,6 +30,12 @@
     { "value": "Bronze", "name": "Brushed Bronze", "label": "Vibrant Brushed Bronze", "code": "-BV", "swatch": "linear-gradient(135deg,#8a6a4e,#4f3a2a)" }
   ],
   "showerheadfinish": [
+    { "value": "Black", "name": "Matte Black", "label": "Matte Black", "code": "-BL", "swatch": "#1d1c1b" },
+    { "value": "Chrome", "name": "Polished Chrome", "label": "Polished Chrome", "code": "-CP", "swatch": "linear-gradient(135deg,#f4f5f6,#9ea3a8 60%,#e6e8ea)" },
+    { "value": "Brass", "name": "Brushed Brass", "label": "Vibrant Brushed Moderne Brass", "code": "-2MB", "swatch": "linear-gradient(135deg,#d9bd7f,#a8803f)" },
+    { "value": "Bronze", "name": "Brushed Bronze", "label": "Vibrant Brushed Bronze", "code": "-BV", "swatch": "linear-gradient(135deg,#8a6a4e,#4f3a2a)" }
+  ],
+  "screenfinish": [
     { "value": "Black", "name": "Matte Black", "label": "Matte Black", "code": "-BL", "swatch": "#1d1c1b" },
     { "value": "Chrome", "name": "Polished Chrome", "label": "Polished Chrome", "code": "-CP", "swatch": "linear-gradient(135deg,#f4f5f6,#9ea3a8 60%,#e6e8ea)" },
     { "value": "Brass", "name": "Brushed Brass", "label": "Vibrant Brushed Moderne Brass", "code": "-2MB", "swatch": "linear-gradient(135deg,#d9bd7f,#a8803f)" },

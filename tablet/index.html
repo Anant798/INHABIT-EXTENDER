@@ -51,6 +51,8 @@
   @media (max-width: 560px) { .voice-row { flex-direction: column; } }
   button.option { display: flex; flex-direction: column; align-items: center; gap: 4px; }
   button.option .model { font-size: 12px; letter-spacing: .04em; opacity: .7; }
+  /* Product picture: rendered from the 3D model, on a light disc so it reads on the dark (selected) card too. */
+  button.option .thumb { width: 84px; height: 84px; object-fit: contain; border-radius: 50%; background: #F7F4EF; margin-bottom: 4px; }
   button.option .dot, button.finish .dot { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(0,0,0,.15); flex: none; }
   #typed { flex: 1; padding: 14px; font: inherit; font-size: 16px; border-radius: 12px; border: 2px solid var(--stone); background: #fff; color: var(--charcoal); }
   .lookRow { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; color: var(--ink-soft); }
@@ -65,6 +67,11 @@
   #heard { font-size: 13px; color: var(--ink-soft); margin-top: 10px; min-height: 1em; }
   #reply { font-size: 18px; margin-top: 4px; min-height: 1.3em; }
   footer { padding: 24px; border-top: 1px solid var(--stone); margin-top: 12px; font: italic 20px Georgia, "Times New Roman", serif; }
+  #ended { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: var(--charcoal); color: var(--offwhite); text-align: center; padding: 24px; }
+  #ended[hidden] { display: none; }
+  #ended h2 { font: italic 30px Georgia, "Times New Roman", serif; margin: 0 0 12px; text-transform: none; letter-spacing: 0; color: var(--offwhite); }
+  #ended p { margin: 0 0 28px; color: #d8d2c8; }
+  #ended button { padding: 16px 26px; font: inherit; font-size: 16px; border-radius: 999px; border: 0; background: var(--brass); color: var(--charcoal); cursor: pointer; }
   #intro { position: fixed; inset: 0; z-index: 10; background: var(--charcoal); display: flex; align-items: center; justify-content: center; transition: opacity .6s; }
   #intro video { width: 100%; height: 100%; object-fit: contain; }
   #intro.gone { opacity: 0; pointer-events: none; }
@@ -105,6 +112,13 @@
 </div>
 <main id="panels"></main>
 <footer>Feel the Design come to Life.</footer>
+<div id="ended" role="dialog" aria-modal="true" aria-labelledby="endedTitle" hidden>
+  <div>
+    <h2 id="endedTitle">Session ended</h2>
+    <p>Thank you for visiting. The microphone is off.</p>
+    <button type="button" id="restart">Start a new session</button>
+  </div>
+</div>
 
 <script src="/assets/intro.js"></script>
 <script>
@@ -121,6 +135,7 @@ const SECTIONS = [
   { key: "showerhead", label: "Showerhead", finish: "showerheadfinish" },
   { key: "walltile", label: "Wall Tile" },
   { key: "lighting", label: "Lighting" },
+  { label: "Shower Screen", finish: "screenfinish" }, // frame finish only, no models
 ];
 
 const panels = document.getElementById("panels");
@@ -144,10 +159,18 @@ function build(catalogue) {
 
     const row = document.createElement("div");
     row.className = "options";
-    buttonsByCategory[sec.key] = {};
-    for (const opt of catalogue[sec.key]) {
+    if (sec.key) buttonsByCategory[sec.key] = {};
+    for (const opt of sec.key ? catalogue[sec.key] : []) {
       const btn = document.createElement("button");
       btn.className = "option";
+      if (opt.image) {
+        const img = document.createElement("img");
+        img.className = "thumb";
+        img.src = opt.image;
+        img.alt = "";
+        img.loading = "lazy";
+        btn.appendChild(img);
+      }
       if (opt.swatch) btn.appendChild(dot(opt.swatch));
       const name = document.createElement("span");
       name.className = "name";
@@ -163,8 +186,10 @@ function build(catalogue) {
       row.appendChild(btn);
       buttonsByCategory[sec.key][opt.value] = btn;
     }
-    section.appendChild(row);
-    DEFAULTS[sec.key] = catalogue[sec.key][0].value;
+    if (sec.key) {
+      section.appendChild(row);
+      DEFAULTS[sec.key] = catalogue[sec.key][0].value;
+    }
 
     if (sec.finish) {
       const frow = document.createElement("div");
@@ -219,6 +244,8 @@ function connect() {
       markSelected(msg.category, msg.value);
     } else if (msg.type === "voice") {
       showCaption(msg.transcript, msg.reply); // so every screen shows what was said
+    } else if (msg.type === "session-ended") {
+      endSession();
     }
   };
 }
@@ -328,6 +355,7 @@ const END_SILENCE_MS = 900; // this much quiet ends it
 const MIN_SPEECH_MS = 350; // shorter is a cough or a knock
 const MAX_SPEECH_MS = 12000;
 let ctx = null;
+let micStream = null;
 let listening = false;
 let wakeLock = null;
 
@@ -345,7 +373,7 @@ async function startListening() {
   }
   let stream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
+    stream = micStream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
   } catch {
@@ -455,6 +483,19 @@ function toWav(chunks, rate) {
   new Int16Array(buf, 44).set(out);
   return new Blob([buf], { type: "audio/wav" });
 }
+</script>
+<script>
+// The PC display ended the session: switch the microphone fully off (the browser's recording
+// indicator goes away) and offer a fresh start.
+function endSession() {
+  if (micStream) micStream.getTracks().forEach((t) => t.stop());
+  if (ctx) ctx.close().catch(() => {});
+  listening = false;
+  if (player) player.pause();
+  document.getElementById("ended").hidden = false;
+  document.getElementById("restart").focus();
+}
+document.getElementById("restart").onclick = () => location.reload();
 </script>
 </body>
 </html>

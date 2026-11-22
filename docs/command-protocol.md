@@ -17,6 +17,7 @@ only source of truth for what is selected.
 | --- | --- |
 | `{"type":"set","category":"tap","value":"B"}` | Select option `B` for the tap |
 | `{"type":"undo"}` | Revert the last change |
+| `{"type":"end-session"}` | End the visitor's session (PC display): every choice and the view back to default, undo history and open questions forgotten |
 | `{"type":"camera","yaw":-45,"pitch":10}` | Look around: turn (yaw -180 left .. 180 right) and tilt (pitch -30 down .. 30 up), degrees from the default view; either may be sent alone. Not a choice, so not undone |
 
 `category` and `value` (case-sensitive; the first value is what the scene starts with). The
@@ -27,7 +28,7 @@ server rejects any other pair with an `error`:
 | `tap`, `commode`, `washbasin`, `showerhead` | `A`, `B` |
 | `walltile` | `Beige`, `Grey` |
 | `lighting` | `Warm`, `Daylight` |
-| `tapfinish`, `showerheadfinish` | `Black`, `Chrome`, `Brass`, `Bronze` (Kohler -BL, -CP, -2MB, -BV) |
+| `tapfinish`, `showerheadfinish`, `screenfinish` | `Black`, `Chrome`, `Brass`, `Bronze` (Kohler -BL, -CP, -2MB, -BV; `screenfinish` is the shower screen's frame) |
 | `commodefinish`, `washbasinfinish` | `White`, `Biscuit`, `Dune`, `Black` (Kohler -0, -96, -NY, -7) |
 
 **Pairing rule:** the deck tap (`tap` `A`) can't pour into the tall basin (`washbasin` `B`): its
@@ -42,6 +43,7 @@ messages and a `voice` caption saying why; one `undo` reverts both.
 | `{"type":"state","state":{"tap":"B",...},"camera":{"yaw":0,"pitch":0}}` | Once, right after connecting | Apply every entry and the view |
 | `{"type":"camera","yaw":-45,"pitch":10}` | Whenever someone moves a look slider or drags on `/tv` | Turn and tilt the view (Unreal eases into it) |
 | `{"type":"set","category":"tap","value":"B"}` | Every change (and every undo), to every client | Apply it |
+| `{"type":"session-ended"}` | After `end-session` (preceded by a `set` for every category and a `camera`) | Phones switch the microphone off and show "Session ended" |
 | `{"type":"error","reason":"bad_command"}` | Only to the sender, on a bad message | Log it |
 | `{"type":"voice","transcript":"...","reply":"..."}` | After each spoken command, to every client | Show the caption (optional) |
 

@@ -144,7 +144,7 @@ test("finishes: naming a piece with a finish or colour changes its finish, not i
 test("a finish shared by several pieces asks which, and naming the piece answers it", () => {
   const q = handle("make it black", none, {});
   assert.equal(q.action, undefined);
-  assert.match(q.reply, /^Did you mean the tap finish, .* or the washbasin colour\?$/);
+  assert.match(q.reply, /^Did you mean the tap finish, .* or the shower screen frame\?$/);
   const a = handle("the commode", q.pending, {});
   assert.deepEqual(a.action, { type: "set", category: "commodefinish", value: "Black" });
 });
@@ -214,4 +214,13 @@ test("always-on mic: requests are for the system, conversation is not", () => {
   assert.equal(addressed("the commode", { kind: "which", value: "B", candidates: ["tap", "commode"] }), true);
   assert.equal(addressed("yes", { kind: "confirm", action: { type: "undo" } }), true);
   assert.equal(addressed("yes", null), false);
+});
+
+test("the shower screen frame has its own finish, apart from the shower fittings", () => {
+  assert.deepEqual(handle("brass frame", none, {}).action, { type: "set", category: "screenfinish", value: "Brass" });
+  assert.deepEqual(handle("make the shower screen chrome", none, {}).action, { type: "set", category: "screenfinish", value: "Chrome" });
+  assert.deepEqual(handle("chrome shower", none, {}).action, { type: "set", category: "showerheadfinish", value: "Chrome" });
+  assert.equal(handle("bronze partition", none, {}).reply, "Done. The shower screen frame is now brushed bronze.");
+  // A/B is never offered for a finish.
+  assert.doesNotMatch(handle("show me option b", none, {}).reply, /frame/);
 });

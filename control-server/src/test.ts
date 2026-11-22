@@ -282,3 +282,32 @@ test("camera look-around: clamped, either axis alone, sent to everyone, in a new
   b.ws.close();
   server.close();
 });
+
+test("end session: room and view back to default, history and questions forgotten, everyone told", async (t) => {
+  const server = createServer().listen(0);
+  const port = (server.address() as { port: number }).port;
+  const tv = await openClient(port);
+  t.after(() => {
+    tv.ws.close();
+    server.close();
+  });
+  await tv.next();
+  await say(port, "brass tap", "phone");
+  await say(port, "show me option b", "phone"); // leaves a question open
+  tv.ws.send(JSON.stringify({ type: "camera", yaw: 40, pitch: 10 }));
+  const drain: unknown[] = [];
+  for (let i = 0; i < 4; i++) drain.push(await tv.next());
+  tv.ws.send(JSON.stringify({ type: "end-session" }));
+  const msgs: Array<{ type: string; category?: string; value?: string }> = [];
+  for (;;) {
+    const m = (await tv.next()) as { type: string };
+    msgs.push(m);
+    if (m.type === "session-ended") break;
+  }
+  assert.ok(msgs.some((m) => m.type === "set" && m.category === "tapfinish" && m.value === "Black"));
+  assert.ok(msgs.some((m) => m.type === "camera"));
+  const state = (await (await fetch(`http://localhost:${port}/state`)).json()) as Record<string, string>;
+  assert.deepEqual(state, {});
+  assert.equal((await say(port, "undo", "phone")).reply, "There's nothing to undo.");
+  assert.match((await say(port, "the tap", "phone")).reply, /Purist Wall-Mount Tap/); // the old question is gone: a plain toggle
+});

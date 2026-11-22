@@ -29,6 +29,7 @@ export const OPTIONS: Record<Category, string[]> = {
   showerheadfinish: METAL,
   commodefinish: CERAMIC,
   washbasinfinish: CERAMIC,
+  screenfinish: METAL, // the shower screen's frame, chosen apart from the shower fittings
 };
 
 // Each piece's finish is its own category, reached by naming the piece plus a finish word or
@@ -52,6 +53,7 @@ const CATEGORY_WORDS: Record<Category, string[]> = {
   showerheadfinish: [],
   commodefinish: [],
   washbasinfinish: [],
+  screenfinish: ["frame", "screen", "partition", "enclosure", "glass"],
 };
 // "tab" is how Whisper often hears "tap"; listed as exact on purpose.
 
@@ -96,6 +98,7 @@ export const NAMES: Record<Category, string> = {
   showerheadfinish: "shower finish",
   commodefinish: "commode colour",
   washbasinfinish: "washbasin colour",
+  screenfinish: "shower screen frame",
 };
 
 const YES = ["yes", "yeah", "yep", "yup", "sure", "correct", "right", "ok", "okay", "go ahead", "do it"];
@@ -118,7 +121,8 @@ export interface Turn {
 type State = Partial<Record<Category, string>>;
 
 const ALL = Object.keys(OPTIONS) as Category[];
-const ITEMS = ALL.filter((c) => !Object.values(FINISH_OF).includes(c)); // what "option b" can mean
+// What "option b" can mean: the items with models, not the finishes.
+const ITEMS = ALL.filter((c) => OPTIONS[c] !== METAL && OPTIONS[c] !== CERAMIC);
 
 function words(text: string): string[] {
   return text
@@ -206,6 +210,7 @@ function list(cats: Category[]): string {
 export function describe(category: Category, value: string): string {
   const name = optionName(category, value);
   if (category === "walltile") return `The wall tiles are now ${name.toLowerCase()}.`;
+  if (category === "screenfinish") return `The shower screen frame is now ${name.toLowerCase()}.`;
   if (ITEMS.includes(category) && category !== "lighting") return `The ${NAMES[category]} is now the ${name}.`;
   return `The ${NAMES[category]} is now ${name.toLowerCase()}.`;
 }
@@ -264,7 +269,9 @@ export function handle(text: string, pending: Pending, state: State): Turn {
   if (!norm) return { reply: "Sorry, I didn't hear anything. Please try again.", pending };
 
   const found = findCategories(ws);
-  const exact = [...new Set(found.exact.map((c) => toFinish(norm, c)))];
+  let exact = [...new Set(found.exact.map((c) => toFinish(norm, c)))];
+  // "shower screen": "shower" only says which screen.
+  if (exact.includes("screenfinish")) exact = exact.filter((c) => c !== "showerhead" && c !== "showerheadfinish");
   const fuzzy = found.fuzzy;
   const value = exact.length === 1 ? (valueIn(norm, exact[0]) ?? findValue(norm)) : findValue(norm);
 

@@ -11,7 +11,7 @@ import { transcribe, speak, sttAvailable, ttsAvailable } from "./voice";
 
 export const CATEGORIES = [
   "tap", "commode", "washbasin", "showerhead", "walltile", "lighting",
-  "tapfinish", "showerheadfinish", "commodefinish", "washbasinfinish",
+  "tapfinish", "showerheadfinish", "commodefinish", "washbasinfinish", "screenfinish",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
@@ -153,6 +153,18 @@ export function createServer() {
     return pair?.note ?? null;
   }
 
+  // End of a visitor's session (from the PC display): back to the default room and view, nothing
+  // remembered, and every screen told, so phones can switch their microphones off.
+  function endSession() {
+    for (const c of CATEGORIES) delete state[c];
+    history.length = 0;
+    dialogues.clear();
+    Object.assign(camera, { yaw: 0, pitch: 0 });
+    for (const c of CATEGORIES) broadcast({ type: "set", category: c, value: OPTIONS[c][0] });
+    broadcast({ type: "camera", ...camera });
+    broadcast({ type: "session-ended" });
+  }
+
   // Returns the reply to speak, or null when there was nothing to undo.
   function applyUndo(): string | null {
     const changes = history.pop();
@@ -267,6 +279,7 @@ export function createServer() {
         return;
       }
       const m = msg as { type?: unknown; yaw?: unknown; pitch?: unknown };
+      if (m && m.type === "end-session") return endSession();
       const num = (v: unknown) => typeof v === "number" && Number.isFinite(v);
       // Either axis may come alone (one slider moved); anything else is a bad command.
       if (m && m.type === "camera" && (num(m.yaw) || num(m.pitch)) && [m.yaw, m.pitch].every((v) => v === undefined || num(v))) {

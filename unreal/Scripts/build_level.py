@@ -180,7 +180,8 @@ for c in ("Beige", "Grey"):
 # Finish options (control-server catalogue.json): Kohler metals for taps and shower trim, Kohler
 # ceramic colours for the commode and basin. Linear colours, eyeballed from Kohler's swatches.
 FINISHES = {
-    "tapfinish": "Metal", "showerheadfinish": "Metal", "commodefinish": "Ceramic", "washbasinfinish": "Ceramic",
+    "tapfinish": "Metal", "showerheadfinish": "Metal", "screenfinish": "Metal",
+    "commodefinish": "Ceramic", "washbasinfinish": "Ceramic",
 }
 FINISH_VALUES = {"Metal": ["Black", "Chrome", "Brass", "Bronze"], "Ceramic": ["White", "Biscuit", "Dune", "Black"]}
 MATS.update({
@@ -425,9 +426,10 @@ for cat, (a_names, b_names) in MODELS.items():
 FINISH_MESHES = {
     "tapfinish": ["SM_Tap_A", "SM_Tap_B", "SM_Vanity_Pull_0", "SM_Vanity_Pull_1"],  # pulls match the tap
     "showerheadfinish": ["SM_Showerhead_A", "SM_Showerhead_B", "SM_ShowerArm_A", "SM_ShowerArm_B",
-                         "SM_ShowerMixer_Plate", "SM_ShowerMixer_Lever", "SM_Shower_Drain",
-                         "SM_Shower_Channel_Wall", "SM_Shower_Channel_Floor", "SM_Shower_Post",
-                         "SM_Shower_Frame_Top", "SM_Shower_Frame_Edge"],
+                         "SM_ShowerMixer_Plate", "SM_ShowerMixer_Lever", "SM_Shower_Drain"],
+    # The shower screen's frame is chosen on its own (client: not tied to the shower fittings).
+    "screenfinish": ["SM_Shower_Channel_Wall", "SM_Shower_Channel_Floor", "SM_Shower_Post",
+                     "SM_Shower_Frame_Top", "SM_Shower_Frame_Edge"],
     "commodefinish": ["SM_Commode_A", "SM_Commode_B"],
     "washbasinfinish": ["SM_Washbasin_A", "SM_Washbasin_B"],
 }
