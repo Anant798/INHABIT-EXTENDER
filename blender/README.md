@@ -19,10 +19,32 @@ Option A is visible, option B hidden; Unreal's Variant Sets switch them.
 | `SM_Showerhead_A` | Purist K-939-G single-function showerhead | On the arm |
 | `SM_Showerhead_B` | Purist K-23219-G 2-in-1 shower combo | On the arm |
 | `SM_ShowerArm` | Purist K-933 shower arm and flange (shared) | North wall, flange at 2.03 m |
-| `SM_Vanity_Counter` | Placeholder slab, 1000 x 550 mm, top 720 mm | East wall |
+| `SM_Vanity_Counter` | Stone top, 1000 x 550 mm, top 720 mm (not Kohler) | East wall |
 
 Known clash: **Tap A with Basin B.** The deck tap's spout (~960 mm) sits below the tall
 vessel's rim (1,103 mm). Every other pairing works. Needs a client decision.
+
+## Room finish (look: warm stone spa, see `renders/`)
+
+| Object | What | Material |
+| --- | --- | --- |
+| `SM_Room_Wall_*` | 200 mm walls. North wall has a lit shower niche (1050 x 300 mm at 1.05 m) | `M_WallTile_Beige`, 600 x 1200 tiles |
+| `SM_Room_Wall_West`, `SM_Room_Ledge` | Fluted accent wall; 1.0 m ledge (hides the WC carrier) with a lit niche above | `M_WallFluted_Beige` |
+| `SM_Room_Floor`, `SM_Shower_Tray` | Floor; 40 mm raised shower tray | `M_FloorStone`, 600 x 600 honed |
+| `SM_FalseCeiling`, `SM_Ceiling_Slot` | Ceiling at 2.80 m with a 120 mm lit cove slot to 2.95 m | `M_Plaster` |
+| `SM_Vanity_Cabinet`, `SM_Vanity_Counter` | Floating walnut cabinet, stone top | `M_Walnut`, `M_CounterStone` |
+| `SM_Mirror`, `SM_Shower_Glass` | Backlit mirror, fixed glass panel | `M_Mirror`, `M_Glass` |
+| Collection `Lighting` | Cove, niche, mirror and under-vanity LED (area lights + `M_LED_Warm` strips), 3 downlights | warm |
+
+Commodes now sit at x = 0.20 m, on the ledge face. Metal fixtures use `M_Brass_Brushed` to match
+the brand palette; Kohler sells these models in Vibrant Brushed Moderne Brass (`-2MB`), so confirm
+the finish codes with the client.
+
+Wall-tile variants: swap `M_WallTile_Beige` and `M_WallFluted_Beige` for their `_Grey` twins.
+
+Textures (`textures/`, 2048 px, seamless, 1 UV unit = 1.2 m) are generated in-house, no licences.
+`_D` colour (sRGB), `_N` normal (OpenGL: tick **Flip Green Channel** when importing to Unreal),
+`_R` roughness. The FBX doesn't carry the shader setup; build the Unreal materials from these maps.
 
 ## Where the models come from
 
@@ -41,7 +63,6 @@ for K-14404-4A. All the others need no rotation. Then set the pivot as below.
 
 ## Still to do
 
-- [ ] False-ceiling design and height with the client (flat placeholder at 2.95 m)
-- [ ] Wall tile materials (grey, beige) and floor tile, 4K tileable PBR
-- [ ] Real vanity counter design
-- [ ] Shower glass and mirror, if the client wants them
+- [ ] Confirm ceiling height (2.80 m) and the layout with the client
+- [ ] Door on the south wall (not modelled)
+- [ ] Vanity drawer split and handles; shower mixer valve and drain
