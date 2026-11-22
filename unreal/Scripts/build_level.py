@@ -322,12 +322,13 @@ def apply_lighting(state):
 
 
 # ---------------------------------------------------------------- camera, exposure
-# Standing just inside the door (south wall), eye height, facing the shower. It stays here and only
-# turns (tablet slider -> CommandBus); inside the room so a full turn sees all four walls.
-# (Blender's Camera is the wider still view from behind the south wall, used for the renders.)
-cam = spawn(unreal.CameraActor, ue(1.52, 0.30, 1.45), unreal.Rotator(roll=0, pitch=-3, yaw=-90), "Camera_TV")
+# In the south-west corner by the towel bar, eye height, looking diagonally across to the shower
+# corner: the whole room in one view (commode, ledge, shower, vanity and mirror), the trick for small
+# rooms. It stays here and only turns (tablet slider -> CommandBus); about 70 deg right faces the door.
+# (Blender's Camera is the straight-on still view from behind the south wall, used for the renders.)
+cam = spawn(unreal.CameraActor, ue(0.60, 0.45, 1.50), unreal.Rotator(roll=0, pitch=-17, yaw=-66), "Camera_TV")
 cc = cam.camera_component
-cc.set_editor_property("field_of_view", 95)  # wide, as the room is small; about 16.5 mm on full frame
+cc.set_editor_property("field_of_view", 100)  # wide, as the room is small; about 15 mm on full frame
 cc.set_editor_property("constrain_aspect_ratio", False)
 cam.set_editor_property("auto_activate_for_player", unreal.AutoReceiveInput.PLAYER0)
 

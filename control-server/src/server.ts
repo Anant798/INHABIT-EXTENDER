@@ -25,8 +25,11 @@ const CATALOGUE: Record<string, unknown> = JSON.parse(
   fs.readFileSync(path.join(__dirname, "..", "src", "catalogue.json"), "utf8"),
 );
 const TABLET_PAGE = path.join(__dirname, "..", "..", "tablet", "index.html");
+const TV_PAGE = path.join(__dirname, "..", "..", "tablet", "tv.html"); // the showroom screen: intro, then the room
 const ASSETS = path.join(__dirname, "..", "..", "tablet", "assets");
-const ASSET_TYPES: Record<string, string> = { ".svg": "image/svg+xml", ".mp4": "video/mp4", ".png": "image/png" };
+const ASSET_TYPES: Record<string, string> = {
+  ".svg": "image/svg+xml", ".mp4": "video/mp4", ".png": "image/png", ".js": "text/javascript; charset=utf-8",
+};
 
 // Flat folder, known extensions only, so "/assets/../src/x" can't escape. Supports Range,
 // which iPad Safari needs before it will play an mp4.
@@ -234,6 +237,10 @@ export function createServer() {
     if (req.method === "GET" && (req.url === "/" || req.url === "/index.html")) {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       return fs.createReadStream(TABLET_PAGE).pipe(res);
+    }
+    if (req.method === "GET" && (req.url === "/tv" || req.url === "/tv.html")) {
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      return fs.createReadStream(TV_PAGE).pipe(res);
     }
     if (req.method === "GET" && req.url?.startsWith("/assets/")) return serveAsset(req, res);
     if (req.method === "POST" && req.url === "/voice") {

@@ -153,6 +153,12 @@ test("assets: served with ranges, nothing outside the folder", async (t) => {
   t.after(() => server.close());
   const base = `http://localhost:${(server.address() as { port: number }).port}`;
 
+  for (const [url, type] of [["/tv", "text/html"], ["/assets/intro.js", "text/javascript"], ["/assets/intro-vertical.mp4", "video/mp4"]]) {
+    const r = await fetch(base + url);
+    assert.equal(r.status, 200, url);
+    assert.match(r.headers.get("content-type") || "", new RegExp(type), url);
+    await r.arrayBuffer();
+  }
   const logo = await fetch(`${base}/assets/logo.svg`);
   assert.equal(logo.status, 200);
   assert.equal(logo.headers.get("content-type"), "image/svg+xml");

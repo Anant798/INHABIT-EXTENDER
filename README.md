@@ -57,11 +57,16 @@ It prints three addresses:
 
 | Where | Address |
 | --- | --- |
-| Room, on the TV | http://localhost:8080 |
+| Room, on the TV | http://localhost:8787/tv: the horizontal intro, then the live room full-screen (opened for you in Edge, sound allowed; `-NoTv` skips it) |
 | Tablet page on this PC | http://localhost:8787 |
 | Tablet page on a phone or tablet, with mic | `https://<random>.trycloudflare.com`, copied to the clipboard |
 
 Stop everything with `powershell -ExecutionPolicy Bypass -File tools\stop-demo.ps1`.
+
+**Intro videos:** `tablet/assets/intro-vertical.mp4` plays on phones (portrait), `intro.mp4` on the PC
+display and landscape tablets. They try to play with sound; phones always need one tap first
+("Tap for sound" appears). The PC display's Edge window is started with sound allowed. The
+horizontal intro has no sound track yet.
 
 The phone link is a Cloudflare quick tunnel (no account): a new random link every start, and
 anyone who has it can use the tablet page while the demo runs. Phones need it because browsers

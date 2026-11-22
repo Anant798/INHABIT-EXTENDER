@@ -94,5 +94,5 @@ for K-14404-4A. All the others need no rotation. Then set the pivot as below.
 
 ## Still to do
 
-- [ ] Door on the south wall (not modelled)
+- [x] Door on the south wall: 800 x 2100 mm walnut flush door, walnut frame and architrave, matte black lever (`SM_Door_*`), hidden from the Blender still camera like the wall
 - [ ] Vanity drawer split and handles; shower mixer valve and drain

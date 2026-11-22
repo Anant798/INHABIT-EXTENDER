@@ -66,12 +66,14 @@
   #intro { position: fixed; inset: 0; z-index: 10; background: var(--charcoal); display: flex; align-items: center; justify-content: center; transition: opacity .6s; }
   #intro video { width: 100%; height: 100%; object-fit: contain; }
   #intro.gone { opacity: 0; pointer-events: none; }
+  #sound { position: absolute; left: 24px; bottom: 24px; padding: 10px 18px; font: inherit; font-size: 14px; letter-spacing: .1em; background: var(--brass); color: var(--charcoal); border: 0; border-radius: 999px; cursor: pointer; }
   #skip { position: absolute; right: 24px; bottom: 24px; padding: 10px 18px; font: inherit; font-size: 14px; letter-spacing: .1em; background: transparent; color: var(--offwhite); border: 1px solid var(--muted); border-radius: 999px; cursor: pointer; }
 </style>
 </head>
 <body>
 <div id="intro">
-  <video src="/assets/intro.mp4" muted autoplay playsinline aria-label="inhabit intro: see it change, confirm, feel the design come to life"></video>
+  <video playsinline aria-label="inhabit intro: see it change, confirm, feel the design come to life"></video>
+  <button id="sound" type="button" hidden>Tap for sound</button>
   <button id="skip" type="button">Skip</button>
 </div>
 <header>
@@ -97,18 +99,7 @@
 <main id="panels"></main>
 <footer>Feel the Design come to Life.</footer>
 
-<script>
-// Intro plays once per load; skippable, and skipped entirely for reduced-motion users.
-(() => {
-  const intro = document.getElementById("intro");
-  const video = intro.querySelector("video");
-  const hide = () => { intro.classList.add("gone"); video.pause(); setTimeout(() => intro.remove(), 700); };
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return intro.remove();
-  video.addEventListener("ended", hide);
-  video.addEventListener("error", hide);
-  document.getElementById("skip").addEventListener("click", hide);
-})();
-</script>
+<script src="/assets/intro.js"></script>
 <script>
 // Every tap on this page is one control-server message, the same shape voice sends.
 // The control server serves this page, so it lives at the same host (localhost, LAN or tunnel).
