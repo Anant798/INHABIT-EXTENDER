@@ -52,3 +52,7 @@ if (Test-Path (Join-Path $ps 'SignallingWebServer\dist\index.js')) { Write-Host 
     }
 }
 Write-Host 'Pixel Streaming web server ready.'
+
+# Cloudflare quick tunnel (~65 MB, no account): gives the tablet page an https:// link, which phones need for the mic.
+Get-File 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe' (Join-Path $bin 'cloudflared.exe')
+Write-Host 'Tunnel ready.'

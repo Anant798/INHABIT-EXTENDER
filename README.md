@@ -45,18 +45,27 @@ npm start
 Open http://localhost:8787. Hold the button and speak, or type a command such as
 "change the tap", "grey tiles", "warmer lights", "show me option B", "undo".
 
-**The whole demo** (control server, Pixel Streaming, Unreal rendering offscreen), once the
-steps above and the level build (`unreal/README.md`) are done:
+**The whole demo** (control server, Pixel Streaming, Unreal rendering offscreen, HTTPS tunnel),
+once the steps above and the level build (`unreal/README.md`) are done:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\start-demo.ps1
 ```
 
-The room streams at http://localhost:8080 (the TV), the tablet page is http://localhost:8787.
-Unreal has no window; stop it with `Stop-Process -Name UnrealEditor`.
+It prints three addresses:
 
-The microphone only works on `localhost` or `https` (a browser rule). For a tablet on the
-showroom network, open the page through the HTTPS tunnel, not the PC's LAN IP.
+| Where | Address |
+| --- | --- |
+| Room, on the TV | http://localhost:8080 |
+| Tablet page on this PC | http://localhost:8787 |
+| Tablet page on a phone or tablet, with mic | `https://<random>.trycloudflare.com`, copied to the clipboard |
+
+Stop everything with `powershell -ExecutionPolicy Bypass -File tools\stop-demo.ps1`.
+
+The phone link is a Cloudflare quick tunnel (no account): a new random link every start, and
+anyone who has it can use the tablet page while the demo runs. Phones need it because browsers
+allow the microphone only on `https` or `localhost`. For a fixed link (e.g. a showroom QR code),
+set up a named Cloudflare tunnel on a Glyptika domain.
 
 ## What the voice understands
 
