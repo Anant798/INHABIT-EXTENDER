@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { handle, Pending } from "./intent";
+import { handle, addressed, Pending } from "./intent";
 
 const none: Pending = null;
 
@@ -10,8 +10,6 @@ test("clear commands act immediately and confirm out loud", () => {
     ["show me commode b", "commode", "B"],
     ["switch the washbasin to option two", "washbasin", "B"],
     ["make the tiles grey", "walltile", "Grey"],
-    ["I want beige walls", "walltile", "Beige"],
-    ["warmer lights please", "lighting", "Warm"],
     ["make it brighter", "lighting", "Daylight"],
     ["grey", "walltile", "Grey"],
     ["show the other shower", "showerhead", "B"],
@@ -26,6 +24,11 @@ test("clear commands act immediately and confirm out loud", () => {
 });
 
 test("'change' toggles from the current option", () => {
+  assert.deepEqual(handle("warmer lights please", none, { lighting: "Daylight" }).action, {
+    type: "set",
+    category: "lighting",
+    value: "Warm",
+  });
   assert.deepEqual(handle("change the tap", none, { tap: "B" }).action, { type: "set", category: "tap", value: "A" });
   assert.deepEqual(handle("other lighting", none, { lighting: "Warm" }).action, {
     type: "set",
@@ -35,9 +38,10 @@ test("'change' toggles from the current option", () => {
 });
 
 test("asking for what is already shown says so and does nothing", () => {
+  assert.equal(handle("I want beige walls", none, {}).reply, "The wall tiles are already beige stone."); // the default
   const t = handle("show tap b", none, { tap: "B" });
   assert.equal(t.action, undefined);
-  assert.equal(t.reply, "The tap is already option B.");
+  assert.equal(t.reply, "The tap is already the Purist Wall-Mount Tap.");
 });
 
 test("value without an item asks which item, then the answer completes it", () => {
@@ -149,4 +153,65 @@ test("a finish the piece doesn't come in says so", () => {
   const t = handle("make the basin bronze", none, {});
   assert.equal(t.action, undefined);
   assert.match(t.reply, /doesn't come in bronze/);
+});
+
+test("the names on the buttons work by voice", () => {
+  const cases: Array<[string, string, string]> = [
+    ["show the round basin", "washbasin", "B"],
+    ["oval basin please", "washbasin", "A"],
+    ["the wall mounted tap", "tap", "B"],
+    ["give me the deck tap", "tap", "A"],
+    ["combo shower", "showerhead", "B"],
+    ["the hidden cord commode", "commode", "B"],
+  ];
+  for (const [text, category, value] of cases) {
+    const from = value === "A" ? { tap: "B", washbasin: "B", showerhead: "B", commode: "B" } : {}; // show a change
+    assert.deepEqual(handle(text, none, from).action, { type: "set", category, value }, text);
+  }
+  // "wall mounted" is the tap, not the wall tiles.
+  assert.equal(handle("wall mounted tap", none, {}).action?.type, "set");
+  assert.equal(handle("the oval basin", none, {}).reply, "The washbasin is already the Veil Oval Vessel.");
+});
+
+test("the wake word alone asks what to change, and the answer completes it", () => {
+  const q = handle("Inhabit", none, {});
+  assert.equal(q.reply, "Yes? What would you like to change?");
+  assert.deepEqual(handle("the shower", q.pending, {}).action, { type: "set", category: "showerhead", value: "B" });
+  assert.deepEqual(handle("inhabit, brass tap", none, {}).action, { type: "set", category: "tapfinish", value: "Brass" });
+});
+
+test("always-on mic: requests are for the system, conversation is not", () => {
+  const forSystem = [
+    "brass tap",
+    "grey tiles please",
+    "daylight",
+    "show me the round basin",
+    "can you change the commode",
+    "could we try the chrome shower",
+    "I'd like the black basin",
+    "let's see the warm lights",
+    "switch the tap",
+    "Inhabit, I think the bronze one",
+    "in habit change the tiles",
+    "undo",
+    "go back",
+  ];
+  const conversation = [
+    "I think the black tap looks better",
+    "do you like the chrome one",
+    "my sister has this exact basin at home",
+    "the lighting was nicer yesterday",
+    "she wanted a grey bathroom but he said no",
+    "what time do we need to leave",
+    "that's a really nice shower",
+    "the tiles in our house are much darker than these ones honestly I don't know",
+    "Done. The tap is now the Purist Wall-Mount Tap.", // our own reply heard back through the speaker
+    "Thank you.",
+  ];
+  for (const s of forSystem) assert.equal(addressed(s, null), true, s);
+  for (const s of conversation) assert.equal(addressed(s, null), false, s);
+  // A short answer right after the system asked something is for it.
+  assert.equal(addressed("the commode", { kind: "which", value: "B", candidates: ["tap", "commode"] }), true);
+  assert.equal(addressed("yes", { kind: "confirm", action: { type: "undo" } }), true);
+  assert.equal(addressed("yes", null), false);
 });

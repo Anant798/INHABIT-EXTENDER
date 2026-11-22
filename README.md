@@ -23,7 +23,7 @@ All speech runs offline on the PC: whisper.cpp for speech-to-text, Piper for the
 | Folder | What | Status |
 | --- | --- | --- |
 | `control-server/` | TypeScript server: state, undo, catalogue, `/voice` with clarification | Working, 19 tests |
-| `tablet/` | Branded control page with hold-to-talk, served by the control server at `/` | Working |
+| `tablet/` | Branded control page: product names, finish swatches, always-on mic; served by the control server at `/` | Working |
 | `tools/` | `setup.ps1` downloads whisper.cpp, Piper and their models and builds the Pixel Streaming web server (git-ignored); `start-demo.ps1` starts everything | Working |
 | `unreal/` | UE 5.7 project: Bathroom level (built by `Scripts/build_level.py`), Variant Sets for all six categories, `CommandBus` listener | Working end to end: voice/tablet → server → Unreal → browser via Pixel Streaming |
 | `blender/` | 10 x 8 x 12 ft room, finished (stone tiles, fluted wall, cove lighting, vanity), all 8 Kohler fixtures | Ready for Unreal |
@@ -42,8 +42,9 @@ npm run build
 npm start
 ```
 
-Open http://localhost:8787. Hold the button and speak, or type a command such as
-"change the tap", "grey tiles", "warmer lights", "show me option B", "undo".
+Open http://localhost:8787 and allow the microphone. It then listens until the page is closed:
+just say what you want ("the round basin", "brass tap", "grey tiles", "warmer lights", "undo"),
+or type it. People talking to each other is ignored; see below.
 
 **The whole demo** (control server, Pixel Streaming, Unreal rendering offscreen, HTTPS tunnel),
 once the steps above and the level build (`unreal/README.md`) are done:
@@ -71,7 +72,8 @@ set up a named Cloudflare tunnel on a Glyptika domain.
 
 Deterministic phrase rules (`control-server/src/intent.ts`), no LLM:
 
-- **Clear request:** acts and confirms. "Change the tap" → "Done. The tap is now option B."
+- **Clear request:** acts and confirms. "Change the tap" → "Done. The tap is now the Purist Wall-Mount Tap."
+  The names on the buttons work too: "the round basin", "the combo shower", "the deck tap".
 - **Item missing:** asks which. "Show me option B" → "Which one should I change: …?"
 - **Two items:** "Did you mean the tap or the shower head?"
 - **Misheard word:** confirms first. "Change the comode" → "Did you mean the commode?" (yes / no)
@@ -83,3 +85,19 @@ Deterministic phrase rules (`control-server/src/intent.ts`), no LLM:
 - **Undo, help**, and a plain reply for anything else.
 
 A question waits 60 seconds for an answer, then is forgotten.
+
+### Always-on mic: request or conversation?
+
+The page sends every stretch of speech; the server transcribes it and acts only when it's
+addressed to the system (`addressed()` in `intent.ts`, tested with real sentences):
+
+- **Acts on:** short requests ("brass tap", "grey tiles please"), sentences that start like a
+  request ("show me…", "can you…", "could we try…", "I'd like…", "switch…", "let's see…"), a short
+  answer to a question the system just asked, and anything starting with **"Inhabit, …"**.
+- **Ignores:** sentences with no product, colour or mood in them; opinions and chat ("I think the
+  black tap looks better", "do you like the chrome one", "she wanted grey"); anything over 14 words;
+  the system's own reply heard back through the speaker (the page also mutes the mic while it speaks).
+- When in doubt it ignores, so a missed request can be repeated with "Inhabit, …".
+
+Audio is transcribed on this PC and deleted straight after; nothing is stored. Through the phone
+tunnel it travels encrypted via Cloudflare.

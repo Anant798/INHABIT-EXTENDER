@@ -1,50 +1,50 @@
 {
   "tap": [
-    { "value": "A", "brand": "Kohler", "collection": "Purist", "model": "K-14404-4A", "label": "Tall single-handle faucet", "mount": "Deck, single hole" },
-    { "value": "B", "brand": "Kohler", "collection": "Purist", "model": "K-T14414-4", "label": "Wall-mount faucet trim", "mount": "Wall, valve required" }
+    { "value": "A", "name": "Purist Tall Deck Tap", "brand": "Kohler", "collection": "Purist", "model": "K-14404-4A", "label": "Tall single-handle faucet", "mount": "Deck, single hole" },
+    { "value": "B", "name": "Purist Wall-Mount Tap", "brand": "Kohler", "collection": "Purist", "model": "K-T14414-4", "label": "Wall-mount faucet trim", "mount": "Wall, valve required" }
   ],
   "commode": [
-    { "value": "A", "brand": "Kohler", "collection": "Veil", "model": "K-6299", "label": "Wall-hung compact elongated toilet", "mount": "Wall-hung" },
-    { "value": "B", "brand": "Kohler", "collection": "Veil", "model": "K-6300", "label": "Hidden-cord wall-hung toilet", "mount": "Wall-hung" }
+    { "value": "A", "name": "Veil Compact", "brand": "Kohler", "collection": "Veil", "model": "K-6299", "label": "Wall-hung compact elongated toilet", "mount": "Wall-hung" },
+    { "value": "B", "name": "Veil Hidden-Cord", "brand": "Kohler", "collection": "Veil", "model": "K-6300", "label": "Hidden-cord wall-hung toilet", "mount": "Wall-hung" }
   ],
   "washbasin": [
-    { "value": "A", "brand": "Kohler", "collection": "Veil", "model": "K-20704", "label": "21 in oval vessel basin", "mount": "Vessel, above counter" },
-    { "value": "B", "brand": "Kohler", "collection": "Veil", "model": "K-20703", "label": "16 in round vessel basin", "mount": "Tall vessel or pedestal" }
+    { "value": "A", "name": "Veil Oval Vessel", "brand": "Kohler", "collection": "Veil", "model": "K-20704", "label": "21 in oval vessel basin", "mount": "Vessel, above counter" },
+    { "value": "B", "name": "Veil Tall Round Vessel", "brand": "Kohler", "collection": "Veil", "model": "K-20703", "label": "16 in round vessel basin", "mount": "Tall vessel or pedestal" }
   ],
   "showerhead": [
-    { "value": "A", "brand": "Kohler", "collection": "Purist", "model": "K-939-G", "label": "Single-function showerhead, 1.75 gpm", "mount": "Wall, on K-933 shower arm" },
-    { "value": "B", "brand": "Kohler", "collection": "Purist", "model": "K-23219-G", "label": "2-in-1 multifunction shower combo, 1.75 gpm", "mount": "Wall, on K-933 shower arm" }
+    { "value": "A", "name": "Purist Single-Spray", "brand": "Kohler", "collection": "Purist", "model": "K-939-G", "label": "Single-function showerhead, 1.75 gpm", "mount": "Wall, on K-933 shower arm" },
+    { "value": "B", "name": "Purist 2-in-1 Combo", "brand": "Kohler", "collection": "Purist", "model": "K-23219-G", "label": "2-in-1 multifunction shower combo, 1.75 gpm", "mount": "Wall, on K-933 shower arm" }
   ],
   "walltile": [
-    { "value": "Grey", "label": "Wall tile, grey" },
-    { "value": "Beige", "label": "Wall tile, beige" }
+    { "value": "Beige", "name": "Beige Stone", "label": "Wall tile, beige", "swatch": "#d9c4a3" },
+    { "value": "Grey", "name": "Grey Stone", "label": "Wall tile, grey", "swatch": "#b8b9b6" }
   ],
   "lighting": [
-    { "value": "Warm", "label": "Lighting, warm (~3000 K)" },
-    { "value": "Daylight", "label": "Lighting, daylight (~5000 K)" }
+    { "value": "Warm", "name": "Warm", "label": "Lighting, warm (~2700 K)", "swatch": "#f6c785" },
+    { "value": "Daylight", "name": "Daylight", "label": "Lighting, daylight (~5000 K)", "swatch": "#eef3f8" }
   ],
   "tapfinish": [
-    { "value": "Black", "label": "Matte Black", "code": "-BL" },
-    { "value": "Chrome", "label": "Polished Chrome", "code": "-CP" },
-    { "value": "Brass", "label": "Vibrant Brushed Moderne Brass", "code": "-2MB" },
-    { "value": "Bronze", "label": "Vibrant Brushed Bronze", "code": "-BV" }
+    { "value": "Black", "name": "Matte Black", "label": "Matte Black", "code": "-BL", "swatch": "#1d1c1b" },
+    { "value": "Chrome", "name": "Polished Chrome", "label": "Polished Chrome", "code": "-CP", "swatch": "linear-gradient(135deg,#f4f5f6,#9ea3a8 60%,#e6e8ea)" },
+    { "value": "Brass", "name": "Brushed Brass", "label": "Vibrant Brushed Moderne Brass", "code": "-2MB", "swatch": "linear-gradient(135deg,#d9bd7f,#a8803f)" },
+    { "value": "Bronze", "name": "Brushed Bronze", "label": "Vibrant Brushed Bronze", "code": "-BV", "swatch": "linear-gradient(135deg,#8a6a4e,#4f3a2a)" }
   ],
   "showerheadfinish": [
-    { "value": "Black", "label": "Matte Black", "code": "-BL" },
-    { "value": "Chrome", "label": "Polished Chrome", "code": "-CP" },
-    { "value": "Brass", "label": "Vibrant Brushed Moderne Brass", "code": "-2MB" },
-    { "value": "Bronze", "label": "Vibrant Brushed Bronze", "code": "-BV" }
+    { "value": "Black", "name": "Matte Black", "label": "Matte Black", "code": "-BL", "swatch": "#1d1c1b" },
+    { "value": "Chrome", "name": "Polished Chrome", "label": "Polished Chrome", "code": "-CP", "swatch": "linear-gradient(135deg,#f4f5f6,#9ea3a8 60%,#e6e8ea)" },
+    { "value": "Brass", "name": "Brushed Brass", "label": "Vibrant Brushed Moderne Brass", "code": "-2MB", "swatch": "linear-gradient(135deg,#d9bd7f,#a8803f)" },
+    { "value": "Bronze", "name": "Brushed Bronze", "label": "Vibrant Brushed Bronze", "code": "-BV", "swatch": "linear-gradient(135deg,#8a6a4e,#4f3a2a)" }
   ],
   "commodefinish": [
-    { "value": "White", "label": "White", "code": "-0" },
-    { "value": "Biscuit", "label": "Biscuit", "code": "-96" },
-    { "value": "Dune", "label": "Dune", "code": "-NY" },
-    { "value": "Black", "label": "Black Black", "code": "-7" }
+    { "value": "White", "name": "White", "label": "White", "code": "-0", "swatch": "#f8f7f3" },
+    { "value": "Biscuit", "name": "Biscuit", "label": "Biscuit", "code": "-96", "swatch": "#e9dcc4" },
+    { "value": "Dune", "name": "Dune", "label": "Dune", "code": "-NY", "swatch": "#c9b89c" },
+    { "value": "Black", "name": "Black", "label": "Black Black", "code": "-7", "swatch": "#1d1c1b" }
   ],
   "washbasinfinish": [
-    { "value": "White", "label": "White", "code": "-0" },
-    { "value": "Biscuit", "label": "Biscuit", "code": "-96" },
-    { "value": "Dune", "label": "Dune", "code": "-NY" },
-    { "value": "Black", "label": "Black Black", "code": "-7" }
+    { "value": "White", "name": "White", "label": "White", "code": "-0", "swatch": "#f8f7f3" },
+    { "value": "Biscuit", "name": "Biscuit", "label": "Biscuit", "code": "-96", "swatch": "#e9dcc4" },
+    { "value": "Dune", "name": "Dune", "label": "Dune", "code": "-NY", "swatch": "#c9b89c" },
+    { "value": "Black", "name": "Black", "label": "Black Black", "code": "-7", "swatch": "#1d1c1b" }
   ]
 }

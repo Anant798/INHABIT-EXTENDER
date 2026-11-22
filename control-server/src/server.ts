@@ -6,7 +6,7 @@ import * as http from "http";
 import * as fs from "fs";
 import * as path from "path";
 import { WebSocketServer, WebSocket } from "ws";
-import { handle, describe, NAMES, OPTIONS, Pending, Action } from "./intent";
+import { handle, addressed, describe, NAMES, OPTIONS, Pending, Action } from "./intent";
 import { transcribe, speak, sttAvailable, ttsAvailable } from "./voice";
 
 export const CATEGORIES = [
@@ -124,12 +124,12 @@ export function createServer() {
     if (cmd.category === "washbasin" && cmd.value === "B" && tap === "A")
       return {
         change: { type: "set", category: "tap", value: "B" },
-        note: "The tall basin needs the wall-mounted tap, so the tap is now option B too.",
+        note: "The tall basin needs a wall-mounted tap, so the tap is now the Purist Wall-Mount Tap too.",
       };
     if (cmd.category === "tap" && cmd.value === "A" && basin === "B")
       return {
         change: { type: "set", category: "washbasin", value: "A" },
-        note: "The deck tap is too short for the tall basin, so the washbasin is now option A too.",
+        note: "The deck tap is too short for the tall basin, so the washbasin is now the Veil Oval Vessel too.",
       };
     return null;
   }
@@ -174,6 +174,8 @@ export function createServer() {
 
     let text: string;
     let session = String(req.headers["x-session"] || "showroom");
+    // Always-on mic: every stretch of speech arrives here; only requests to the system act.
+    const ambient = req.headers["x-listen"] === "ambient";
     if ((req.headers["content-type"] || "").includes("application/json")) {
       let parsed: { text?: unknown; session?: unknown };
       try {
@@ -196,6 +198,8 @@ export function createServer() {
 
     const d = dialogues.get(session);
     const pending = d && Date.now() - d.at < PENDING_TTL_MS ? d.pending : null;
+    // People talking to each other: say nothing, change nothing, show nothing.
+    if (ambient && !addressed(text, pending)) return sendJson(res, 200, { transcript: text, ignored: true });
     const turn = handle(text, pending, state);
     dialogues.set(session, { pending: turn.pending, at: Date.now() });
 

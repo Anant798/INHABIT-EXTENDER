@@ -119,7 +119,7 @@ test("POST /voice: a clarifying question, then the answer changes the room for e
 
   // A spoken command sends two messages: the change, then the caption.
   const a = await say(port, "the tap");
-  assert.equal(a.reply, "Done. The tap is now option B.");
+  assert.equal(a.reply, "Done. The tap is now the Purist Wall-Mount Tap.");
   assert.deepEqual(await unreal.next(), { type: "set", category: "tap", value: "B" });
   assert.equal(((await unreal.next()) as { type: string }).type, "voice");
 
@@ -133,7 +133,7 @@ test("POST /voice: sessions don't answer each other's questions", async () => {
   const port = (server.address() as { port: number }).port;
   await say(port, "show me option b", "tablet-1");
   const other = await say(port, "the tap", "tablet-2");
-  assert.equal(other.reply, "Done. The tap is now option B."); // plain toggle, not tablet-1's pending "B"
+  assert.equal(other.reply, "Done. The tap is now the Purist Wall-Mount Tap."); // plain toggle, not tablet-1's pending "B"
   server.close();
 });
 
@@ -197,13 +197,13 @@ test("tall basin with the deck tap: the tap follows, says why, and one undo reve
   await unreal.next();
 
   const r = await say(port, "show washbasin b");
-  assert.equal(r.reply, "Done. The washbasin is now option B. The tall basin needs the wall-mounted tap, so the tap is now option B too.");
+  assert.equal(r.reply, "Done. The washbasin is now the Veil Tall Round Vessel. The tall basin needs a wall-mounted tap, so the tap is now the Purist Wall-Mount Tap too.");
   assert.deepEqual(await unreal.next(), { type: "set", category: "washbasin", value: "B" });
   assert.deepEqual(await unreal.next(), { type: "set", category: "tap", value: "B" });
   await unreal.next(); // caption
 
   const back = await say(port, "tap a");
-  assert.match(back.reply, /washbasin is now option A too/);
+  assert.match(back.reply, /washbasin is now the Veil Oval Vessel too/);
   let state = (await (await fetch(`http://localhost:${port}/state`)).json()) as Record<string, string>;
   assert.deepEqual([state.tap, state.washbasin], ["A", "A"]);
 
@@ -223,4 +223,34 @@ test("a value an item doesn't have is rejected, not broadcast", async () => {
   assert.deepEqual(await a.next(), { type: "set", category: "tapfinish", value: "Brass" });
   a.ws.close();
   server.close();
+});
+
+async function hear(port: number, text: string, session = "room") {
+  const res = await fetch(`http://localhost:${port}/voice`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Listen": "ambient" },
+    body: JSON.stringify({ text, session }),
+  });
+  return (await res.json()) as { reply?: string; ignored?: boolean; command?: unknown };
+}
+
+test("always-on mic: conversation is ignored silently, requests act", async (t) => {
+  const server = createServer().listen(0);
+  const port = (server.address() as { port: number }).port;
+  const unreal = await openClient(port);
+  t.after(() => {
+    unreal.ws.close();
+    server.close();
+  });
+  await unreal.next();
+
+  const chat = await hear(port, "honestly I think the black tap looks better than the chrome one");
+  assert.equal(chat.ignored, true);
+  assert.equal(chat.reply, undefined);
+  let state = (await (await fetch(`http://localhost:${port}/state`)).json()) as Record<string, string>;
+  assert.deepEqual(state, {});
+
+  const req = await hear(port, "can you show me the brass tap");
+  assert.equal(req.reply, "Done. The tap finish is now brushed brass.");
+  assert.deepEqual(await unreal.next(), { type: "set", category: "tapfinish", value: "Brass" });
 });

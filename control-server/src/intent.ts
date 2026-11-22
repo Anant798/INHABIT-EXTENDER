@@ -1,7 +1,18 @@
 // Turns one transcribed sentence into a command, a clarifying question, or a confirmation
 // question. Deterministic phrase rules (no LLM), as agreed in the team's decision doc.
 // Pure function: the caller keeps `pending` between turns and applies the returned action.
+import * as fs from "fs";
+import * as path from "path";
 import type { Category } from "./server";
+
+// Display/spoken names live in catalogue.json, shared with the tablet page.
+const CATALOGUE = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "src", "catalogue.json"), "utf8")) as Record<
+  string,
+  Array<{ value: string; name: string }>
+>;
+export function optionName(category: Category, value: string): string {
+  return CATALOGUE[category]?.find((o) => o.value === value)?.name ?? value;
+}
 
 // Kohler finishes (codes in catalogue.json). The first option is what the scene starts with.
 const METAL = ["Black", "Chrome", "Brass", "Bronze"];
@@ -59,11 +70,20 @@ const VALUE_WORDS: Record<string, string[]> = {
   Dune: ["dune", "taupe"],
 };
 
-const LABELS: Record<string, string> = {
-  Chrome: "polished chrome",
-  Brass: "brushed brass",
-  Bronze: "brushed bronze",
+// Words for a model, so people can say what's written on the button ("the round basin").
+const OPTION_WORDS: Partial<Record<Category, Record<string, string[]>>> = {
+  tap: { A: ["deck", "deck tap", "tall tap"], B: ["wallmount", "wallmount tap"] },
+  washbasin: { A: ["oval"], B: ["round", "tall basin", "tall sink", "tall vessel"] },
+  commode: { A: ["compact"], B: ["hidden cord", "hidden"] },
+  showerhead: {
+    A: ["single spray", "single function", "single"],
+    B: ["combo", "hand shower", "handheld", "2 in 1", "two in one"],
+  },
 };
+
+// Saying the system's name always means "this is for you" ("Inhabit, brass tap").
+// Whisper also writes it as "in habit" / "inhibit".
+const WAKE = ["inhabit", "in habit", "inhibit", "enhabit"];
 
 export const NAMES: Record<Category, string> = {
   tap: "tap",
@@ -101,7 +121,12 @@ const ALL = Object.keys(OPTIONS) as Category[];
 const ITEMS = ALL.filter((c) => !Object.values(FINISH_OF).includes(c)); // what "option b" can mean
 
 function words(text: string): string[] {
-  return text.toLowerCase().replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(Boolean);
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9' ]+/g, " ")
+    .replace(/\bwall ?mount(ed)?\b|\bwall tap\b/g, (m) => (m === "wall tap" ? "wallmount tap" : "wallmount")) // not "wall tiles"
+    .split(/\s+/)
+    .filter(Boolean);
 }
 
 function hasPhrase(norm: string, phrases: string[]): boolean {
@@ -159,7 +184,12 @@ function findValue(norm: string): string | null {
 
 // The value the sentence gives for one item: its own words first ("white" is Daylight for lights).
 function valueIn(norm: string, category: Category): string | null {
-  return OPTIONS[category].find((v) => VALUE_WORDS[v] && hasPhrase(norm, VALUE_WORDS[v])) ?? null;
+  const own = OPTION_WORDS[category];
+  return (
+    OPTIONS[category].find((v) => own?.[v] && hasPhrase(norm, own[v])) ??
+    OPTIONS[category].find((v) => VALUE_WORDS[v] && hasPhrase(norm, VALUE_WORDS[v])) ??
+    null
+  );
 }
 
 // "brass tap" / "tap finish" -> the tap's finish; plain "tap" stays the tap.
@@ -174,13 +204,10 @@ function list(cats: Category[]): string {
 }
 
 export function describe(category: Category, value: string): string {
-  if (category === "walltile") return `The wall tiles are now ${value.toLowerCase()}.`;
-  if (category === "lighting") return `The lighting is now ${value.toLowerCase()}.`;
-  if (category === "tapfinish" || category === "showerheadfinish")
-    return `The ${NAMES[category]} is now ${value === "Black" ? "matte black" : LABELS[value]}.`;
-  if (category === "commodefinish" || category === "washbasinfinish")
-    return `The ${NAMES[category]} is now ${value.toLowerCase()}.`;
-  return `The ${NAMES[category]} is now option ${value}.`;
+  const name = optionName(category, value);
+  if (category === "walltile") return `The wall tiles are now ${name.toLowerCase()}.`;
+  if (ITEMS.includes(category) && category !== "lighting") return `The ${NAMES[category]} is now the ${name}.`;
+  return `The ${NAMES[category]} is now ${name.toLowerCase()}.`;
 }
 
 // Resolve a value word against one category. Returns the concrete option or an error reply.
@@ -218,7 +245,7 @@ function apply(category: Category, value: string | null, state: State): Turn {
     }
     return { reply: r.reply, pending: null };
   }
-  if (state[category] === r.value) {
+  if ((state[category] ?? OPTIONS[category][0]) === r.value) { // nothing chosen yet = the default shown
     return { reply: describe(category, r.value).replace(" now ", " already "), pending: null };
   }
   return { reply: `Done. ${describe(category, r.value)}`, action: { type: "set", category, value: r.value }, pending: null };
@@ -228,8 +255,12 @@ export const HELP =
   "You can say things like: change the tap, brass tap, show commode B, black basin, grey tiles, warmer lights, or undo.";
 
 export function handle(text: string, pending: Pending, state: State): Turn {
-  const ws = words(text);
+  const all = words(text);
+  const ws = all.filter((w, i) => !WAKE.includes(w) && !(w === "in" && all[i + 1] === "habit") && !(w === "habit" && all[i - 1] === "in"));
   const norm = ws.join(" ");
+  if (!norm && all.length) {
+    return { reply: "Yes? What would you like to change?", pending: { kind: "which", value: null, candidates: ITEMS } };
+  }
   if (!norm) return { reply: "Sorry, I didn't hear anything. Please try again.", pending };
 
   const found = findCategories(ws);
@@ -312,4 +343,40 @@ export function handle(text: string, pending: Pending, state: State): Turn {
   }
 
   return { reply: `Sorry, I didn't catch that. ${HELP}`, pending: null };
+}
+
+// ---- Always-on mic: is this sentence for the system, or people talking to each other? ----
+// Deterministic like the rest: act only on a request, never on chat. When unsure, ignore;
+// "Inhabit, ..." always gets through.
+const REQUEST_START = [
+  "show", "change", "switch", "swap", "make", "try", "put", "use", "give", "set", "turn", "go",
+  "let's", "lets", "let me", "let us", "can you", "could you", "would you", "can i", "can we", "could i", "could we",
+  "please", "i want", "i'd like", "i would like", "i'll take", "we want", "we'd like", "we would like",
+  "next", "another",
+];
+const CHAT = [
+  "i think", "you think", "do you like", "don't you", "dont you", "do you prefer", "i like", "i love", "i prefer",
+  "i don't like", "i dont like", "i hate", "looks", "look nice", "look good", "was", "were", "yesterday",
+  "at home", "my house", "our house", "my", "he", "she", "they", "them", "his", "her", "him",
+];
+const MAX_REQUEST_WORDS = 14;
+
+function mentionsSomething(norm: string, ws: string[]): boolean {
+  if (ALL.some((c) => ws.some((w) => CATEGORY_WORDS[c].includes(w)))) return true;
+  if (Object.values(VALUE_WORDS).some((list) => hasPhrase(norm, list))) return true;
+  return Object.values(OPTION_WORDS).some((byValue) => Object.values(byValue!).some((list) => hasPhrase(norm, list)));
+}
+
+export function addressed(text: string, pending: Pending): boolean {
+  const ws = words(text);
+  const norm = ws.join(" ");
+  if (!norm) return false;
+  if (hasPhrase(norm, WAKE) || /(^| )in habit( |$)/.test(norm)) return true;
+  const mentions = mentionsSomething(norm, ws);
+  // The system just asked this tablet something: a short answer is for it.
+  if (pending && ws.length <= 6 && (mentions || hasPhrase(norm, YES) || hasPhrase(norm, NO))) return true;
+  if (ws.length <= 4 && hasPhrase(norm, UNDO)) return true;
+  if (!mentions || ws.length > MAX_REQUEST_WORDS || hasPhrase(norm, CHAT)) return false;
+  if (hasPhrase(ws.slice(0, 4).join(" "), REQUEST_START)) return true; // "okay, show me the brass tap"
+  return ws.length <= 4; // bare "brass tap", "grey tiles please"
 }

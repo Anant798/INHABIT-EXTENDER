@@ -64,7 +64,7 @@ question when needed, and answers:
 ```json
 {
   "transcript": "change the tap",
-  "reply": "Done. The tap is now option B.",
+  "reply": "Done. The tap is now the Purist Wall-Mount Tap.",
   "command": {"type": "set", "category": "tap", "value": "B"},
   "audio": "<base64 WAV of the spoken reply>"
 }
@@ -72,5 +72,10 @@ question when needed, and answers:
 
 `command` is absent when the server asked a question instead (for example
 "Which one: the tap, commode, washbasin or showerhead?"). The next `/voice` call answers it.
+**Always-on mic:** send each stretch of speech with the header `X-Listen: ambient`. The server
+then acts only if the sentence was addressed to it; otherwise it answers
+`{"transcript": "...", "ignored": true}` and broadcasts nothing. The tablet page sends 16 kHz mono
+WAV.
+
 Text can be sent instead of audio for testing: `POST /voice` with
 `{"text":"change the tap"}` and `Content-Type: application/json`.

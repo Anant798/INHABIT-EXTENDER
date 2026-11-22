@@ -14,7 +14,9 @@ const PIPER_VOICE = process.env.PIPER_VOICE || path.join(TOOLS, "models", "en_US
 const FFMPEG = process.env.FFMPEG_BIN || "ffmpeg";
 
 // Biases Whisper toward our vocabulary, so "commode" isn't heard as "commo".
-const VOCAB_HINT = "Tap, commode, washbasin, shower head, wall tiles, lighting, option A, option B, grey, beige, warm, daylight.";
+const VOCAB_HINT =
+  "Inhabit. Tap, commode, washbasin, shower head, wall tiles, lighting, grey, beige, warm, daylight, " +
+  "deck tap, wall-mount tap, oval, round, combo, chrome, brass, bronze, matte black, biscuit, dune.";
 
 function run(cmd: string, args: string[], stdin?: string): Promise<string> {
   return new Promise((resolve, reject) => {
