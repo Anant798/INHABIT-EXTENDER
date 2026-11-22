@@ -161,10 +161,12 @@ MATS = {
     "M_Paper": (M, dict(Roughness=0.9), {}, (0.92, 0.92, 0.90)),
     "M_Plastic_Black": (M, dict(Roughness=0.35), {}, (0.02, 0.02, 0.02)),
     "M_Soap": (M, dict(Roughness=0.4), {}, (0.8, 0.74, 0.62)),
-    "M_Towel": (M, dict(Roughness=0.95), {}, (0.42, 0.36, 0.29)),
-    "M_Towel_Band": (M, dict(Roughness=0.9), {}, (0.20, 0.16, 0.12)),
+    # Textiles: terry-loop texture (T_Terry_*, 1 UV = 10 cm) tinted per item. Sage green towels and a
+    # charcoal mat, so the soft things stand out from the beige stone instead of blending into it.
+    "M_Towel": (M, dict(UseBaseTex=1, UseNormalTex=1, Roughness=1.0), dict(BaseTex="T_Terry_D", NormalTex="T_Terry_N"), (0.30, 0.40, 0.27)),
+    "M_Towel_Band": (M, dict(UseBaseTex=1, UseNormalTex=0.6, Roughness=0.9), dict(BaseTex="T_Terry_D", NormalTex="T_Terry_N"), (0.85, 0.78, 0.64)),
     "M_Towel_White": (M, dict(Roughness=0.95), {}, (0.82, 0.80, 0.76)),
-    "M_BathMat": (M, dict(Roughness=1.0), {}, (0.55, 0.50, 0.43)),
+    "M_BathMat": (M, dict(UseBaseTex=1, UseNormalTex=1, Roughness=1.0), dict(BaseTex="T_MatRib_D", NormalTex="T_MatRib_N"), (0.17, 0.165, 0.155)),  # ribbed cotton, charcoal
     "M_LED_Warm": (M, dict(Emissive=40, Roughness=1), {}, WARM),
     "M_LED_Day": (M, dict(Emissive=40, Roughness=1), {}, DAY),
     "M_Glass": (MG, dict(Opacity=0.22, EdgeOpacity=0.65, Roughness=0.02), {}, (0.80, 0.92, 0.88)),  # faint green, like real glass
