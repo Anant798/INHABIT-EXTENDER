@@ -242,11 +242,6 @@ for name, sm in MESH.items():
     c.set_mobility(unreal.ComponentMobility.MOVABLE)  # variants toggle visibility at runtime
     ACT[name] = a
 
-# The south wall is the TV's side: hidden from view but still shadows and bounces light (Blender: visible_camera off).
-south = ACT["SM_Room_Wall_South"].static_mesh_component
-south.set_editor_property("hidden_in_game", True)
-south.set_editor_property("cast_hidden_shadow", True)
-south.set_editor_property("affect_indirect_lighting_while_hidden", True)
 
 
 # ---------------------------------------------------------------- lights (from room_shell.blend, Lighting collection)
@@ -327,9 +322,12 @@ def apply_lighting(state):
 
 
 # ---------------------------------------------------------------- camera, exposure
-cam = spawn(unreal.CameraActor, ue(1.52, -1.75, 1.45), unreal.Rotator(roll=0, pitch=-2, yaw=-90), "Camera_TV")
+# Standing just inside the door (south wall), eye height, facing the shower. It stays here and only
+# turns (tablet slider -> CommandBus); inside the room so a full turn sees all four walls.
+# (Blender's Camera is the wider still view from behind the south wall, used for the renders.)
+cam = spawn(unreal.CameraActor, ue(1.52, 0.30, 1.45), unreal.Rotator(roll=0, pitch=-3, yaw=-90), "Camera_TV")
 cc = cam.camera_component
-cc.set_editor_property("field_of_view", 81.2)  # 21 mm on a 36 mm sensor
+cc.set_editor_property("field_of_view", 95)  # wide, as the room is small; about 16.5 mm on full frame
 cc.set_editor_property("constrain_aspect_ratio", False)
 cam.set_editor_property("auto_activate_for_player", unreal.AutoReceiveInput.PLAYER0)
 

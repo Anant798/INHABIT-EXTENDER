@@ -30,6 +30,10 @@ Option A is visible, option B hidden; Unreal's Variant Sets switch them.
 1,103 mm rim. The control server enforces the pairing (choosing one switches the other, see
 `docs/command-protocol.md`). Every other pairing fits.
 
+**Basin A sits on its bowl, not its drain spigot:** the 39 mm spigot under the Veil Oval Vessel
+goes down through the counter (as installed), so it was lowered 39 mm; only the bowl shows.
+Check this for any new vessel basin: the counter line is where the bowl starts, not the mesh bottom.
+
 ## Room finish (look: warm stone spa, see `renders/`)
 
 | Object | What | Material |

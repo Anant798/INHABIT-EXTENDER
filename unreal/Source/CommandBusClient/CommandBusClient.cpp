@@ -8,12 +8,15 @@
 #include "LevelVariantSetsActor.h"
 #include "EngineUtils.h"
 #include "Modules/ModuleManager.h"
+#include "Camera/CameraActor.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Kismet/GameplayStatics.h"
 
 IMPLEMENT_MODULE(FDefaultModuleImpl, CommandBusClient);
 
 UCommandBusClient::UCommandBusClient()
 {
-	PrimaryComponentTick.bCanEverTick = false;
+	PrimaryComponentTick.bCanEverTick = true; // eases the camera towards the requested turn
 }
 
 void UCommandBusClient::BeginPlay()
@@ -90,8 +93,21 @@ void UCommandBusClient::OnMessage(const FString& Message)
 			ApplyCommand(Category, Value);
 		}
 	}
+	else if (Type == TEXT("camera"))
+	{
+		double Yaw;
+		if (Json->TryGetNumberField(TEXT("yaw"), Yaw))
+		{
+			TargetYaw = FMath::Clamp(static_cast<float>(Yaw), -180.f, 180.f);
+		}
+	}
 	else if (Type == TEXT("state"))
 	{
+		double Yaw;
+		if (Json->TryGetNumberField(TEXT("camera"), Yaw))
+		{
+			TargetYaw = FMath::Clamp(static_cast<float>(Yaw), -180.f, 180.f);
+		}
 		const TSharedPtr<FJsonObject>* StateObj;
 		if (Json->TryGetObjectField(TEXT("state"), StateObj))
 		{
@@ -146,4 +162,27 @@ void UCommandBusClient::SyncInitialState()
 			}
 		});
 	Request->ProcessRequest();
+}
+
+void UCommandBusClient::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+
+	// The camera stays where it was placed and only turns: yaw = its own yaw + the slider's angle.
+	APlayerCameraManager* Manager = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	ACameraActor* Camera = Manager ? Cast<ACameraActor>(Manager->GetViewTarget()) : nullptr;
+	if (!Camera)
+	{
+		return;
+	}
+	if (!BaseRotation.IsSet())
+	{
+		BaseRotation = Camera->GetActorRotation();
+	}
+	if (FMath::IsNearlyEqual(CurrentYaw, TargetYaw, 0.01f))
+	{
+		return;
+	}
+	CurrentYaw = FMath::FInterpTo(CurrentYaw, TargetYaw, DeltaTime, CameraTurnSpeed);
+	Camera->SetActorRotation(BaseRotation.GetValue() + FRotator(0.f, CurrentYaw, 0.f));
 }

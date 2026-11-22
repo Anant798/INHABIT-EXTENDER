@@ -254,3 +254,21 @@ test("always-on mic: conversation is ignored silently, requests act", async (t) 
   assert.equal(req.reply, "Done. The tap finish is now brushed brass.");
   assert.deepEqual(await unreal.next(), { type: "set", category: "tapfinish", value: "Brass" });
 });
+
+test("camera turn: clamped, sent to everyone, and in the state a new client gets", async () => {
+  const server = createServer().listen(0);
+  const port = (server.address() as { port: number }).port;
+  const a = await openClient(port);
+  await a.next();
+  a.ws.send(JSON.stringify({ type: "camera", yaw: -400 }));
+  assert.deepEqual(await a.next(), { type: "camera", yaw: -180 });
+  a.ws.send(JSON.stringify({ type: "camera", yaw: 45.25 }));
+  assert.deepEqual(await a.next(), { type: "camera", yaw: 45.3 });
+  a.ws.send(JSON.stringify({ type: "camera", yaw: "left" }));
+  assert.equal(((await a.next()) as { type: string }).type, "error");
+  const b = await openClient(port);
+  assert.deepEqual(await b.next(), { type: "state", state: {}, camera: 45.3 });
+  a.ws.close();
+  b.ws.close();
+  server.close();
+});

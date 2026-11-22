@@ -108,6 +108,9 @@ export function createServer() {
   // shortcut: dialogue state keyed by a client-sent session id; fine for one showroom, add auth for multi-tenant.
   const dialogues = new Map<string, { pending: Pending; at: number }>();
   let wss: WebSocketServer;
+  // Look-around: the camera stays put and turns by this many degrees (-180 left .. 180 right).
+  // Not a choice, so it isn't in the undo history.
+  let cameraYaw = 0;
 
   function broadcast(payload: unknown) {
     const out = JSON.stringify(payload);
@@ -246,7 +249,7 @@ export function createServer() {
   wss = new WebSocketServer({ server: httpServer });
 
   wss.on("connection", (ws) => {
-    ws.send(JSON.stringify({ type: "state", state }));
+    ws.send(JSON.stringify({ type: "state", state, camera: cameraYaw }));
 
     ws.on("message", (raw) => {
       let msg: unknown;
@@ -254,6 +257,12 @@ export function createServer() {
         msg = JSON.parse(raw.toString());
       } catch {
         ws.send(JSON.stringify({ type: "error", reason: "bad_json" }));
+        return;
+      }
+      const m = msg as { type?: unknown; yaw?: unknown };
+      if (m && m.type === "camera" && typeof m.yaw === "number" && Number.isFinite(m.yaw)) {
+        cameraYaw = Math.round(Math.max(-180, Math.min(180, m.yaw)) * 10) / 10;
+        broadcast({ type: "camera", yaw: cameraYaw });
         return;
       }
       if (isSetCommand(msg)) {

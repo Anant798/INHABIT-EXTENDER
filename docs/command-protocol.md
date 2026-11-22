@@ -17,6 +17,7 @@ only source of truth for what is selected.
 | --- | --- |
 | `{"type":"set","category":"tap","value":"B"}` | Select option `B` for the tap |
 | `{"type":"undo"}` | Revert the last change |
+| `{"type":"camera","yaw":-45}` | Look around: turn the camera, in degrees from the front view (-180 left .. 180 right). Not a choice, so not undone |
 
 `category` and `value` (case-sensitive; the first value is what the scene starts with). The
 server rejects any other pair with an `error`:
@@ -38,7 +39,8 @@ messages and a `voice` caption saying why; one `undo` reverts both.
 
 | Message | When | What a client does |
 | --- | --- | --- |
-| `{"type":"state","state":{"tap":"B",...}}` | Once, right after connecting | Apply every entry |
+| `{"type":"state","state":{"tap":"B",...},"camera":0}` | Once, right after connecting | Apply every entry and the camera turn |
+| `{"type":"camera","yaw":-45}` | Whenever someone moves the look-around slider | Turn the view (Unreal eases into it) |
 | `{"type":"set","category":"tap","value":"B"}` | Every change (and every undo), to every client | Apply it |
 | `{"type":"error","reason":"bad_command"}` | Only to the sender, on a bad message | Log it |
 | `{"type":"voice","transcript":"...","reply":"..."}` | After each spoken command, to every client | Show the caption (optional) |

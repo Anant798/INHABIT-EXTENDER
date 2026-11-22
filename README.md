@@ -23,7 +23,7 @@ All speech runs offline on the PC: whisper.cpp for speech-to-text, Piper for the
 | Folder | What | Status |
 | --- | --- | --- |
 | `control-server/` | TypeScript server: state, undo, catalogue, `/voice` with clarification | Working, 19 tests |
-| `tablet/` | Branded control page: product names, finish swatches, always-on mic; served by the control server at `/` | Working |
+| `tablet/` | Branded control page: product names, finish swatches, always-on mic, look-around slider; served by the control server at `/` | Working |
 | `tools/` | `setup.ps1` downloads whisper.cpp, Piper and their models and builds the Pixel Streaming web server (git-ignored); `start-demo.ps1` starts everything | Working |
 | `unreal/` | UE 5.7 project: Bathroom level (built by `Scripts/build_level.py`), Variant Sets for all six categories, `CommandBus` listener | Working end to end: voice/tablet → server → Unreal → browser via Pixel Streaming |
 | `blender/` | 10 x 8 x 12 ft room, finished (stone tiles, fluted wall, cove lighting, vanity), all 8 Kohler fixtures | Ready for Unreal |

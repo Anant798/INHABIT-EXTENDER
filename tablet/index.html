@@ -53,6 +53,13 @@
   button.option .model { font-size: 12px; letter-spacing: .04em; opacity: .7; }
   button.option .dot, button.finish .dot { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(0,0,0,.15); flex: none; }
   #typed { flex: 1; padding: 14px; font: inherit; font-size: 16px; border-radius: 12px; border: 2px solid var(--stone); background: #fff; color: var(--charcoal); }
+  #lookRow { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 13px; color: var(--ink-soft); }
+  #look {
+    flex: 1; accent-color: var(--brass); height: 28px;
+    /* a mark in the middle of the line = facing the shower */
+    background: linear-gradient(var(--muted), var(--muted)) center / 2px 14px no-repeat;
+  }
+  #centre { padding: 6px 12px; font: inherit; font-size: 13px; border-radius: 999px; border: 1px solid var(--muted); background: #fff; color: var(--charcoal); cursor: pointer; }
   #heard { font-size: 13px; color: var(--ink-soft); margin-top: 10px; min-height: 1em; }
   #reply { font-size: 18px; margin-top: 4px; min-height: 1.3em; }
   footer { padding: 24px; border-top: 1px solid var(--stone); margin-top: 12px; font: italic 20px Georgia, "Times New Roman", serif; }
@@ -77,6 +84,12 @@
     <form id="typeForm">
       <input id="typed" type="text" placeholder="…or type: brass tap" aria-label="Type a command" autocomplete="off" />
     </form>
+  </div>
+  <div id="lookRow">
+    <span aria-hidden="true">◀ Left</span>
+    <input id="look" type="range" min="-180" max="180" step="1" value="0" aria-label="Look around the room" />
+    <span aria-hidden="true">Right ▶</span>
+    <button type="button" id="centre">Centre</button>
   </div>
   <div id="heard" aria-live="polite"></div>
   <div id="reply" aria-live="polite"></div>
@@ -198,7 +211,10 @@ function connect() {
   ws.onclose = () => { statusEl.textContent = "disconnected — retrying…"; statusEl.className = ""; setTimeout(connect, 1500); };
   ws.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
-    if (msg.type === "state") {
+    if (msg.type === "camera") {
+      if (!looking) setLook(msg.yaw);
+    } else if (msg.type === "state") {
+      if (typeof msg.camera === "number") setLook(msg.camera);
       // Items nobody changed yet show the scene's default.
       for (const [category, value] of Object.entries({ ...DEFAULTS, ...msg.state })) markSelected(category, value);
     } else if (msg.type === "set") {
@@ -213,6 +229,35 @@ fetch(HTTP_BASE + "/catalogue")
   .then((r) => r.json())
   .then((catalogue) => { build(catalogue); connect(); })
   .catch(() => { statusEl.textContent = "can't reach the control server"; });
+
+// ---- Look around: the camera stays put and turns; the slider's middle faces the shower. ----
+const look = document.getElementById("look");
+let looking = false; // while dragging, don't let other screens move the handle under the finger
+let lastLookSent = 0;
+let lookTimer = null;
+
+function setLook(yaw) {
+  look.value = yaw;
+  const d = Math.round(Math.abs(yaw));
+  look.setAttribute("aria-valuetext", d === 0 ? "facing the shower" : `turned ${d} degrees ${yaw < 0 ? "left" : "right"}`);
+}
+
+function sendLook() {
+  setLook(Number(look.value));
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "camera", yaw: Number(look.value) }));
+}
+
+// At most ~15 updates a second while dragging, and always the final position.
+look.addEventListener("input", () => {
+  clearTimeout(lookTimer);
+  const now = performance.now();
+  if (now - lastLookSent > 66) { lastLookSent = now; sendLook(); }
+  else lookTimer = setTimeout(sendLook, 70);
+});
+look.addEventListener("change", sendLook);
+look.addEventListener("pointerdown", () => { looking = true; });
+["pointerup", "pointercancel"].forEach((ev) => look.addEventListener(ev, () => { looking = false; }));
+document.getElementById("centre").onclick = () => { look.value = 0; sendLook(); };
 
 // ---- Voice ----
 const SESSION = "tablet-" + Math.random().toString(36).slice(2, 8);
