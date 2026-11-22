@@ -36,11 +36,32 @@ vessel's rim (1,103 mm). Every other pairing works. Needs a client decision.
 | `SM_Mirror`, `SM_Shower_Glass` | Backlit mirror, fixed glass panel | `M_Mirror`, `M_Glass` |
 | Collection `Lighting` | Cove, niche, mirror and under-vanity LED (area lights + `M_LED_Warm` strips), 3 downlights | warm |
 
-Commodes now sit at x = 0.20 m, on the ledge face. Metal fixtures use `M_Brass_Brushed` to match
-the brand palette; Kohler sells these models in Vibrant Brushed Moderne Brass (`-2MB`), so confirm
-the finish codes with the client.
+Commodes sit at x = 0.20 m, on the ledge face (client OK). Ceiling 2.80 m (client OK).
+Metal fixtures are `M_Metal_MatteBlack` (Kohler Matte Black, `-BL`): the one finish that reads
+on both the beige and the grey tiles. Vanity top is a dark taupe stone so the white basin pops.
 
-Wall-tile variants: swap `M_WallTile_Beige` and `M_WallFluted_Beige` for their `_Grey` twins.
+## Variants (`inhabit_variants.py` text block)
+
+Run it in Blender's Text Editor, then `apply("Warm"|"Daylight", "Beige"|"Grey")`. Unreal's
+Variant Sets must reproduce the same states:
+
+| State | What changes |
+| --- | --- |
+| `lighting` Warm | ~2700 K, cove-led and dim, downlights low, daylight panel off. Moody |
+| `lighting` Daylight | ~5000 K, coves up, downlights 45 W, ceiling fill panel on. Bright, soft |
+| `walltile` Beige / Grey | `M_WallTile_*` and `M_WallFluted_*` on all walls and the ledge |
+
+## Props (collection `Props`)
+
+Towel bar with draped bath towel, hook with hand towel, rolled towels, vase with olive branches,
+amber pump bottles (ledge, vanity, shower niche), soap, candle, toilet-roll holder, shower mixer
+plate, linear drain, bath mat. Simple placeholders sized to real objects; not Kohler.
+
+## Camera
+
+`Camera` is the TV view: centred on the room, behind the south wall (that wall is hidden from the
+camera only), 21 mm, eye height 1.45 m. Cycles, 384 samples, OptiX denoise, AgX Medium High
+Contrast, exposure -1.9. Renders in `renders/`.
 
 Textures (`textures/`, 2048 px, seamless, 1 UV unit = 1.2 m) are generated in-house, no licences.
 `_D` colour (sRGB), `_N` normal (OpenGL: tick **Flip Green Channel** when importing to Unreal),
@@ -63,6 +84,5 @@ for K-14404-4A. All the others need no rotation. Then set the pivot as below.
 
 ## Still to do
 
-- [ ] Confirm ceiling height (2.80 m) and the layout with the client
 - [ ] Door on the south wall (not modelled)
 - [ ] Vanity drawer split and handles; shower mixer valve and drain

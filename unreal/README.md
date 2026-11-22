@@ -25,8 +25,10 @@ Message format: `../docs/command-protocol.md`.
 4. **Test:** start the control server (`cd ../control-server; npm start`), open
    http://localhost:8787, press Play. Tapping an option or saying "change the tap" should flip
    the Variant Set.
-5. **Camera:** first-person pawn, yaw clamped to the side walls, pitch locked at 0.
-6. **Lighting:** Lumen, Warm (~3000 K) and Daylight (~5000 K) as the `lighting` variants.
+5. **Camera:** match the Blender `Camera` (the TV view): x 1.52, y -1.75, z 1.45 m, 21 mm,
+   looking north, with the south wall hidden from it. See `../blender/renders/`.
+6. **Lighting:** Lumen. Warm and Daylight must differ as much as the Blender renders do; the
+   light values per state are in the `inhabit_variants.py` text block in the .blend.
 7. **Pixel Streaming:** the signalling server ships with the engine at
    `Engine/Plugins/Media/PixelStreaming2/Resources/WebServers/SignallingWebServer`
    (`platform_scripts/cmd/start.bat`). It pins Node 22.14 and its scripts pause for a key
