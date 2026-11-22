@@ -57,7 +57,7 @@ It prints three addresses:
 
 | Where | Address |
 | --- | --- |
-| Room, on the TV | http://localhost:8787/tv: the intro (with sound), then the live room full-screen; drag with the mouse or use the arrow keys to look around (Home re-centres). Opened for you in Edge with sound allowed; `-NoTv` skips it |
+| Room, on the TV | http://localhost:8787/tv: the intro (with sound), then the live room full-screen; drag with the mouse or use the arrow keys to look around (Home re-centres); full screen with the button at the top left, F or a double-click (Esc leaves). Opened for you in Edge with sound allowed; `-NoTv` skips it |
 | Tablet page on this PC | http://localhost:8787 |
 | Tablet page on a phone or tablet, with mic | `https://<random>.trycloudflare.com`, copied to the clipboard |
 
