@@ -8,6 +8,9 @@
   /* The showroom TV/PC: the intro plays, then the live room fills the screen. */
   html, body { margin: 0; height: 100%; background: #2B2927; overflow: hidden; }
   #room { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+  /* Over the stream: drag to look around (the stream itself takes no input). */
+  #lookpad { position: fixed; inset: 0; cursor: grab; touch-action: none; }
+  #lookpad.dragging { cursor: grabbing; }
   #intro { position: fixed; inset: 0; z-index: 10; background: #2B2927; display: flex; align-items: center; justify-content: center; transition: opacity .8s; }
   #intro video { width: 100%; height: 100%; object-fit: contain; }
   #intro.gone { opacity: 0; pointer-events: none; }
@@ -19,9 +22,10 @@
 <body>
 <!-- The stream loads behind the intro, so the room is ready when it ends. Same host, Pixel Streaming port. -->
 <iframe id="room" title="inhabit room, live" allow="autoplay; fullscreen"></iframe>
-<div id="intro">
+<div id="lookpad" role="application" aria-label="Drag, or use the arrow keys, to look around the room" tabindex="0"></div>
+<div id="intro" data-orientation="landscape">
   <video playsinline aria-label="inhabit intro"></video>
-  <button id="sound" type="button" hidden>Tap for sound</button>
+  <button id="sound" type="button" hidden>🔊 Sound on</button>
   <button id="skip" type="button">Skip</button>
 </div>
 <script>
@@ -29,5 +33,50 @@
     `${location.protocol}//${location.hostname}:8080/?AutoConnect=true&AutoPlayVideo=true&StartVideoMuted=true&HideUI=true&MatchViewportRes=true`;
 </script>
 <script src="/assets/intro.js"></script>
+<script>
+  // Look around from the PC: drag with the mouse (or a finger), or arrow keys; Home re-centres.
+  // Sends the same {"type":"camera"} message as the phone's sliders, so every screen stays in step.
+  const view = { yaw: 0, pitch: 0 };
+  let ws;
+  (function connect() {
+    ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`);
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === "camera") Object.assign(view, { yaw: msg.yaw, pitch: msg.pitch });
+      if (msg.type === "state" && msg.camera) Object.assign(view, msg.camera);
+    };
+    ws.onclose = () => setTimeout(connect, 1500);
+  })();
+
+  let pending = null;
+  function send() {
+    if (pending) return;
+    pending = setTimeout(() => {
+      pending = null;
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "camera", ...view }));
+    }, 60); // ~15 updates a second
+  }
+  function move(dYaw, dPitch) {
+    view.yaw = Math.max(-180, Math.min(180, view.yaw + dYaw));
+    view.pitch = Math.max(-30, Math.min(30, view.pitch + dPitch));
+    send();
+  }
+
+  const pad = document.getElementById("lookpad");
+  let last = null;
+  pad.addEventListener("pointerdown", (e) => { last = e; pad.setPointerCapture(e.pointerId); pad.classList.add("dragging"); });
+  pad.addEventListener("pointermove", (e) => {
+    if (!last) return;
+    // Drag right to look right, drag up to look up; a full screen width is about 180 degrees.
+    move(((e.clientX - last.clientX) / innerWidth) * 180, ((last.clientY - e.clientY) / innerHeight) * 60);
+    last = e;
+  });
+  ["pointerup", "pointercancel"].forEach((t) => pad.addEventListener(t, () => { last = null; pad.classList.remove("dragging"); }));
+  addEventListener("keydown", (e) => {
+    const step = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[e.key];
+    if (step) { e.preventDefault(); move(...step); }
+    if (e.key === "Home") { view.yaw = 0; view.pitch = 0; send(); }
+  });
+</script>
 </body>
 </html>

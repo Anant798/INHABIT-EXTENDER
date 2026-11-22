@@ -95,18 +95,14 @@ void UCommandBusClient::OnMessage(const FString& Message)
 	}
 	else if (Type == TEXT("camera"))
 	{
-		double Yaw;
-		if (Json->TryGetNumberField(TEXT("yaw"), Yaw))
-		{
-			TargetYaw = FMath::Clamp(static_cast<float>(Yaw), -180.f, 180.f);
-		}
+		ReadCamera(Json);
 	}
 	else if (Type == TEXT("state"))
 	{
-		double Yaw;
-		if (Json->TryGetNumberField(TEXT("camera"), Yaw))
+		const TSharedPtr<FJsonObject>* Camera;
+		if (Json->TryGetObjectField(TEXT("camera"), Camera))
 		{
-			TargetYaw = FMath::Clamp(static_cast<float>(Yaw), -180.f, 180.f);
+			ReadCamera(*Camera);
 		}
 		const TSharedPtr<FJsonObject>* StateObj;
 		if (Json->TryGetObjectField(TEXT("state"), StateObj))
@@ -179,10 +175,25 @@ void UCommandBusClient::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	{
 		BaseRotation = Camera->GetActorRotation();
 	}
-	if (FMath::IsNearlyEqual(CurrentYaw, TargetYaw, 0.01f))
+	if (FMath::IsNearlyEqual(CurrentYaw, TargetYaw, 0.01f) && FMath::IsNearlyEqual(CurrentPitch, TargetPitch, 0.01f))
 	{
 		return;
 	}
 	CurrentYaw = FMath::FInterpTo(CurrentYaw, TargetYaw, DeltaTime, CameraTurnSpeed);
-	Camera->SetActorRotation(BaseRotation.GetValue() + FRotator(0.f, CurrentYaw, 0.f));
+	CurrentPitch = FMath::FInterpTo(CurrentPitch, TargetPitch, DeltaTime, CameraTurnSpeed);
+	Camera->SetActorRotation(BaseRotation.GetValue() + FRotator(CurrentPitch, CurrentYaw, 0.f));
+}
+
+// {"yaw":deg,"pitch":deg}, either may be missing. Same limits as the control server.
+void UCommandBusClient::ReadCamera(const TSharedPtr<FJsonObject>& Camera)
+{
+	double Value;
+	if (Camera->TryGetNumberField(TEXT("yaw"), Value))
+	{
+		TargetYaw = FMath::Clamp(static_cast<float>(Value), -180.f, 180.f);
+	}
+	if (Camera->TryGetNumberField(TEXT("pitch"), Value))
+	{
+		TargetPitch = FMath::Clamp(static_cast<float>(Value), -30.f, 30.f);
+	}
 }

@@ -29,7 +29,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inhabit|Command Bus")
 	TSoftObjectPtr<ALevelVariantSetsActor> VariantSets;
 
-	// Look-around ({"type":"camera","yaw":deg}): how fast the view eases to the slider's angle.
+	// Look-around ({"type":"camera","yaw":deg,"pitch":deg}): how fast the view eases to the requested angle.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inhabit|Command Bus")
 	float CameraTurnSpeed = 6.f;
 
@@ -43,6 +43,9 @@ private:
 
 	float TargetYaw = 0.f;
 	float CurrentYaw = 0.f;
+	float TargetPitch = 0.f;
+	float CurrentPitch = 0.f;
+	void ReadCamera(const TSharedPtr<FJsonObject>& Camera);
 	TOptional<FRotator> BaseRotation; // the camera's rotation as placed in the level
 
 	void Connect();

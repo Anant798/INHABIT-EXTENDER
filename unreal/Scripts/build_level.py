@@ -131,7 +131,10 @@ MG = new_material("M_Inhabit_Glass")
 MG.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
 MG.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
 MEL.connect_material_property(vector(MG, "Tint", unreal.LinearColor(0.95, 0.98, 0.97, 1), -400, -100), "", unreal.MaterialProperty.MP_BASE_COLOR)
-MEL.connect_material_property(scalar(MG, "Opacity", 0.12, -400, 100), "", unreal.MaterialProperty.MP_OPACITY)
+# Glass shows itself at glancing angles (Fresnel), like a real screen: faint face-on, brighter edge-on.
+fres = expr(MG, unreal.MaterialExpressionFresnel, -700, 150, exponent=3.0)
+MEL.connect_material_property(lerp(MG, scalar(MG, "Opacity", 0.12, -700, 50), "", scalar(MG, "EdgeOpacity", 0.6, -700, 250), "",
+                                   fres, -400, 100), "", unreal.MaterialProperty.MP_OPACITY)
 MEL.connect_material_property(scalar(MG, "Roughness", 0.02, -400, 200), "", unreal.MaterialProperty.MP_ROUGHNESS)
 MEL.connect_material_property(expr(MG, unreal.MaterialExpressionConstant, -400, 300, r=1.0), "", unreal.MaterialProperty.MP_SPECULAR)
 MEL.recompile_material(MG)
@@ -164,7 +167,7 @@ MATS = {
     "M_BathMat": (M, dict(Roughness=1.0), {}, (0.55, 0.50, 0.43)),
     "M_LED_Warm": (M, dict(Emissive=40, Roughness=1), {}, WARM),
     "M_LED_Day": (M, dict(Emissive=40, Roughness=1), {}, DAY),
-    "M_Glass": (MG, dict(Opacity=0.12, Roughness=0.02), {}, (0.95, 0.98, 0.97)),
+    "M_Glass": (MG, dict(Opacity=0.22, EdgeOpacity=0.65, Roughness=0.02), {}, (0.80, 0.92, 0.88)),  # faint green, like real glass
     "M_Glass_Amber": (MG, dict(Opacity=0.7, Roughness=0.05), {}, (0.55, 0.22, 0.04)),
 }
 for c in ("Beige", "Grey"):
@@ -322,11 +325,11 @@ def apply_lighting(state):
 
 
 # ---------------------------------------------------------------- camera, exposure
-# In the south-west corner by the towel bar, eye height, looking diagonally across to the shower
-# corner: the whole room in one view (commode, ledge, shower, vanity and mirror), the trick for small
-# rooms. It stays here and only turns (tablet slider -> CommandBus); about 70 deg right faces the door.
+# Between the door and the middle of the room, eye height, looking diagonally across to the shower:
+# ledge, shower and vanity in one view; the commode and the door a short turn away. It stays here and
+# only turns and tilts (tablet sliders, or dragging on the /tv page -> CommandBus).
 # (Blender's Camera is the straight-on still view from behind the south wall, used for the renders.)
-cam = spawn(unreal.CameraActor, ue(0.60, 0.45, 1.50), unreal.Rotator(roll=0, pitch=-17, yaw=-66), "Camera_TV")
+cam = spawn(unreal.CameraActor, ue(1.05, 0.70, 1.50), unreal.Rotator(roll=0, pitch=-12, yaw=-66), "Camera_TV")
 cc = cam.camera_component
 cc.set_editor_property("field_of_view", 100)  # wide, as the room is small; about 15 mm on full frame
 cc.set_editor_property("constrain_aspect_ratio", False)
@@ -340,7 +343,8 @@ for k, v in dict(auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL,
                  auto_exposure_bias=EXPOSURE,
                  vignette_intensity=0.25, bloom_intensity=0.4,
                  lumen_final_gather_quality=2.0, lumen_reflection_quality=2.0,
-                 lumen_scene_lighting_quality=2.0).items():
+                 lumen_scene_lighting_quality=2.0,
+                 lumen_front_layer_translucency_reflections=True).items():  # shower glass reflects the room
     pp.set_editor_property("override_" + k, True)
     pp.set_editor_property(k, v)
 ppv.set_editor_property("settings", pp)
@@ -413,7 +417,9 @@ for cat, (a_names, b_names) in MODELS.items():
 FINISH_MESHES = {
     "tapfinish": ["SM_Tap_A", "SM_Tap_B"],
     "showerheadfinish": ["SM_Showerhead_A", "SM_Showerhead_B", "SM_ShowerArm_A", "SM_ShowerArm_B",
-                         "SM_ShowerMixer_Plate", "SM_ShowerMixer_Lever", "SM_Shower_Drain"],
+                         "SM_ShowerMixer_Plate", "SM_ShowerMixer_Lever", "SM_Shower_Drain",
+                         "SM_Shower_Channel_Wall", "SM_Shower_Channel_Floor", "SM_Shower_Post",
+                         "SM_Shower_Frame_Top", "SM_Shower_Frame_Edge"],
     "commodefinish": ["SM_Commode_A", "SM_Commode_B"],
     "washbasinfinish": ["SM_Washbasin_A", "SM_Washbasin_B"],
 }

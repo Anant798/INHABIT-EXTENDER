@@ -163,7 +163,7 @@ test("assets: served with ranges, nothing outside the folder", async (t) => {
   assert.equal(logo.status, 200);
   assert.equal(logo.headers.get("content-type"), "image/svg+xml");
 
-  const part = await fetch(`${base}/assets/intro.mp4`, { headers: { Range: "bytes=0-99" } });
+  const part = await fetch(`${base}/assets/intro-landscape.mp4`, { headers: { Range: "bytes=0-99" } });
   assert.equal(part.status, 206);
   assert.equal((await part.arrayBuffer()).byteLength, 100);
   assert.match(part.headers.get("content-range") || "", /^bytes 0-99\/\d+$/);
@@ -171,7 +171,7 @@ test("assets: served with ranges, nothing outside the folder", async (t) => {
   for (const bad of ["/assets/..%2Fsrc%2Fserver.ts", "/assets/..%5Cindex.html", "/assets/missing.svg", "/assets/%E0%A4%A"]) {
     assert.ok([400, 404].includes((await fetch(base + bad)).status), bad);
   }
-  assert.equal((await fetch(`${base}/assets/intro.mp4`, { headers: { Range: "bytes=999999999-" } })).status, 416);
+  assert.equal((await fetch(`${base}/assets/intro-landscape.mp4`, { headers: { Range: "bytes=999999999-" } })).status, 416);
 });
 
 test("an unknown category is rejected, not broadcast", async () => {
@@ -261,19 +261,23 @@ test("always-on mic: conversation is ignored silently, requests act", async (t) 
   assert.deepEqual(await unreal.next(), { type: "set", category: "tapfinish", value: "Brass" });
 });
 
-test("camera turn: clamped, sent to everyone, and in the state a new client gets", async () => {
+test("camera look-around: clamped, either axis alone, sent to everyone, in a new client's state", async () => {
   const server = createServer().listen(0);
   const port = (server.address() as { port: number }).port;
   const a = await openClient(port);
   await a.next();
   a.ws.send(JSON.stringify({ type: "camera", yaw: -400 }));
-  assert.deepEqual(await a.next(), { type: "camera", yaw: -180 });
-  a.ws.send(JSON.stringify({ type: "camera", yaw: 45.25 }));
-  assert.deepEqual(await a.next(), { type: "camera", yaw: 45.3 });
+  assert.deepEqual(await a.next(), { type: "camera", yaw: -180, pitch: 0 });
+  a.ws.send(JSON.stringify({ type: "camera", pitch: 75 }));
+  assert.deepEqual(await a.next(), { type: "camera", yaw: -180, pitch: 30 });
+  a.ws.send(JSON.stringify({ type: "camera", yaw: 45.25, pitch: -12 }));
+  assert.deepEqual(await a.next(), { type: "camera", yaw: 45.3, pitch: -12 });
   a.ws.send(JSON.stringify({ type: "camera", yaw: "left" }));
   assert.equal(((await a.next()) as { type: string }).type, "error");
+  a.ws.send(JSON.stringify({ type: "camera", yaw: 10, pitch: "up" }));
+  assert.equal(((await a.next()) as { type: string }).type, "error");
   const b = await openClient(port);
-  assert.deepEqual(await b.next(), { type: "state", state: {}, camera: 45.3 });
+  assert.deepEqual(await b.next(), { type: "state", state: {}, camera: { yaw: 45.3, pitch: -12 } });
   a.ws.close();
   b.ws.close();
   server.close();

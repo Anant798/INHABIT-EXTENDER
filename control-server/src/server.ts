@@ -111,9 +111,9 @@ export function createServer() {
   // shortcut: dialogue state keyed by a client-sent session id; fine for one showroom, add auth for multi-tenant.
   const dialogues = new Map<string, { pending: Pending; at: number }>();
   let wss: WebSocketServer;
-  // Look-around: the camera stays put and turns by this many degrees (-180 left .. 180 right).
-  // Not a choice, so it isn't in the undo history.
-  let cameraYaw = 0;
+  // Look-around: the camera stays put and turns (yaw -180 left .. 180 right) and tilts
+  // (pitch -30 down .. 30 up), in degrees from its placed view. Not a choice, so not undone.
+  const camera = { yaw: 0, pitch: 0 };
 
   function broadcast(payload: unknown) {
     const out = JSON.stringify(payload);
@@ -256,7 +256,7 @@ export function createServer() {
   wss = new WebSocketServer({ server: httpServer });
 
   wss.on("connection", (ws) => {
-    ws.send(JSON.stringify({ type: "state", state, camera: cameraYaw }));
+    ws.send(JSON.stringify({ type: "state", state, camera }));
 
     ws.on("message", (raw) => {
       let msg: unknown;
@@ -266,10 +266,14 @@ export function createServer() {
         ws.send(JSON.stringify({ type: "error", reason: "bad_json" }));
         return;
       }
-      const m = msg as { type?: unknown; yaw?: unknown };
-      if (m && m.type === "camera" && typeof m.yaw === "number" && Number.isFinite(m.yaw)) {
-        cameraYaw = Math.round(Math.max(-180, Math.min(180, m.yaw)) * 10) / 10;
-        broadcast({ type: "camera", yaw: cameraYaw });
+      const m = msg as { type?: unknown; yaw?: unknown; pitch?: unknown };
+      const num = (v: unknown) => typeof v === "number" && Number.isFinite(v);
+      // Either axis may come alone (one slider moved); anything else is a bad command.
+      if (m && m.type === "camera" && (num(m.yaw) || num(m.pitch)) && [m.yaw, m.pitch].every((v) => v === undefined || num(v))) {
+        const clamp = (v: number, lim: number) => Math.round(Math.max(-lim, Math.min(lim, v)) * 10) / 10;
+        if (num(m.yaw)) camera.yaw = clamp(m.yaw as number, 180);
+        if (num(m.pitch)) camera.pitch = clamp(m.pitch as number, 30);
+        broadcast({ type: "camera", ...camera });
         return;
       }
       if (isSetCommand(msg)) {

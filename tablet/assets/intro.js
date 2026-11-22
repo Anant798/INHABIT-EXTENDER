@@ -1,6 +1,7 @@
 // Intro video for the phone page and the PC display: the vertical cut on portrait screens (phones),
-// the horizontal one otherwise. It tries to play with sound; browsers block sound until the
-// first tap (phones always do), so then it plays muted, shows "Tap for sound", and any tap unmutes.
+// the landscape version of the same cut (same soundtrack) otherwise. It tries to play with sound;
+// browsers may block sound until the first tap/click: then it plays muted with a "Sound on" button,
+// and any tap, click or key turns the sound on. (The launcher's Edge window allows sound outright.)
 // Fires "intro-done" on document when it ends or is skipped.
 (() => {
   const intro = document.getElementById("intro");
@@ -10,9 +11,9 @@
   const done = () => document.dispatchEvent(new Event("intro-done"));
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) { intro.remove(); return done(); }
 
-  const portrait = matchMedia("(orientation: portrait)").matches;
-  video.src = portrait ? "/assets/intro-vertical.mp4" : "/assets/intro.mp4";
-  const hasSound = portrait; // shortcut: the horizontal intro has no sound track; flip this when it gets one
+  // The page can pin it (the TV is always landscape); otherwise the screen's shape decides.
+  const portrait = intro.dataset.orientation ? intro.dataset.orientation === "portrait" : matchMedia("(orientation: portrait)").matches;
+  video.src = portrait ? "/assets/intro-vertical.mp4" : "/assets/intro-landscape.mp4";
 
   let gone = false;
   const hide = () => {
@@ -29,12 +30,13 @@
 
   const unmute = () => { video.muted = false; soundBtn.hidden = true; video.play().catch(() => {}); };
   soundBtn.addEventListener("click", (e) => { e.stopPropagation(); unmute(); });
-  intro.addEventListener("pointerdown", (e) => { if (hasSound && video.muted && e.target.id !== "skip") unmute(); });
+  intro.addEventListener("pointerdown", (e) => { if (video.muted && e.target.id !== "skip") unmute(); });
+  addEventListener("keydown", () => { if (video.muted) unmute(); }, { once: true });
 
-  video.muted = !hasSound;
+  video.muted = false;
   video.play().catch(() => {
-    video.muted = true; // sound blocked until a tap
-    soundBtn.hidden = !hasSound;
+    video.muted = true; // sound blocked until a tap/click/key
+    soundBtn.hidden = false;
     video.play().catch(hide);
   });
 })();

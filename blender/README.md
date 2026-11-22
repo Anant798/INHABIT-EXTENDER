@@ -94,5 +94,6 @@ for K-14404-4A. All the others need no rotation. Then set the pivot as below.
 
 ## Still to do
 
+- [x] Shower screen: the glass panel has a slim matte black frame (`SM_Shower_Channel_*`, `SM_Shower_Frame_*`) and a ceiling support rod (`SM_Shower_Post`); they follow the shower finish in Unreal. Glass is faintly green-tinted
 - [x] Door on the south wall: 800 x 2100 mm walnut flush door, walnut frame and architrave, matte black lever (`SM_Door_*`), hidden from the Blender still camera like the wall
 - [ ] Vanity drawer split and handles; shower mixer valve and drain
