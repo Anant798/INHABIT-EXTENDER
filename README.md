@@ -87,6 +87,8 @@ Deterministic phrase rules (`control-server/src/intent.ts`), no LLM:
 - **Finishes:** a piece plus a colour or the word finish/colour changes that piece's finish:
   "brass tap", "chrome shower", "black basin", "change the commode colour" (steps through them).
   "Make it black" asks which piece. Plain "change the tap" still swaps the model.
+- **Third models and moods:** "basin c", "the rectangular basin", "rain shower", "the rimless commode";
+  lighting "evening" / "moody" and "night light".
 - **Pairing:** the tall basin needs the wall tap; picking one brings the other along and says so.
 - **Undo, help**, and a plain reply for anything else.
 

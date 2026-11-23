@@ -25,15 +25,17 @@ server rejects any other pair with an `error`:
 
 | category | values |
 | --- | --- |
-| `tap`, `commode`, `washbasin`, `showerhead` | `A`, `B` |
+| `tap` | `A`, `B` |
+| `commode`, `washbasin`, `showerhead` | `A`, `B`, `C` |
 | `walltile` | `Beige`, `Grey` |
-| `lighting` | `Warm`, `Daylight` |
+| `lighting` | `Warm`, `Daylight`, `Evening` (downlights off: cove, niches, mirror glow, slat wash), `Night` (under-vanity glow and dimmed niches) |
 | `tapfinish`, `showerheadfinish`, `screenfinish` | `Black`, `Chrome`, `Brass`, `Bronze` (Kohler -BL, -CP, -2MB, -BV; `screenfinish` is the shower screen's frame) |
 | `commodefinish`, `washbasinfinish` | `White`, `Biscuit`, `Dune`, `Black` (Kohler -0, -96, -NY, -7) |
 
-**Pairing rule:** the deck tap (`tap` `A`) can't pour into the tall basin (`washbasin` `B`): its
-spout is under the basin's rim. Setting `washbasin` `B` while the tap is `A` also sets `tap` `B`;
-setting `tap` `A` while the basin is `B` also sets `washbasin` `A`. Clients receive both `set`
+**Pairing rule:** the deck tap (`tap` `A`) can't serve the tall basin (`washbasin` `B`, its spout
+is under the rim) or the Vox basin (`C`, which covers the counter where it stands). Setting the
+basin to `B` or `C` while the tap is `A` also sets `tap` `B`; setting `tap` `A` while the basin is
+`B` or `C` also sets `washbasin` `A`. Clients receive both `set`
 messages and a `voice` caption saying why; one `undo` reverts both.
 
 ## Messages the server sends

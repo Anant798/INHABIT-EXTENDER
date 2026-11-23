@@ -6,6 +6,7 @@
 # importer, and its legacy importer drops the towels as "degenerate".)
 # Inputs: ../blender/export/room_shell.fbx (export it from room_shell.blend, see blender/README.md)
 #         ../blender/textures/*.jpg
+import math
 import os
 import unreal
 
@@ -166,9 +167,15 @@ MATS = {
     "M_Towel": (M, dict(UseBaseTex=1, UseNormalTex=1, Roughness=1.0), dict(BaseTex="T_Terry_D", NormalTex="T_Terry_N"), (0.30, 0.40, 0.27)),
     "M_Towel_Band": (M, dict(UseBaseTex=1, UseNormalTex=0.6, Roughness=0.9), dict(BaseTex="T_Terry_D", NormalTex="T_Terry_N"), (0.85, 0.78, 0.64)),
     "M_Towel_White": (M, dict(Roughness=0.95), {}, (0.82, 0.80, 0.76)),
-    "M_BathMat": (M, dict(UseBaseTex=1, UseNormalTex=1, Roughness=1.0), dict(BaseTex="T_MatRib_D", NormalTex="T_MatRib_N"), (0.17, 0.165, 0.155)),  # ribbed cotton, charcoal
+    "M_BathMat": (M, dict(UseBaseTex=1, UseNormalTex=1, Roughness=1.0), dict(BaseTex="T_Terry_D", NormalTex="T_Terry_N"), (0.30, 0.29, 0.28)),  # grey shag rug
     "M_LED_Warm": (M, dict(Emissive=40, Roughness=1), {}, WARM),
     "M_LED_Day": (M, dict(Emissive=40, Roughness=1), {}, DAY),
+    "M_LED_Off": (M, dict(Roughness=0.35), {}, (0.70, 0.70, 0.70)),  # a downlight's diffuser when it's off
+    # Restyle (client references): walnut slat wall, grey lacquer vanity, white top, grey shag rug.
+    "M_Slat": (M, dict(UseBaseTex=1, UseNormalTex=0.6, Roughness=0.55), dict(BaseTex="T_Walnut_D", NormalTex="T_Walnut_N"), (1.7, 1.3, 0.95)),
+    "M_SlatBacking": (M, dict(Roughness=0.9), {}, (0.02, 0.02, 0.02)),
+    "M_Lacquer_Grey": (M, dict(Roughness=0.45), {}, (0.075, 0.075, 0.08)),
+    "M_Counter_White": (M, dict(Roughness=0.22), {}, (0.86, 0.85, 0.83)),
     "M_Glass": (MG, dict(Opacity=0.22, EdgeOpacity=0.65, Roughness=0.02), {}, (0.80, 0.92, 0.88)),  # faint green, like real glass
     "M_Glass_Amber": (MG, dict(Opacity=0.7, Roughness=0.05), {}, (0.55, 0.22, 0.04)),
 }
@@ -262,16 +269,20 @@ RECTS = {  # name: (x, y, z, size_x, size_y, rotator)
     "L_Niche_Shower": (2.325, 2.498, 1.34, 1.0, 0.08, DOWN),
     "L_Niche_West": (-0.075, 1.6, 1.39, 0.12, 1.25, DOWN),
     "L_Vanity_Under": (2.56, 1.05, 0.29, 0.06, 0.95, DOWN),
-    "L_Mirror_Back": (3.036, 1.05, 1.70, 0.7, 0.7, unreal.Rotator(0, 0, 0)),  # faces the wall behind the mirror
     "L_Daylight_Fill": (1.524, 1.219, 2.795, 2.6, 2.0, DOWN),
+    "L_Slat_Wash": (0.05, 1.60, 1.42, 0.03, 1.30, unreal.Rotator(roll=0, pitch=90, yaw=0)),  # grazes up the slats
 }
-SPOTS = {"L_Down_Vanity": (2.70, 1.05), "L_Down_Shower": (2.30, 1.95), "L_Down_Centre": (1.00, 1.00)}
+SPOTS = {"L_Down_Vanity": (2.70, 1.05), "L_Down_Shower": (2.30, 1.95), "L_Down_Centre": (1.00, 1.00),
+         "L_Down_WC": (0.55, 1.85), "L_Down_Door": (1.55, 0.40), "L_Down_Warmer": (2.70, 0.32)}
 
 # Per state watts (Blender inhabit_variants.py). Fill 200, not Blender's 350: Lumen's bounce is brighter than Cycles here.
-NICHE = {"L_Niche_Shower": 21.6, "L_Niche_West": 25.2, "L_Vanity_Under": 10}
-STATES = {
-    "Warm": dict(color=WARM, cove=80, niche=1.0, mirror=60, down=6, fill=0),
-    "Daylight": dict(color=DAY, cove=150, niche=0.6, mirror=40, down=45, fill=200),
+NICHE = {"L_Niche_Shower": 21.6, "L_Niche_West": 25.2}
+EVENING, NIGHT = (1.0, 0.72, 0.48), (1.0, 0.62, 0.38)
+STATES = {  # watts per group; Evening and Night switch the downlights off (their lenses go dark)
+    "Warm": dict(color=WARM, cove=80, niche=1.0, under=10, mirror=60, down=6, fill=0, slat=30),
+    "Daylight": dict(color=DAY, cove=150, niche=0.6, under=6, mirror=40, down=45, fill=200, slat=20),
+    "Evening": dict(color=EVENING, cove=35, niche=1.2, under=14, mirror=45, down=0, fill=0, slat=40),
+    "Night": dict(color=NIGHT, cove=0, niche=0.35, under=8, mirror=10, down=0, fill=0, slat=0),
 }
 
 
@@ -280,8 +291,12 @@ def watts(name, s):
         return s["cove"] * (0.8 if name.endswith(("West", "East")) else 1)
     if name in NICHE:
         return NICHE[name] * s["niche"]
-    if name == "L_Mirror_Back":
-        return s["mirror"]
+    if name == "L_Vanity_Under":
+        return s["under"]
+    if name == "L_Slat_Wash":
+        return s["slat"]
+    if name.startswith("L_Mirror_Back"):
+        return s["mirror"] / MIRROR_RING
     if name == "L_Daylight_Fill":
         return s["fill"]
     return s["down"]
@@ -301,6 +316,14 @@ for name, (x, y, z, sx, sy, rot) in RECTS.items():
     lc.set_editor_property("source_height", sx * 100)
     lc.set_editor_property("barn_door_angle", 88)
     LIGHTS[name] = a
+# Round backlit mirror: a ring of 8 small sources just inside its rim, in the 20 mm gap to the wall
+# (like the LED strip on a real one), so the halo on the wall is a circle.
+MIRROR_RING = 8
+for k in range(MIRROR_RING):
+    t = 2 * math.pi * k / MIRROR_RING
+    a = spawn(unreal.PointLight, ue(3.040, 1.05 + 0.36 * math.cos(t), 1.70 + 0.36 * math.sin(t)), unreal.Rotator(0, 0, 0), f"L_Mirror_Back_{k}")
+    a.point_light_component.set_editor_property("source_radius", 2)
+    LIGHTS[f"L_Mirror_Back_{k}"] = a
 for name, (x, y) in SPOTS.items():
     a = spawn(unreal.SpotLight, ue(x, y, 2.79), DOWN, name)
     lc = a.spot_light_component
@@ -321,10 +344,13 @@ def apply_lighting(state):
         lc = a.light_component
         lc.set_intensity(watts(name, s) * LM_PER_W)
         lc.set_light_color(unreal.LinearColor(*s["color"], 1))
-    led = MI["M_LED_" + ("Warm" if state == "Warm" else "Day")]
+    led = MI["M_LED_Day" if state == "Daylight" else "M_LED_Warm"]
+    lens = led if s["down"] > 0 else MI["M_LED_Off"]
     for n in ACT:
-        if n.startswith(("SM_LED_", "SM_Downlight_")):
+        if n.startswith("SM_LED_"):
             ACT[n].static_mesh_component.set_material(0, led)
+        elif n.startswith("SM_Downlight_"):
+            ACT[n].static_mesh_component.set_material(0, lens)
 
 
 # ---------------------------------------------------------------- camera, exposure
@@ -407,31 +433,34 @@ def variant_set(name, values, setup, actors):
 
 
 # Each option shows its own meshes. Showerhead B hangs from its own, lower arm (heads at ~1.75 m).
+# Option C: Kohler Brazn K-21748, Vox K-2660-1, 10" rainhead K-13689-G on its K-10124 wall arm.
 MODELS = {
-    "tap": (["SM_Tap_A"], ["SM_Tap_B"]),
-    "commode": (["SM_Commode_A"], ["SM_Commode_B"]),
-    "washbasin": (["SM_Washbasin_A"], ["SM_Washbasin_B"]),
-    "showerhead": (["SM_Showerhead_A", "SM_ShowerArm_A"], ["SM_Showerhead_B", "SM_ShowerArm_B"]),
+    "tap": {"A": ["SM_Tap_A"], "B": ["SM_Tap_B"]},
+    "commode": {"A": ["SM_Commode_A"], "B": ["SM_Commode_B"], "C": ["SM_Commode_C"]},
+    "washbasin": {"A": ["SM_Washbasin_A"], "B": ["SM_Washbasin_B"], "C": ["SM_Washbasin_C"]},
+    "showerhead": {"A": ["SM_Showerhead_A", "SM_ShowerArm_A"], "B": ["SM_Showerhead_B", "SM_ShowerArm_B"],
+                   "C": ["SM_Showerhead_C", "SM_ShowerArm_C"]},
 }
-for cat, (a_names, b_names) in MODELS.items():
-    acts = [(ACT[n], "A") for n in a_names] + [(ACT[n], "B") for n in b_names]
+for cat, options in MODELS.items():
+    acts = [(ACT[n], opt) for opt, names in options.items() for n in names]
 
     def setup(v, acts=acts):
         for actor, opt in acts:
             actor.static_mesh_component.set_visibility(v == opt)
 
-    variant_set(cat, ["A", "B"], setup, [(actor, [prop(actor, "/ Visible")]) for actor, _ in acts])
+    variant_set(cat, list(options), setup, [(actor, [prop(actor, "/ Visible")]) for actor, _ in acts])
 
 # Finish of each piece: swaps the material on both models (and the shower's arm, mixer and drain).
 FINISH_MESHES = {
     "tapfinish": ["SM_Tap_A", "SM_Tap_B", "SM_Vanity_Pull_0", "SM_Vanity_Pull_1"],  # pulls match the tap
-    "showerheadfinish": ["SM_Showerhead_A", "SM_Showerhead_B", "SM_ShowerArm_A", "SM_ShowerArm_B",
-                         "SM_ShowerMixer_Plate", "SM_ShowerMixer_Lever", "SM_Shower_Drain"],
+    "showerheadfinish": ["SM_Showerhead_A", "SM_Showerhead_B", "SM_Showerhead_C", "SM_ShowerArm_A", "SM_ShowerArm_B",
+                         "SM_ShowerArm_C", "SM_ShowerMixer_Plate", "SM_ShowerMixer_Lever", "SM_Shower_Drain"],
     # The shower screen's frame is chosen on its own (client: not tied to the shower fittings).
     "screenfinish": ["SM_Shower_Channel_Wall", "SM_Shower_Channel_Floor", "SM_Shower_Post",
-                     "SM_Shower_Frame_Top", "SM_Shower_Frame_Edge"],
-    "commodefinish": ["SM_Commode_A", "SM_Commode_B"],
-    "washbasinfinish": ["SM_Washbasin_A", "SM_Washbasin_B"],
+                     "SM_Shower_Frame_Top", "SM_Shower_Frame_Edge", "SM_Shower_Frame_Door", "SM_Shower_Frame_Return",
+                     "SM_Shower_Frame_Pull"],
+    "commodefinish": ["SM_Commode_A", "SM_Commode_B", "SM_Commode_C"],
+    "washbasinfinish": ["SM_Washbasin_A", "SM_Washbasin_B", "SM_Washbasin_C"],
 }
 for cat, names in FINISH_MESHES.items():
     kind = FINISHES[cat]
@@ -444,7 +473,7 @@ for cat, names in FINISH_MESHES.items():
     variant_set(cat, FINISH_VALUES[kind], setup, [(actor, [material_prop(actor)]) for actor in acts])
 
 WALLS = {"SM_Room_Wall_South": "M_WallTile_", "SM_Room_Wall_North": "M_WallTile_", "SM_Room_Wall_East": "M_WallTile_",
-         "SM_Room_Wall_West": "M_WallFluted_", "SM_Room_Ledge": "M_WallFluted_"}
+         "SM_Room_Wall_West": "M_WallTile_", "SM_Room_Ledge": "M_WallTile_"}  # all marble now; the slats are the feature
 
 
 def setup_tile(v):
@@ -457,7 +486,7 @@ variant_set("walltile", ["Beige", "Grey"], setup_tile, [(ACT[n], [material_prop(
 
 apply_lighting("Warm")
 leds = [ACT[n] for n in ACT if n.startswith(("SM_LED_", "SM_Downlight_"))]
-variant_set("lighting", ["Warm", "Daylight"], apply_lighting,
+variant_set("lighting", list(STATES), apply_lighting,
             [(a, [prop(a, "/ Intensity"), prop(a, "/ Light Color")]) for a in LIGHTS.values()]
             + [(a, [material_prop(a)]) for a in leds])
 

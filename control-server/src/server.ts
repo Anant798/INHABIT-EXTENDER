@@ -122,20 +122,21 @@ export function createServer() {
     }
   }
 
-  // Kohler pairing: the deck tap (A) tops out at 1.02 m, under the tall basin's (B) 1.10 m rim,
-  // so it can't pour into it. Picking one of them brings the other to a model that fits.
+  // Kohler pairing: the deck tap (A) tops out at 1.02 m, under the tall basin's (B) 1.10 m rim, and
+  // the Vox basin (C) covers the counter where the deck tap stands. Both need the wall tap, so
+  // picking one of them brings the other to a model that fits.
   function pairing(cmd: { category: Category; value: string }): { change: SetCommand; note: string } | null {
     const tap = state.tap ?? OPTIONS.tap[0];
     const basin = state.washbasin ?? OPTIONS.washbasin[0];
-    if (cmd.category === "washbasin" && cmd.value === "B" && tap === "A")
+    if (cmd.category === "washbasin" && cmd.value !== "A" && tap === "A")
       return {
         change: { type: "set", category: "tap", value: "B" },
-        note: "The tall basin needs a wall-mounted tap, so the tap is now the Purist Wall-Mount Tap too.",
+        note: `The ${cmd.value === "B" ? "tall basin" : "Vox basin"} needs a wall-mounted tap, so the tap is now the Purist Wall-Mount Tap too.`,
       };
-    if (cmd.category === "tap" && cmd.value === "A" && basin === "B")
+    if (cmd.category === "tap" && cmd.value === "A" && basin !== "A")
       return {
         change: { type: "set", category: "washbasin", value: "A" },
-        note: "The deck tap is too short for the tall basin, so the washbasin is now the Veil Oval Vessel too.",
+        note: `The deck tap doesn't fit the ${basin === "B" ? "tall basin" : "Vox basin"}, so the washbasin is now the Veil Oval Vessel too.`,
       };
     return null;
   }

@@ -20,11 +20,11 @@ const CERAMIC = ["White", "Biscuit", "Dune", "Black"];
 
 export const OPTIONS: Record<Category, string[]> = {
   tap: ["A", "B"],
-  commode: ["A", "B"],
-  washbasin: ["A", "B"],
-  showerhead: ["A", "B"],
+  commode: ["A", "B", "C"],
+  washbasin: ["A", "B", "C"],
+  showerhead: ["A", "B", "C"],
   walltile: ["Beige", "Grey"], // first = what the scene starts with
-  lighting: ["Warm", "Daylight"],
+  lighting: ["Warm", "Daylight", "Evening", "Night"],
   tapfinish: METAL,
   showerheadfinish: METAL,
   commodefinish: CERAMIC,
@@ -46,7 +46,7 @@ const CATEGORY_WORDS: Record<Category, string[]> = {
   tap: ["tap", "taps", "faucet", "faucets", "mixer", "tab"],
   commode: ["commode", "toilet", "wc", "closet", "loo"],
   washbasin: ["washbasin", "basin", "sink", "vanity"],
-  showerhead: ["shower", "showerhead", "showers"],
+  showerhead: ["shower", "showerhead", "showers", "rainhead"],
   walltile: ["tile", "tiles", "wall", "walls", "tiling"],
   lighting: ["light", "lights", "lighting", "lamp", "lamps"],
   tapfinish: [],
@@ -61,8 +61,10 @@ const CATEGORY_WORDS: Record<Category, string[]> = {
 const VALUE_WORDS: Record<string, string[]> = {
   Grey: ["grey", "gray", "silver"],
   Beige: ["beige", "cream", "sand", "brown"],
-  Warm: ["warm", "warmer", "cosy", "cozy", "yellow", "soft", "softer", "dim", "dimmer"],
-  Daylight: ["daylight", "bright", "brighter", "cool", "cooler", "white"],
+  Warm: ["warm", "warmer", "cosy", "cozy", "yellow", "soft", "softer"],
+  Daylight: ["daylight", "bright", "brighter", "cool", "cooler", "white", "day"],
+  Evening: ["evening", "moody", "mood", "relax", "relaxing", "ambient", "spa", "dim", "dimmer"],
+  Night: ["night", "nightlight", "night light", "dark", "darker", "darkest"],
   Black: ["black", "matte black", "matt black"],
   Chrome: ["chrome", "polished", "silver"],
   Brass: ["brass", "gold", "golden"],
@@ -75,11 +77,12 @@ const VALUE_WORDS: Record<string, string[]> = {
 // Words for a model, so people can say what's written on the button ("the round basin").
 const OPTION_WORDS: Partial<Record<Category, Record<string, string[]>>> = {
   tap: { A: ["deck", "deck tap", "tall tap"], B: ["wallmount", "wallmount tap"] },
-  washbasin: { A: ["oval"], B: ["round", "tall basin", "tall sink", "tall vessel"] },
-  commode: { A: ["compact"], B: ["hidden cord", "hidden"] },
+  washbasin: { A: ["oval"], B: ["round", "tall basin", "tall sink", "tall vessel"], C: ["rectangular", "rectangle", "square", "vox"] },
+  commode: { A: ["compact"], B: ["hidden cord", "hidden"], C: ["rimless", "brazn", "brazen"] },
   showerhead: {
     A: ["single spray", "single function", "single"],
     B: ["combo", "hand shower", "handheld", "2 in 1", "two in one"],
+    C: ["rain", "rainhead", "rain head", "rain shower", "overhead", "big shower", "ceiling"],
   },
 };
 
@@ -181,7 +184,9 @@ function findValue(norm: string): string | null {
   if (/(^| )(option|model|version|number|design) (a|1|one)( |$)/.test(norm) || hasPhrase(norm, ["first", "original"]))
     return "A";
   if (/(^| )(option|model|version|number|design) (b|2|two)( |$)/.test(norm) || hasPhrase(norm, ["second"])) return "B";
-  if (/ (a|b)$/.test(norm)) return norm.endsWith("a") ? "A" : "B"; // "tap b", "show me commode a"
+  if (/(^| )(option|model|version|number|design) (c|3|three)( |$)/.test(norm) || hasPhrase(norm, ["third"])) return "C";
+  const tail = / (a|b|c)$/.exec(norm); // "tap b", "show me commode a", "basin c"
+  if (tail) return tail[1].toUpperCase();
   if (hasPhrase(norm, ["other", "another", "different", "next", "change", "switch", "swap"])) return "toggle";
   return null;
 }
@@ -225,13 +230,14 @@ function resolve(category: Category, value: string | null, state: State): { valu
   }
   if (value === "A") return { value: first };
   if (value === "B") return { value: second };
+  if (value === "C") return opts[2] ? { value: opts[2] } : { reply: `The ${NAMES[category]} only has two options.` };
   if (OPTIONS[category].includes(value)) return { value };
   return { reply: `The ${NAMES[category]} doesn't come in ${value.toLowerCase()}.` };
 }
 
 // Items a colour or mood belongs to ("grey" -> wall tiles, "black" -> four finishes); A/B: none.
 function ownersOf(value: string | null): Category[] {
-  if (!value || value === "A" || value === "B" || value === "toggle") return [];
+  if (!value || value === "A" || value === "B" || value === "C" || value === "toggle") return [];
   return ALL.filter((c) => OPTIONS[c].includes(value));
 }
 

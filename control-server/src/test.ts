@@ -311,3 +311,13 @@ test("end session: room and view back to default, history and questions forgotte
   assert.equal((await say(port, "undo", "phone")).reply, "There's nothing to undo.");
   assert.match((await say(port, "the tap", "phone")).reply, /Purist Wall-Mount Tap/); // the old question is gone: a plain toggle
 });
+
+test("the Vox basin also needs the wall tap", async () => {
+  const server = createServer().listen(0);
+  const port = (server.address() as { port: number }).port;
+  const r = await say(port, "basin c");
+  assert.match(r.reply, /Vox basin needs a wall-mounted tap/);
+  const back = await say(port, "deck tap");
+  assert.match(back.reply, /doesn't fit the Vox basin, so the washbasin is now the Veil Oval Vessel too/);
+  server.close();
+});

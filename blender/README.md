@@ -24,6 +24,9 @@ Option A is visible, option B hidden; Unreal's Variant Sets switch them.
 | `SM_Showerhead_B` | Purist K-23219-G 2-in-1 shower combo | On the arm |
 | `SM_ShowerArm_A` | Purist K-933 shower arm and flange, for showerhead A | North wall, flange at 2.03 m |
 | `SM_ShowerArm_B` | Same arm, for showerhead B (client: B hung too high) | North wall, flange at 1.88 m, heads ~1.75 m |
+| `SM_Washbasin_C` | Vox K-2660-1 23 in rectangular vessel | Counter, under the wall tap |
+| `SM_Commode_C` | Brazn K-21748 wall-hung round-front, rimless | West wall, Kohler's own mounting height |
+| `SM_Showerhead_C`, `SM_ShowerArm_C` | Contemporary 10" rainhead K-13689-G on K-10124 wall rainhead arm | North wall, flange at 2.25 m, head ~1.95 m |
 | `SM_Vanity_Counter` | Stone top, 1000 x 550 mm, top 720 mm (not Kohler) | East wall |
 
 **Tap A can't go with Basin B:** the deck tap tops out at 1,018 mm, under the tall vessel's
@@ -94,6 +97,7 @@ for K-14404-4A. All the others need no rotation. Then set the pivot as below.
 
 ## Still to do
 
+- [x] Restyle after the client's two references: veined marble walls and polished marble floor (in-house textures), walnut slat feature wall over the lit niche (`SM_SlatWall`), corner glass enclosure with hinged door and return panel, grey lacquer vanity with white top, round backlit mirror, black ladder towel warmer, grey shag rug, six recessed downlights
 - [x] Resting props checked against what they sit on (all within 1 mm); towel rolls settled so they touch each other and the ledge; toilet roll is a tube with a cardboard core hanging on the holder arm
 - [x] Phone card pictures: `tablet/assets/thumb-<item>-<A|B>.png`, Cycles studio renders of each fixture (default finish, transparent background); re-render if a model changes
 - [x] Realism pass: wall tiles regenerated (fine limestone grain, per-tile tone, 2.5 mm grout a shade darker, satin face, matte joints); south wall texture mapping fixed after the door cut; 300 mm bar pulls on the vanity (follow the tap finish); recessed downlights with trim ring and baffle

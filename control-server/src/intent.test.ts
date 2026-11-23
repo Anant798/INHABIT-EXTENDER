@@ -38,7 +38,7 @@ test("'change' toggles from the current option", () => {
 });
 
 test("asking for what is already shown says so and does nothing", () => {
-  assert.equal(handle("I want beige walls", none, {}).reply, "The wall tiles are already beige stone."); // the default
+  assert.equal(handle("I want beige walls", none, {}).reply, "The wall tiles are already beige marble."); // the default
   const t = handle("show tap b", none, { tap: "B" });
   assert.equal(t.action, undefined);
   assert.equal(t.reply, "The tap is already the Purist Wall-Mount Tap.");
@@ -223,4 +223,26 @@ test("the shower screen frame has its own finish, apart from the shower fittings
   assert.equal(handle("bronze partition", none, {}).reply, "Done. The shower screen frame is now brushed bronze.");
   // A/B is never offered for a finish.
   assert.doesNotMatch(handle("show me option b", none, {}).reply, /frame/);
+});
+
+test("third model: option C by letter, by name, and changing steps through all three", () => {
+  assert.deepEqual(handle("show me basin c", none, {}).action, { type: "set", category: "washbasin", value: "C" });
+  assert.deepEqual(handle("the third commode", none, {}).action, { type: "set", category: "commode", value: "C" });
+  assert.deepEqual(handle("rain shower", none, {}).action, { type: "set", category: "showerhead", value: "C" });
+  assert.deepEqual(handle("show the rainhead", none, {}).action, { type: "set", category: "showerhead", value: "C" });
+  assert.deepEqual(handle("the rectangular basin", none, {}).action, { type: "set", category: "washbasin", value: "C" });
+  assert.deepEqual(handle("change the commode", none, { commode: "B" }).action, { type: "set", category: "commode", value: "C" });
+  assert.deepEqual(handle("change the commode", none, { commode: "C" }).action, { type: "set", category: "commode", value: "A" });
+  assert.match(handle("tap c", none, {}).reply, /only has two options/);
+  assert.equal(handle("vox basin", none, {}).reply, "Done. The washbasin is now the Vox Rectangle Vessel.");
+});
+
+test("four lighting moods", () => {
+  for (const [text, value] of [["evening lights", "Evening"], ["make it moody", "Evening"], ["night light", "Night"],
+                               ["dim the lights", "Evening"], ["daylight", "Daylight"], ["warm lights", "Warm"]] as const) {
+    const t = handle(text, none, { lighting: "Daylight" });
+    assert.deepEqual(t.action ?? { type: "set", category: "lighting", value: "Daylight" }, { type: "set", category: "lighting", value }, text);
+  }
+  // "change the lights" steps through them
+  assert.deepEqual(handle("change the lights", none, { lighting: "Evening" }).action, { type: "set", category: "lighting", value: "Night" });
 });
