@@ -285,11 +285,12 @@ SPOTS = {"L_Down_Vanity": (2.70, 1.05), "L_Down_Shower": (2.30, 1.95), "L_Down_C
 # Per state watts (Blender inhabit_variants.py). Fill 200, not Blender's 350: Lumen's bounce is brighter than Cycles here.
 NICHE = {"L_Niche_Shower": 21.6, "L_Niche_West": 25.2}
 EVENING, NIGHT = (1.0, 0.72, 0.48), (1.0, 0.62, 0.38)
-STATES = {  # watts per group; the downlights are on in every mood (client), dimmed for Evening and Night
+STATES = {  # watts per group; downlights on in every mood (client). Daylight kept below white-out on the white marble;
+            # Evening/Night bright enough for the dark tiles (emerald, black and gold)
     "Warm": dict(color=WARM, cove=80, niche=1.0, under=10, mirror=60, down=22, fill=0, slat=30),
-    "Daylight": dict(color=DAY, cove=150, niche=0.6, under=6, mirror=40, down=45, fill=200, slat=20),
-    "Evening": dict(color=EVENING, cove=35, niche=1.2, under=14, mirror=45, down=9, fill=0, slat=40),
-    "Night": dict(color=NIGHT, cove=14, niche=0.6, under=16, mirror=25, down=4, fill=0, slat=10),
+    "Daylight": dict(color=DAY, cove=60, niche=0.6, under=6, mirror=40, down=24, fill=50, slat=20),
+    "Evening": dict(color=EVENING, cove=40, niche=1.2, under=14, mirror=45, down=15, fill=0, slat=40),
+    "Night": dict(color=NIGHT, cove=20, niche=0.6, under=16, mirror=25, down=8, fill=0, slat=10),
 }
 
 
