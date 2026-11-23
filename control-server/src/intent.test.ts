@@ -246,3 +246,15 @@ test("four lighting moods", () => {
   // "change the lights" steps through them
   assert.deepEqual(handle("change the lights", none, { lighting: "Evening" }).action, { type: "set", category: "lighting", value: "Night" });
 });
+
+test("five wall tiles, including black and gold mosaic", () => {
+  for (const [text, value] of [["black tiles", "BlackGold"], ["gold mosaic walls", "BlackGold"], ["make the tiles white", "Calacatta"],
+                               ["calacatta", "Calacatta"], ["green tiles", "Emerald"], ["emerald walls", "Emerald"], ["grey tiles", "Grey"]] as const) {
+    assert.deepEqual(handle(text, none, {}).action, { type: "set", category: "walltile", value }, text);
+  }
+  assert.equal(handle("black and gold tiles", none, {}).reply, "Done. The wall tiles are now black & gold mosaic.");
+  // bare colours still mean what they meant
+  assert.deepEqual(handle("white lights", none, {}).action, { type: "set", category: "lighting", value: "Daylight" });
+  assert.deepEqual(handle("gold tap", none, {}).action, { type: "set", category: "tapfinish", value: "Brass" });
+  assert.match(handle("make it black", none, {}).reply, /^Did you mean/);
+});

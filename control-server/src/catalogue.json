@@ -20,13 +20,16 @@
   ],
   "walltile": [
     { "value": "Beige", "name": "Beige Marble", "label": "Wall tile, beige marble", "swatch": "#d9c4a3" },
-    { "value": "Grey", "name": "Grey Marble", "label": "Wall tile, grey marble", "swatch": "#b8b9b6" }
+    { "value": "Grey", "name": "Grey Marble", "label": "Wall tile, grey marble", "swatch": "#b8b9b6" },
+    { "value": "Calacatta", "name": "Calacatta White Marble", "label": "Wall tile, white marble with grey veins", "swatch": "linear-gradient(135deg,#f4f2ee 60%,#9b9893 62%,#f4f2ee 66%)" },
+    { "value": "Emerald", "name": "Emerald Green", "label": "Wall tile, deep green marble", "swatch": "linear-gradient(135deg,#22503f 55%,#7fae98 58%,#22503f 62%)" },
+    { "value": "BlackGold", "name": "Black & Gold Mosaic", "label": "Wall tile, black glass mosaic with gold inlay", "swatch": "repeating-linear-gradient(45deg,#0c0c0d 0 6px,#d4a04c 6px 8px)" }
   ],
   "lighting": [
     { "value": "Warm", "name": "Warm", "label": "Lighting, warm (~2700 K)", "swatch": "#f6c785" },
     { "value": "Daylight", "name": "Daylight", "label": "Lighting, daylight (~5000 K)", "swatch": "#eef3f8" },
-    { "value": "Evening", "name": "Evening", "label": "Evening: cove, niches and mirror glow, downlights off", "swatch": "#c98a4b" },
-    { "value": "Night", "name": "Night", "label": "Night light: under-vanity glow only", "swatch": "#3a2c22" }
+    { "value": "Evening", "name": "Evening", "label": "Evening: cove, niches and mirror glow, downlights dimmed", "swatch": "#c98a4b" },
+    { "value": "Night", "name": "Night", "label": "Night light: low glow, every light dimmed", "swatch": "#3a2c22" }
   ],
   "tapfinish": [
     { "value": "Black", "name": "Matte Black", "label": "Matte Black", "code": "-BL", "swatch": "#1d1c1b" },

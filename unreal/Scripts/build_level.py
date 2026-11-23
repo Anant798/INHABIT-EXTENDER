@@ -115,7 +115,10 @@ rough_c = scalar(M, "Roughness", 0.5, -900, 350)
 use_rough = scalar(M, "UseRoughTex", 0, -900, 450)
 MEL.connect_material_property(lerp(M, rough_c, "", rough, "R", use_rough, -350, 200), "", unreal.MaterialProperty.MP_ROUGHNESS)
 
-MEL.connect_material_property(scalar(M, "Metallic", 0, -350, 400), "", unreal.MaterialProperty.MP_METALLIC)
+# Metallic: a number, or (UseMetalTex=1) the roughness texture's green channel, for gold mosaic chips.
+use_metal = scalar(M, "UseMetalTex", 0, -900, 500)
+MEL.connect_material_property(lerp(M, scalar(M, "Metallic", 0, -600, 400), "", rough, "G", use_metal, -350, 400), "",
+                              unreal.MaterialProperty.MP_METALLIC)
 
 nrm = texparam(M, "NormalTex", TEX["T_WallTile_N"], S.SAMPLERTYPE_NORMAL, -900, 600)
 flat = expr(M, unreal.MaterialExpressionConstant3Vector, -900, 800, constant=unreal.LinearColor(0, 0, 1, 1))
@@ -179,10 +182,11 @@ MATS = {
     "M_Glass": (MG, dict(Opacity=0.22, EdgeOpacity=0.65, Roughness=0.02), {}, (0.80, 0.92, 0.88)),  # faint green, like real glass
     "M_Glass_Amber": (MG, dict(Opacity=0.7, Roughness=0.05), {}, (0.55, 0.22, 0.04)),
 }
-for c in ("Beige", "Grey"):
+for c in ("Beige", "Grey", "Calacatta", "Emerald"):
     # UseNormalTex < 1 flattens the relief: at 1 the cove's grazing light makes the tiles look rocky.
     MATS["M_WallTile_" + c] = (M, dict(UseBaseTex=1, UseRoughTex=1, UseNormalTex=0.4), dict(BaseTex=f"T_WallTile_{c}_D", RoughTex="T_WallTile_R", NormalTex="T_WallTile_N"), None)
-    MATS["M_WallFluted_" + c] = (M, dict(UseBaseTex=1, UseRoughTex=1, UseNormalTex=1), dict(BaseTex=f"T_WallFluted_{c}_D", RoughTex="T_WallTile_R", NormalTex="T_WallFluted_N"), None)
+    if f"T_WallFluted_{c}_D" in TEX:  # fluted tiles only come in beige and grey (no longer on the walls)
+        MATS["M_WallFluted_" + c] = (M, dict(UseBaseTex=1, UseRoughTex=1, UseNormalTex=1), dict(BaseTex=f"T_WallFluted_{c}_D", RoughTex="T_WallTile_R", NormalTex="T_WallFluted_N"), None)
 
 # Finish options (control-server catalogue.json): Kohler metals for taps and shower trim, Kohler
 # ceramic colours for the commode and basin. Linear colours, eyeballed from Kohler's swatches.
@@ -202,6 +206,9 @@ MATS.update({
     "M_Ceramic_Black": (M, dict(Roughness=0.12), {}, (0.02, 0.02, 0.02)),
 })
 
+# Black tiles with a gold mosaic: metallic gold chips (G of its roughness map), glossy black chips.
+MATS["M_WallTile_BlackGold"] = (M, dict(UseBaseTex=1, UseRoughTex=1, UseNormalTex=1, UseMetalTex=1),
+                                dict(BaseTex="T_WallTile_BlackGold_D", RoughTex="T_WallTile_BlackGold_R", NormalTex="T_WallTile_BlackGold_N"), None)
 MI = {}
 for name, (parent, scalars, texs, col) in MATS.items():
     mi = tools.create_asset("MI" + name[1:], G + "/Materials", unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
@@ -278,11 +285,11 @@ SPOTS = {"L_Down_Vanity": (2.70, 1.05), "L_Down_Shower": (2.30, 1.95), "L_Down_C
 # Per state watts (Blender inhabit_variants.py). Fill 200, not Blender's 350: Lumen's bounce is brighter than Cycles here.
 NICHE = {"L_Niche_Shower": 21.6, "L_Niche_West": 25.2}
 EVENING, NIGHT = (1.0, 0.72, 0.48), (1.0, 0.62, 0.38)
-STATES = {  # watts per group; Evening and Night switch the downlights off (their lenses go dark)
-    "Warm": dict(color=WARM, cove=80, niche=1.0, under=10, mirror=60, down=6, fill=0, slat=30),
+STATES = {  # watts per group; the downlights are on in every mood (client), dimmed for Evening and Night
+    "Warm": dict(color=WARM, cove=80, niche=1.0, under=10, mirror=60, down=22, fill=0, slat=30),
     "Daylight": dict(color=DAY, cove=150, niche=0.6, under=6, mirror=40, down=45, fill=200, slat=20),
-    "Evening": dict(color=EVENING, cove=35, niche=1.2, under=14, mirror=45, down=0, fill=0, slat=40),
-    "Night": dict(color=NIGHT, cove=0, niche=0.35, under=8, mirror=10, down=0, fill=0, slat=0),
+    "Evening": dict(color=EVENING, cove=35, niche=1.2, under=14, mirror=45, down=9, fill=0, slat=40),
+    "Night": dict(color=NIGHT, cove=14, niche=0.6, under=16, mirror=25, down=4, fill=0, slat=10),
 }
 
 
@@ -323,6 +330,7 @@ for k in range(MIRROR_RING):
     t = 2 * math.pi * k / MIRROR_RING
     a = spawn(unreal.PointLight, ue(3.040, 1.05 + 0.36 * math.cos(t), 1.70 + 0.36 * math.sin(t)), unreal.Rotator(0, 0, 0), f"L_Mirror_Back_{k}")
     a.point_light_component.set_editor_property("source_radius", 2)
+    a.point_light_component.set_editor_property("cast_shadows", False)  # hidden behind the mirror; 8 shadowed lights overflow VSM
     LIGHTS[f"L_Mirror_Back_{k}"] = a
 for name, (x, y) in SPOTS.items():
     a = spawn(unreal.SpotLight, ue(x, y, 2.79), DOWN, name)
@@ -482,7 +490,7 @@ def setup_tile(v):
 
 
 setup_tile("Beige")
-variant_set("walltile", ["Beige", "Grey"], setup_tile, [(ACT[n], [material_prop(ACT[n])]) for n in WALLS])
+variant_set("walltile", ["Beige", "Grey", "Calacatta", "Emerald", "BlackGold"], setup_tile, [(ACT[n], [material_prop(ACT[n])]) for n in WALLS])
 
 apply_lighting("Warm")
 leds = [ACT[n] for n in ACT if n.startswith(("SM_LED_", "SM_Downlight_"))]

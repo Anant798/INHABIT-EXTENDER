@@ -23,7 +23,7 @@ export const OPTIONS: Record<Category, string[]> = {
   commode: ["A", "B", "C"],
   washbasin: ["A", "B", "C"],
   showerhead: ["A", "B", "C"],
-  walltile: ["Beige", "Grey"], // first = what the scene starts with
+  walltile: ["Beige", "Grey", "Calacatta", "Emerald", "BlackGold"], // first = what the scene starts with
   lighting: ["Warm", "Daylight", "Evening", "Night"],
   tapfinish: METAL,
   showerheadfinish: METAL,
@@ -72,6 +72,11 @@ const VALUE_WORDS: Record<string, string[]> = {
   White: ["white"],
   Biscuit: ["biscuit", "ivory", "off white"],
   Dune: ["dune", "taupe"],
+  // Tiles: listed after the finishes, so a bare "black"/"white"/"gold" still means a finish or the lights;
+  // with "tiles"/"walls" named, these win.
+  Calacatta: ["calacatta", "white marble", "white", "marble white"],
+  Emerald: ["emerald", "green", "green marble"],
+  BlackGold: ["black and gold", "black gold", "gold mosaic", "mosaic", "black", "gold"],
 };
 
 // Words for a model, so people can say what's written on the button ("the round basin").
