@@ -19,7 +19,7 @@ const METAL = ["Black", "Chrome", "Brass", "Bronze"];
 const CERAMIC = ["White", "Biscuit", "Dune", "Black"];
 
 export const OPTIONS: Record<Category, string[]> = {
-  tap: ["A", "B"],
+  tap: ["A", "B", "C", "D"], // deck taps A, C; wall taps B, D (server.ts pairing)
   commode: ["A", "B", "C"],
   washbasin: ["A", "B", "C"],
   showerhead: ["A", "B", "C"],
@@ -81,9 +81,20 @@ const VALUE_WORDS: Record<string, string[]> = {
 
 // Words for a model, so people can say what's written on the button ("the round basin").
 const OPTION_WORDS: Partial<Record<Category, Record<string, string[]>>> = {
-  tap: { A: ["deck", "deck tap", "tall tap"], B: ["wallmount", "wallmount tap"] },
-  washbasin: { A: ["oval"], B: ["round", "tall basin", "tall sink", "tall vessel"], C: ["rectangular", "rectangle", "square", "vox"] },
-  commode: { A: ["compact"], B: ["hidden cord", "hidden"], C: ["rimless", "brazn", "brazen"] },
+  // The longest matching phrase wins, so "vive wall tap" is D, not B ("wallmount") or C ("vive").
+  // Whisper hears Kohler's Vive as vibe/viv/veeve.
+  tap: {
+    A: ["deck", "deck tap", "tall tap", "purist deck", "purist tall"],
+    B: ["wallmount", "wallmount tap", "purist wallmount"],
+    C: ["vive", "vibe", "viv", "veeve", "vive tall", "vibe tall", "vive deck", "vibe deck"],
+    D: ["vive wallmount", "vibe wallmount", "viv wallmount", "veeve wallmount"],
+  },
+  washbasin: { A: ["oval"], B: ["round", "circular", "vox round", "round vessel"], C: ["rectangular", "rectangle", "square", "vox"] },
+  commode: {
+    A: ["compact"],
+    B: ["one piece", "onepiece", "1 piece", "floor", "floor standing", "floor mounted", "skirted", "with tank", "tank"],
+    C: ["rimless", "brazn", "brazen"],
+  },
   showerhead: {
     A: ["single spray", "single function", "single"],
     B: ["combo", "hand shower", "handheld", "2 in 1", "two in one"],
@@ -190,7 +201,8 @@ function findValue(norm: string): string | null {
     return "A";
   if (/(^| )(option|model|version|number|design) (b|2|two)( |$)/.test(norm) || hasPhrase(norm, ["second"])) return "B";
   if (/(^| )(option|model|version|number|design) (c|3|three)( |$)/.test(norm) || hasPhrase(norm, ["third"])) return "C";
-  const tail = / (a|b|c)$/.exec(norm); // "tap b", "show me commode a", "basin c"
+  if (/(^| )(option|model|version|number|design) (d|4|four)( |$)/.test(norm) || hasPhrase(norm, ["fourth"])) return "D";
+  const tail = / (a|b|c|d)$/.exec(norm); // "tap b", "show me commode a", "basin c"
   if (tail) return tail[1].toUpperCase();
   if (hasPhrase(norm, ["other", "another", "different", "next", "change", "switch", "swap"])) return "toggle";
   return null;
@@ -199,11 +211,11 @@ function findValue(norm: string): string | null {
 // The value the sentence gives for one item: its own words first ("white" is Daylight for lights).
 function valueIn(norm: string, category: Category): string | null {
   const own = OPTION_WORDS[category];
-  return (
-    OPTIONS[category].find((v) => own?.[v] && hasPhrase(norm, own[v])) ??
-    OPTIONS[category].find((v) => VALUE_WORDS[v] && hasPhrase(norm, VALUE_WORDS[v])) ??
-    null
-  );
+  let best: string | null = null;
+  let len = 0;
+  for (const v of OPTIONS[category])
+    for (const w of own?.[v] ?? []) if (w.length > len && hasPhrase(norm, [w])) [best, len] = [v, w.length];
+  return best ?? OPTIONS[category].find((v) => VALUE_WORDS[v] && hasPhrase(norm, VALUE_WORDS[v])) ?? null;
 }
 
 // "brass tap" / "tap finish" -> the tap's finish; plain "tap" stays the tap.
@@ -235,7 +247,9 @@ function resolve(category: Category, value: string | null, state: State): { valu
   }
   if (value === "A") return { value: first };
   if (value === "B") return { value: second };
-  if (value === "C") return opts[2] ? { value: opts[2] } : { reply: `The ${NAMES[category]} only has two options.` };
+  const letter = "CD".indexOf(value) + 2; // option C or D
+  if (letter >= 2 && value.length === 1)
+    return opts[letter] ? { value: opts[letter] } : { reply: `The ${NAMES[category]} only has ${["", "", "two", "three"][opts.length]} options.` };
   if (OPTIONS[category].includes(value)) return { value };
   return { reply: `The ${NAMES[category]} doesn't come in ${value.toLowerCase()}.` };
 }

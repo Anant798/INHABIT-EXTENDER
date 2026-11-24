@@ -444,7 +444,7 @@ def variant_set(name, values, setup, actors):
 # Each option shows its own meshes. Showerhead B hangs from its own, lower arm (heads at ~1.75 m).
 # Option C: Kohler Brazn K-21748, Vox K-2660-1, 10" rainhead K-13689-G on its K-10124 wall arm.
 MODELS = {
-    "tap": {"A": ["SM_Tap_A"], "B": ["SM_Tap_B"]},
+    "tap": {"A": ["SM_Tap_A"], "B": ["SM_Tap_B"], "C": ["SM_Tap_C"], "D": ["SM_Tap_D"]},
     "commode": {"A": ["SM_Commode_A"], "B": ["SM_Commode_B"], "C": ["SM_Commode_C"]},
     "washbasin": {"A": ["SM_Washbasin_A"], "B": ["SM_Washbasin_B"], "C": ["SM_Washbasin_C"]},
     "showerhead": {"A": ["SM_Showerhead_A", "SM_ShowerArm_A"], "B": ["SM_Showerhead_B", "SM_ShowerArm_B"],
@@ -461,7 +461,7 @@ for cat, options in MODELS.items():
 
 # Finish of each piece: swaps the material on both models (and the shower's arm, mixer and drain).
 FINISH_MESHES = {
-    "tapfinish": ["SM_Tap_A", "SM_Tap_B", "SM_Vanity_Pull_0", "SM_Vanity_Pull_1"],  # pulls match the tap
+    "tapfinish": ["SM_Tap_A", "SM_Tap_B", "SM_Tap_C", "SM_Tap_D", "SM_Vanity_Pull_0", "SM_Vanity_Pull_1"],  # pulls match the tap
     "showerheadfinish": ["SM_Showerhead_A", "SM_Showerhead_B", "SM_Showerhead_C", "SM_ShowerArm_A", "SM_ShowerArm_B",
                          "SM_ShowerArm_C", "SM_ShowerMixer_Plate", "SM_ShowerMixer_Lever", "SM_Shower_Drain"],
     # The shower screen's frame is chosen on its own (client: not tied to the shower fittings).

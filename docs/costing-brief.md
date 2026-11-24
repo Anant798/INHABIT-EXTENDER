@@ -43,16 +43,16 @@ and tell me which prices you're unsure of so I can check them.
 
 | Item | Options |
 | --- | --- |
-| Tap | Kohler Purist Tall Deck Tap (K-14404-4A), Purist Wall-Mount Tap (K-T14414-4) |
-| Commode | Kohler Veil Compact (K-6299), Veil Hidden-Cord (K-6300) |
-| Washbasin | Kohler Veil Oval Vessel (K-20704), Veil Tall Round Vessel (K-20703) |
+| Tap | Kohler Purist Tall Deck Tap (K-14404-4A), Purist Wall-Mount Tap (K-T14414-4), Vive Tall Deck Tap (K-23967IN-4ND), Vive Wall-Mount Tap (K-23975IN-4ND) |
+| Commode | Kohler Veil Compact (K-6299) and Brazn Rimless (K-21748), wall-hung; Veil One-Piece (K-1381), floor-standing |
+| Washbasin | Kohler above-counter vessels: Veil Oval (K-20704), Vox Round (K-14800), Vox Rectangle (K-2660-1) |
 | Showerhead | Kohler Purist Single-Spray (K-939-G), Purist 2-in-1 Combo (K-23219-G) |
 | Tap and shower finish | Matte Black, Polished Chrome, Brushed Brass, Brushed Bronze |
 | Commode and basin colour | White, Biscuit, Dune, Black |
 | Wall tiles | Beige stone, Grey stone |
 | Lighting | Warm (~2700 K), Daylight (~5000 K) |
 
-- Knows real product rules, e.g. the tall basin needs a wall-mounted tap, so it switches both.
+- Knows real product rules, e.g. the Vox rectangle basin needs a wall-mounted tap, so it switches both.
 - **Phone access from anywhere** through a free Cloudflare tunnel (HTTPS link). Phones need HTTPS
   for the mic.
 

@@ -89,7 +89,8 @@ Deterministic phrase rules (`control-server/src/intent.ts`), no LLM:
   "Make it black" asks which piece. Plain "change the tap" still swaps the model.
 - **Third models and moods:** "basin c", "the rectangular basin", "rain shower", "the rimless commode";
   lighting "evening" / "moody" and "night light".
-- **Pairing:** the tall basin needs the wall tap; picking one brings the other along and says so.
+- **Pairing:** the Vox rectangle basin needs a wall tap; picking it with a deck tap brings the wall tap of
+  the same series (Purist or Vive) along, and says so.
 - **Undo, help**, and a plain reply for anything else.
 
 A question waits 60 seconds for an answer, then is forgotten.

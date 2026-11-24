@@ -10,7 +10,7 @@ METAL = {"Black": ((0.018,) * 3, 0.42, 0.6), "Chrome": ((0.92,) * 3, 0.06, 1), "
          "Bronze": ((0.36, 0.23, 0.14), 0.38, 1)}
 CERAMIC = {"White": ((0.92, 0.92, 0.90), 0.15, 0), "Biscuit": ((0.81, 0.72, 0.55), 0.15, 0),
            "Dune": ((0.58, 0.48, 0.33), 0.15, 0), "Black": ((0.02,) * 3, 0.12, 0)}
-ITEMS = {"tap": ("AB", METAL), "washbasin": ("ABC", CERAMIC), "commode": ("ABC", CERAMIC), "showerhead": ("ABC", METAL)}
+ITEMS = {"tap": ("ABCD", METAL), "washbasin": ("ABC", CERAMIC), "commode": ("ABC", CERAMIC), "showerhead": ("ABC", METAL)}
 VIEW = {"showerhead": (0.35, -1, -0.55)}  # front and a little below: shows the spray face
 
 prefs = bpy.context.preferences.addons["cycles"].preferences

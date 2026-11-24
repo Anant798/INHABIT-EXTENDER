@@ -1,7 +1,7 @@
 # Blender scene
 
 `room/room_shell.blend` is the whole bathroom: the 10 x 8 x 12 ft room (3.048 x 2.438 x 3.658 m)
-and the eight Kohler fixtures, both options of each. Export it to `export/room_shell.fbx`
+and the Kohler fixtures, every option of each. Export it to `export/room_shell.fbx`
 (git-ignored) for Unreal: File > Export > FBX, Object Types Mesh only, Apply Scale "FBX Units
 Scale", Apply Modifiers on, Smoothing Face. **Unhide every object first** (including the
 monitor-icon "disable in viewports" on the option B fixtures and turning hide-in-render off):
@@ -16,10 +16,12 @@ Option A is visible, option B hidden; Unreal's Variant Sets switch them.
 | --- | --- | --- |
 | `SM_Tap_A` | Purist K-14404-4A tall single-handle faucet | Counter, behind the basin |
 | `SM_Tap_B` | Purist K-T14414-4 wall-mount faucet trim | East wall, 1.15 m |
+| `SM_Tap_C` | Vive K-23967IN-4ND tall single-handle faucet (Kohler India) | Counter, behind the basin, like tap A |
+| `SM_Tap_D` | Vive K-23975IN-4ND wall-mount faucet (Kohler India) | East wall, 1.12 m (lever clears the mirror) |
 | `SM_Commode_A` | Veil K-6299 wall-hung compact elongated | West wall, rim 430 mm |
-| `SM_Commode_B` | Veil K-6300 hidden-cord wall-hung | West wall, rim 430 mm |
+| `SM_Commode_B` | Veil K-1381 one-piece elongated, skirted trapway | Floor, back 25 mm off the ledge face |
 | `SM_Washbasin_A` | Veil K-20704 21 in oval vessel | Counter, east wall |
-| `SM_Washbasin_B` | Veil K-20703 16 in round vessel | Counter, east wall |
+| `SM_Washbasin_B` | Vox K-14800 16-1/2 in round vessel, above counter | Counter at x 2.745, clear of the deck taps |
 | `SM_Showerhead_A` | Purist K-939-G single-function showerhead | On the arm |
 | `SM_Showerhead_B` | Purist K-23219-G 2-in-1 shower combo | On the arm |
 | `SM_ShowerArm_A` | Purist K-933 shower arm and flange, for showerhead A | North wall, flange at 2.03 m |
@@ -29,9 +31,10 @@ Option A is visible, option B hidden; Unreal's Variant Sets switch them.
 | `SM_Showerhead_C`, `SM_ShowerArm_C` | Contemporary 10" rainhead K-13689-G on K-10124 wall rainhead arm | North wall, flange at 2.25 m, head ~1.95 m |
 | `SM_Vanity_Counter` | Stone top, 1000 x 550 mm, top 720 mm (not Kohler) | East wall |
 
-**Tap A can't go with Basin B:** the deck tap tops out at 1,018 mm, under the tall vessel's
-1,103 mm rim. The control server enforces the pairing (choosing one switches the other, see
-`docs/command-protocol.md`). Every other pairing fits.
+**Deck taps (A, C) can't go with Basin C:** the Vox rectangle covers the counter where they stand.
+The control server enforces the pairing (choosing one switches the other, see
+`docs/command-protocol.md`). Every other pairing fits: both deck spouts reach over the oval and round bowls
+(outlets 881 mm Purist, 897 mm Vive; round rim 854 mm, oval rim peaks 883 mm at its ends).
 
 **Basin A sits on its bowl, not its drain spigot:** the 39 mm spigot under the Veil Oval Vessel
 goes down through the counter (as installed), so it was lowered 39 mm; only the bowl shows.

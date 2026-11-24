@@ -6,7 +6,7 @@ import * as http from "http";
 import * as fs from "fs";
 import * as path from "path";
 import { WebSocketServer, WebSocket } from "ws";
-import { handle, addressed, describe, NAMES, OPTIONS, Pending, Action } from "./intent";
+import { handle, addressed, describe, optionName, NAMES, OPTIONS, Pending, Action } from "./intent";
 import { transcribe, speak, sttAvailable, ttsAvailable } from "./voice";
 
 export const CATEGORIES = [
@@ -122,21 +122,24 @@ export function createServer() {
     }
   }
 
-  // Kohler pairing: the deck tap (A) tops out at 1.02 m, under the tall basin's (B) 1.10 m rim, and
-  // the Vox basin (C) covers the counter where the deck tap stands. Both need the wall tap, so
-  // picking one of them brings the other to a model that fits.
+  // Kohler pairing: the Vox rectangle basin (C) covers the counter where a deck tap (A Purist, C Vive)
+  // stands, so it needs a wall tap (B Purist, D Vive). Picking one brings the other to a model that fits,
+  // in the same series. Every other basin fits every tap (deck spouts clear the oval and round rims).
+  const WALL_OF: Record<string, string> = { A: "B", C: "D" };
   function pairing(cmd: { category: Category; value: string }): { change: SetCommand; note: string } | null {
     const tap = state.tap ?? OPTIONS.tap[0];
     const basin = state.washbasin ?? OPTIONS.washbasin[0];
-    if (cmd.category === "washbasin" && cmd.value !== "A" && tap === "A")
+    if (cmd.category === "washbasin" && cmd.value === "C" && WALL_OF[tap]) {
+      const wall = WALL_OF[tap];
       return {
-        change: { type: "set", category: "tap", value: "B" },
-        note: `The ${cmd.value === "B" ? "tall basin" : "Vox basin"} needs a wall-mounted tap, so the tap is now the Purist Wall-Mount Tap too.`,
+        change: { type: "set", category: "tap", value: wall },
+        note: `The Vox basin needs a wall-mounted tap, so the tap is now the ${optionName("tap", wall)} too.`,
       };
-    if (cmd.category === "tap" && cmd.value === "A" && basin !== "A")
+    }
+    if (cmd.category === "tap" && WALL_OF[cmd.value] && basin === "C")
       return {
         change: { type: "set", category: "washbasin", value: "A" },
-        note: `The deck tap doesn't fit the ${basin === "B" ? "tall basin" : "Vox basin"}, so the washbasin is now the Veil Oval Vessel too.`,
+        note: "The deck tap doesn't fit the Vox basin, so the washbasin is now the Veil Oval Vessel too.",
       };
     return null;
   }

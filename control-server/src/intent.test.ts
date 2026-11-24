@@ -29,7 +29,7 @@ test("'change' toggles from the current option", () => {
     category: "lighting",
     value: "Warm",
   });
-  assert.deepEqual(handle("change the tap", none, { tap: "B" }).action, { type: "set", category: "tap", value: "A" });
+  assert.deepEqual(handle("change the tap", none, { tap: "B" }).action, { type: "set", category: "tap", value: "C" });
   assert.deepEqual(handle("other lighting", none, { lighting: "Warm" }).action, {
     type: "set",
     category: "lighting",
@@ -162,7 +162,15 @@ test("the names on the buttons work by voice", () => {
     ["the wall mounted tap", "tap", "B"],
     ["give me the deck tap", "tap", "A"],
     ["combo shower", "showerhead", "B"],
-    ["the hidden cord commode", "commode", "B"],
+    ["the one piece commode", "commode", "B"],
+    ["the floor standing toilet", "commode", "B"],
+    ["the vive tap", "tap", "C"],
+    ["vibe tall tap", "tap", "C"],
+    ["the vive wall mounted tap", "tap", "D"],
+    ["vibe wall tap", "tap", "D"],
+    ["show me tap d", "tap", "D"],
+    ["the fourth tap", "tap", "D"],
+    ["the purist wall tap", "tap", "B"],
   ];
   for (const [text, category, value] of cases) {
     const from = value === "A" ? { tap: "B", washbasin: "B", showerhead: "B", commode: "B" } : {}; // show a change
@@ -233,7 +241,8 @@ test("third model: option C by letter, by name, and changing steps through all t
   assert.deepEqual(handle("the rectangular basin", none, {}).action, { type: "set", category: "washbasin", value: "C" });
   assert.deepEqual(handle("change the commode", none, { commode: "B" }).action, { type: "set", category: "commode", value: "C" });
   assert.deepEqual(handle("change the commode", none, { commode: "C" }).action, { type: "set", category: "commode", value: "A" });
-  assert.match(handle("tap c", none, {}).reply, /only has two options/);
+  assert.match(handle("commode d", none, {}).reply, /only has three options/);
+  assert.deepEqual(handle("change the tap", none, { tap: "D" }).action, { type: "set", category: "tap", value: "A" });
   assert.equal(handle("vox basin", none, {}).reply, "Done. The washbasin is now the Vox Rectangle Vessel.");
 });
 

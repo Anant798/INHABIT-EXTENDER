@@ -21,15 +21,15 @@
   figcaption::before { content:""; width:24px; height:24px; border-radius:50%; border:1px solid #0002; background:var(--c); }
   footer { margin:30px 90px 50px; padding-top:20px; border-top:1px solid var(--stone); color:var(--muted); font-size:20px; display:flex; justify-content:space-between; }
 </style></head><body>
-<header><img src="../tablet/assets/logo-dark.svg" alt="Inhabit"><div><h1>Fittings in Every Finish</h1><p>44 combinations · 11 Kohler models</p></div></header>
+<header><img src="../tablet/assets/logo-dark.svg" alt="Inhabit"><div><h1>Fittings in Every Finish</h1><p>52 combinations · 13 Kohler models</p></div></header>
 <main><script>
 // Names, codes and swatches as in control-server/src/catalogue.json.
 const METAL = [["Black","Matte Black","-BL","#1d1c1b"],["Chrome","Polished Chrome","-CP","linear-gradient(135deg,#f4f5f6,#9ea3a8 60%,#e6e8ea)"],["Brass","Brushed Brass","-2MB","linear-gradient(135deg,#d9bd7f,#a8803f)"],["Bronze","Brushed Bronze","-BV","linear-gradient(135deg,#8a6a4e,#4f3a2a)"]];
 const CERAMIC = [["White","White","-0","#f8f7f3"],["Biscuit","Biscuit","-96","#e9dcc4"],["Dune","Dune","-NY","#c9b89c"],["Black","Black","-7","#1d1c1b"]];
 const GROUPS = [
-  ["Taps", "tap", METAL, [["A","Purist Tall Deck Tap","K-14404-4A"],["B","Purist Wall-Mount Tap","K-T14414-4"]]],
-  ["Wash Basins", "washbasin", CERAMIC, [["A","Veil Oval Vessel","K-20704"],["B","Veil Tall Round Vessel","K-20703"],["C","Vox Rectangle Vessel","K-2660-1"]]],
-  ["Commodes", "commode", CERAMIC, [["A","Veil Compact","K-6299"],["B","Veil Hidden-Cord","K-6300"],["C","Brazn Rimless","K-21748"]]],
+  ["Taps", "tap", METAL, [["A","Purist Tall Deck Tap","K-14404-4A"],["B","Purist Wall-Mount Tap","K-T14414-4"],["C","Vive Tall Deck Tap","K-23967IN-4ND"],["D","Vive Wall-Mount Tap","K-23975IN-4ND"]]],
+  ["Wash Basins", "washbasin", CERAMIC, [["A","Veil Oval Vessel","K-20704"],["B","Vox Round Vessel","K-14800"],["C","Vox Rectangle Vessel","K-2660-1"]]],
+  ["Commodes", "commode", CERAMIC, [["A","Veil Compact","K-6299"],["B","Veil One-Piece","K-1381"],["C","Brazn Rimless","K-21748"]]],
   ["Shower Heads", "showerhead", METAL, [["A","Purist Single-Spray","K-939-G"],["B","Purist 2-in-1 Combo","K-23219-G"],["C","Contemporary 10\" Rainhead","K-13689-G"]]],
 ];
 for (const [title, item, fins, models] of GROUPS)

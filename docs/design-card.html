@@ -39,14 +39,14 @@
 const METAL = [["Matte Black","#1d1c1b"],["Polished Chrome","linear-gradient(135deg,#f4f5f6,#9ea3a8 60%,#e6e8ea)"],["Brushed Brass","linear-gradient(135deg,#d9bd7f,#a8803f)"],["Brushed Bronze","linear-gradient(135deg,#8a6a4e,#4f3a2a)"]];
 const CERAMIC = [["White","#f8f7f3"],["Biscuit","#e9dcc4"],["Dune","#c9b89c"],["Black","#1d1c1b"]];
 const GROUPS = [
-  ["Taps", "4 finishes", METAL, [["tap-A","Purist Tall Deck Tap","Kohler K-14404-4A · deck mount"],["tap-B","Purist Wall-Mount Tap","Kohler K-T14414-4 · wall mount"]]],
-  ["Wash Basins", "4 colours", CERAMIC, [["washbasin-A","Veil Oval Vessel","Kohler K-20704 · 21 in"],["washbasin-B","Veil Tall Round Vessel","Kohler K-20703 · 16 in"],["washbasin-C","Vox Rectangle Vessel","Kohler K-2660-1 · 23 in"]]],
-  ["Commodes", "4 colours", CERAMIC, [["commode-A","Veil Compact","Kohler K-6299 · wall-hung"],["commode-B","Veil Hidden-Cord","Kohler K-6300 · wall-hung"],["commode-C","Brazn Rimless","Kohler K-21748 · wall-hung"]]],
+  ["Taps", "4 finishes", METAL, [["tap-A","Purist Tall Deck Tap","Kohler K-14404-4A · deck mount"],["tap-B","Purist Wall-Mount Tap","Kohler K-T14414-4 · wall mount"],["tap-C","Vive Tall Deck Tap","Kohler K-23967IN-4ND · deck mount"],["tap-D","Vive Wall-Mount Tap","Kohler K-23975IN-4ND · wall mount"]]],
+  ["Wash Basins", "4 colours", CERAMIC, [["washbasin-A","Veil Oval Vessel","Kohler K-20704 · 21 in"],["washbasin-B","Vox Round Vessel","Kohler K-14800 · 16-1/2 in"],["washbasin-C","Vox Rectangle Vessel","Kohler K-2660-1 · 23 in"]]],
+  ["Commodes", "4 colours", CERAMIC, [["commode-A","Veil Compact","Kohler K-6299 · wall-hung"],["commode-B","Veil One-Piece","Kohler K-1381 · floor-standing"],["commode-C","Brazn Rimless","Kohler K-21748 · wall-hung"]]],
   ["Shower Heads", "4 finishes", METAL, [["showerhead-A","Purist Single-Spray","Kohler K-939-G"],["showerhead-B","Purist 2-in-1 Combo","Kohler K-23219-G"],["showerhead-C","Contemporary 10\" Rainhead","Kohler K-13689-G"]]],
 ];
 const fin = l => `<div class="fin">${l.map(([n,c]) => `<i style="--c:${c}">${n}</i>`).join("")}</div>`;
 for (const [title, sub, finishes, items] of GROUPS)
-  document.write(`<h2>${title}<small>${items.length} models · ${sub} each</small></h2><div class="row">` +
+  document.write(`<h2>${title}<small>${items.length} models · ${sub} each</small></h2><div class="row" style="grid-template-columns:repeat(${Math.max(3, items.length)},1fr)">` +
     items.map(([img,n,m]) => `<div class="card"><div class="img"><img src="../tablet/assets/thumb-${img}.png"></div><b>${n}</b><span>${m}</span>${fin(finishes)}</div>`).join("") + `</div>`);
 document.write(`<h2>Shower Screen Frame<small>4 finishes, chosen separately from the shower head</small></h2>${fin(METAL)}`);
 const TILES = [["Beige","Beige Marble"],["Grey","Grey Marble"],["Calacatta","Calacatta White Marble"],["Emerald","Emerald Green"],["BlackGold","Black &amp; Gold Mosaic"]];

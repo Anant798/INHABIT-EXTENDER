@@ -87,7 +87,7 @@ test("GET /catalogue returns product info per category", async () => {
   const port = (server.address() as { port: number }).port;
 
   const catalogue = (await (await fetch(`http://localhost:${port}/catalogue`)).json()) as Record<string, unknown[]>;
-  assert.ok(Array.isArray(catalogue.tap) && catalogue.tap.length === 2);
+  assert.ok(Array.isArray(catalogue.tap) && catalogue.tap.length === 4);
 
   server.close();
 });
@@ -192,7 +192,7 @@ test("an unknown category is rejected, not broadcast", async () => {
   server.close();
 });
 
-test("tall basin with the deck tap: the tap follows, says why, and one undo reverts both", async (t) => {
+test("Vox basin with the Vive deck tap: the Vive wall tap follows, says why, and one undo reverts both", async (t) => {
   const server = createServer().listen(0);
   const port = (server.address() as { port: number }).port;
   const unreal = await openClient(port);
@@ -202,10 +202,14 @@ test("tall basin with the deck tap: the tap follows, says why, and one undo reve
   });
   await unreal.next();
 
-  const r = await say(port, "show washbasin b");
-  assert.equal(r.reply, "Done. The washbasin is now the Veil Tall Round Vessel. The tall basin needs a wall-mounted tap, so the tap is now the Purist Wall-Mount Tap too.");
-  assert.deepEqual(await unreal.next(), { type: "set", category: "washbasin", value: "B" });
-  assert.deepEqual(await unreal.next(), { type: "set", category: "tap", value: "B" });
+  await say(port, "the vive tap");
+  assert.deepEqual(await unreal.next(), { type: "set", category: "tap", value: "C" });
+  await unreal.next(); // caption
+
+  const r = await say(port, "show washbasin c");
+  assert.equal(r.reply, "Done. The washbasin is now the Vox Rectangle Vessel. The Vox basin needs a wall-mounted tap, so the tap is now the Vive Wall-Mount Tap too.");
+  assert.deepEqual(await unreal.next(), { type: "set", category: "washbasin", value: "C" });
+  assert.deepEqual(await unreal.next(), { type: "set", category: "tap", value: "D" });
   await unreal.next(); // caption
 
   const back = await say(port, "tap a");
@@ -215,7 +219,15 @@ test("tall basin with the deck tap: the tap follows, says why, and one undo reve
 
   await say(port, "undo");
   state = (await (await fetch(`http://localhost:${port}/state`)).json()) as Record<string, string>;
-  assert.deepEqual([state.tap, state.washbasin], ["B", "B"]); // both back in one step
+  assert.deepEqual([state.tap, state.washbasin], ["D", "C"]); // both back in one step
+});
+
+test("the round basin fits the deck taps: no pairing", async () => {
+  const server = createServer().listen(0);
+  const port = (server.address() as { port: number }).port;
+  assert.equal((await say(port, "the round basin")).reply, "Done. The washbasin is now the Vox Round Vessel.");
+  assert.equal((await say(port, "vive deck tap")).reply, "Done. The tap is now the Vive Tall Deck Tap.");
+  server.close();
 });
 
 test("a value an item doesn't have is rejected, not broadcast", async () => {

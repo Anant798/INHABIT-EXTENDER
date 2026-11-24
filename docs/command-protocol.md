@@ -32,10 +32,10 @@ server rejects any other pair with an `error`:
 | `tapfinish`, `showerheadfinish`, `screenfinish` | `Black`, `Chrome`, `Brass`, `Bronze` (Kohler -BL, -CP, -2MB, -BV; `screenfinish` is the shower screen's frame) |
 | `commodefinish`, `washbasinfinish` | `White`, `Biscuit`, `Dune`, `Black` (Kohler -0, -96, -NY, -7) |
 
-**Pairing rule:** the deck tap (`tap` `A`) can't serve the tall basin (`washbasin` `B`, its spout
-is under the rim) or the Vox basin (`C`, which covers the counter where it stands). Setting the
-basin to `B` or `C` while the tap is `A` also sets `tap` `B`; setting `tap` `A` while the basin is
-`B` or `C` also sets `washbasin` `A`. Clients receive both `set`
+**Pairing rule:** the deck taps (`tap` `A` Purist, `C` Vive) can't serve the Vox rectangle basin
+(`washbasin` `C`, which covers the counter where they stand). Setting the basin to `C` while the tap
+is `A` or `C` also sets the wall tap of the same series (`B` or `D`); setting a deck tap while the
+basin is `C` also sets `washbasin` `A`. Clients receive both `set`
 messages and a `voice` caption saying why; one `undo` reverts both.
 
 ## Messages the server sends
