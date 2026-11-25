@@ -22,12 +22,35 @@ All speech runs offline on the PC: whisper.cpp for speech-to-text, Piper for the
 
 | Folder | What | Status |
 | --- | --- | --- |
-| `control-server/` | TypeScript server: state, undo, catalogue, `/voice` with clarification | Working, 19 tests |
+| `control-server/` | TypeScript server: state, undo, catalogue, `/voice` with clarification | Working, 36 tests |
 | `tablet/` | Branded control page: product names, finish swatches, always-on mic, look-around slider; served by the control server at `/` | Working |
 | `tools/` | `setup.ps1` downloads whisper.cpp, Piper and their models and builds the Pixel Streaming web server (git-ignored); `start-demo.ps1` starts everything | Working |
 | `unreal/` | UE 5.7 project: Bathroom level (built by `Scripts/build_level.py`), Variant Sets for all six categories, `CommandBus` listener | Working end to end: voice/tablet → server → Unreal → browser via Pixel Streaming |
 | `blender/` | 10 x 8 x 12 ft room, finished (stone tiles, fluted wall, cove lighting, vanity), all 8 Kohler fixtures | Ready for Unreal |
 | `docs/` | `command-protocol.md`: the JSON contract between server, website and Unreal | Agreed |
+
+## Set up on a new PC
+
+Windows 10/11 with an RTX-class GPU (the room uses hardware ray tracing). Install:
+
+- **Git with Git LFS** (the Unreal assets are LFS files): `winget install Git.Git GitHub.GitLFS`, then `git lfs install`
+- **Unreal Engine 5.7** from the Epic Games Launcher, and **Visual Studio 2022** with "Game development with C++"
+  (to compile the project's two C++ modules)
+- **Node 22+** and **ffmpeg** on PATH: `winget install OpenJS.NodeJS.LTS Gyan.FFmpeg`
+
+```powershell
+git clone https://github.com/glyptikapc1/Inhabit-Prototype.git
+cd Inhabit-Prototype
+powershell -ExecutionPolicy Bypass -File tools\setup.ps1      # speech models, Pixel Streaming server
+cd control-server; npm install; npm run build; cd ..
+cd unreal; & "C:\Program Files\Epic Games\UE_5.7\Engine\Build\BatchFiles\Build.bat" InhabitEditor Win64 Development -Project="$PWD\Inhabit.uproject" -WaitMutex; cd ..
+powershell -ExecutionPolicy Bypass -File tools\start-demo.ps1
+```
+
+The bathroom level is already built and committed, so Blender isn't needed to run the demo; it is
+only for changing the room (`blender/README.md`, then the level build in `unreal/README.md`). The
+original Kohler CAD downloads stay outside the repo (see `blender/README.md` for the source links).
+Client sheets: `docs/inhabit-design-card.jpg`, `docs/inhabit-variant-sheet.png`, `docs/inhabit-mood-sheet.jpg`.
 
 ## Run it
 
