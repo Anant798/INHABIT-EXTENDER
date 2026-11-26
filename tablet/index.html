@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>inhabit · Bathroom</title>
+<link rel="stylesheet" href="/assets/plan.css" />
 <style>
   /* Brand card palette. --ink-soft replaces "Muted" #8C857B for small text: Muted is 3.3:1
      on off-white, under the 4.5:1 readable minimum, so it is used for lines only. */
@@ -65,6 +66,17 @@
   }
   #planView { width: 100%; margin-top: 4px; padding: 10px 14px; font: inherit; font-size: 14px; border-radius: 999px; border: 1px solid var(--charcoal); background: var(--charcoal); color: var(--offwhite); cursor: pointer; }
   #planView[aria-pressed="true"] { background: #fff; color: var(--charcoal); }
+  .planRow { display: flex; gap: 8px; margin-top: 4px; }
+  .planRow button { flex: 1; margin-top: 0; }
+  #planHere { padding: 10px 14px; font: inherit; font-size: 14px; border-radius: 999px; border: 1px solid var(--charcoal); background: #fff; color: var(--charcoal); cursor: pointer; }
+  /* The floor plan on this phone: full screen, scrolls, pinch to zoom; follows every change live. */
+  #planSheet { position: fixed; inset: 0; z-index: 40; background: #fff; overflow: auto; -webkit-overflow-scrolling: touch; }
+  #planSheet[hidden] { display: none; }
+  #planSheet .bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between;
+                    padding: 10px 14px; background: var(--charcoal); color: var(--offwhite); }
+  #planSheet .bar button { padding: 8px 16px; border-radius: 999px; border: 1px solid var(--offwhite); background: transparent; color: var(--offwhite); font: inherit; cursor: pointer; }
+  #planSheet svg { display: block; width: 100%; height: auto; }
+  #planSheet aside { padding: 8px 16px 28px; background: #F7F4EF; font-size: 14px; }
   #centre { margin-left: auto; padding: 6px 12px; font: inherit; font-size: 13px; border-radius: 999px; border: 1px solid var(--muted); background: #fff; color: var(--charcoal); cursor: pointer; }
   #heard { font-size: 13px; color: var(--ink-soft); margin-top: 10px; min-height: 1em; }
   #reply { font-size: 18px; margin-top: 4px; min-height: 1.3em; }
@@ -109,12 +121,20 @@
     <span aria-hidden="true">Up ▲</span>
     <button type="button" id="centre">Centre</button>
   </div>
-  <button type="button" id="planView" aria-pressed="false">Show 2D floor plan on the screen</button>
+  <div class="planRow">
+    <button type="button" id="planHere">Floor plan on this phone</button>
+    <button type="button" id="planView" aria-pressed="false">Show 2D floor plan on the screen</button>
+  </div>
   <div id="heard" aria-live="polite"></div>
   <div id="reply" aria-live="polite"></div>
 </div>
 <main id="panels"></main>
 <footer>Feel the Design come to Life.</footer>
+<div id="planSheet" class="inhabit-plan" role="dialog" aria-modal="true" aria-label="2D floor plan" hidden>
+  <div class="bar"><strong>2D floor plan · live</strong><button type="button" id="planClose">Close</button></div>
+  <svg role="img" aria-label="Floor plan drawing"></svg>
+  <aside></aside>
+</div>
 <div id="ended" role="dialog" aria-modal="true" aria-labelledby="endedTitle" hidden>
   <div>
     <h2 id="endedTitle">Session ended</h2>
@@ -124,6 +144,7 @@
 </div>
 
 <script src="/assets/intro.js"></script>
+<script src="/assets/plan.js"></script>
 <script>
 // Every tap on this page is one control-server message, the same shape voice sends.
 // The control server serves this page, so it lives at the same host (localhost, LAN or tunnel).
@@ -244,10 +265,14 @@ function connect() {
     } else if (msg.type === "state") {
       if (msg.camera) setLook(msg.camera);
       setPlanButton(msg.view || "3d");
+      Object.assign(planConfig, msg.state);
+      drawPhonePlan();
       // Items nobody changed yet show the scene's default.
       for (const [category, value] of Object.entries({ ...DEFAULTS, ...msg.state })) markSelected(category, value);
     } else if (msg.type === "set") {
       markSelected(msg.category, msg.value);
+      planConfig[msg.category] = msg.value;
+      drawPhonePlan();
     } else if (msg.type === "voice") {
       showCaption(msg.transcript, msg.reply); // so every screen shows what was said
     } else if (msg.type === "session-ended") {
@@ -258,7 +283,7 @@ function connect() {
 
 fetch(HTTP_BASE + "/catalogue")
   .then((r) => r.json())
-  .then((catalogue) => { build(catalogue); connect(); })
+  .then((catalogue) => { CATALOGUE = catalogue; build(catalogue); connect(); })
   .catch(() => { statusEl.textContent = "can't reach the control server"; });
 
 // ---- Look around: the camera stays put; it turns (left/right) and tilts (down/up). ----
@@ -307,6 +332,21 @@ function setPlanButton(mode) {
   planBtn.setAttribute("aria-pressed", String(mode === "plan"));
   planBtn.textContent = mode === "plan" ? "Back to the 3D room" : "Show 2D floor plan on the screen";
 }
+// The floor plan on this phone: the same drawing as the PC display, redrawn on every change.
+let CATALOGUE = null, planData = null;
+const planConfig = {}; // category -> chosen option; unset = the scene's default
+const sheet = document.getElementById("planSheet");
+function drawPhonePlan() {
+  if (!sheet.hidden && planData && CATALOGUE)
+    InhabitPlan.render(sheet.querySelector("svg"), sheet.querySelector("aside"), planData, planConfig, CATALOGUE);
+}
+document.getElementById("planHere").onclick = async () => {
+  sheet.hidden = false;
+  try { planData = await (await fetch(`${HTTP_BASE}/assets/plan.json?${Date.now()}`)).json(); } catch (e) { console.error("[plan]", e); }
+  drawPhonePlan();
+  document.getElementById("planClose").focus();
+};
+document.getElementById("planClose").onclick = () => { sheet.hidden = true; document.getElementById("planHere").focus(); };
 planBtn.onclick = () => {
   const mode = planBtn.getAttribute("aria-pressed") === "true" ? "3d" : "plan";
   if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "view", mode }));

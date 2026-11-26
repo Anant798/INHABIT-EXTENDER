@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>inhabit · Room</title>
+<link rel="stylesheet" href="/assets/plan.css" />
 <style>
   /* The showroom TV/PC: the intro plays, then the live room fills the screen. */
   html, body { margin: 0; height: 100%; background: #2B2927; overflow: hidden; }
@@ -62,57 +63,7 @@
           font-family: Inter, "Helvetica Neue", Arial, sans-serif; }
   body.planview #plan { display: flex; }
   #plan svg { flex: 1; height: 100%; padding: 70px 10px 20px 20px; box-sizing: border-box; }
-  #plan aside { width: 440px; overflow: auto; background: #F7F4EF; padding: 90px 30px 24px; box-sizing: border-box; font-size: 14px; }
-  #plan h1 { font: italic 30px Georgia, "Times New Roman", serif; margin: 0; }
-  #plan .sub { color: #8C857B; margin: 4px 0 18px; }
-  #plan dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0 0 18px; }
-  #plan dt { color: #6B655C; display: flex; align-items: center; gap: 8px; }
-  #plan dd { margin: 0; font-weight: 600; text-align: right; }
-  #plan dd small, #plan td small { display: block; font-weight: 400; color: #8C857B; font-size: 12px; }
-  #plan table { width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 13px; }
-  #plan th { text-align: left; color: #8C857B; font-weight: 400; border-bottom: 1px solid #d8d2c8; padding: 4px; }
-  #plan td { border-bottom: 1px solid #E9E2D7; padding: 5px 4px; vertical-align: top; }
-  #plan td.n { font-weight: 700; width: 22px; }
-  #plan .legend { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 6px; }
-  #plan .legend li { display: flex; align-items: center; gap: 10px; }
-  #plan .foot { color: #8C857B; font-size: 12px; line-height: 1.5; }
-  #plan .sw { display: inline-block; width: 22px; height: 14px; border: 1px solid #2B2927; flex: none; }
-  #plan .sw.floor { background: #eaf4ec; border-color: #9cc7a8; }
-  #plan .sw.occ { background: repeating-linear-gradient(45deg, #e6e1d9 0 3px, #9c958a 3px 4px); }
-  #plan .sw.shower { background: #e2edf6; border-color: #7aa3c4; }
-  #plan .sw.dash { border: 2px dashed #2B2927; background: none; }
-  #plan .sw.clear { border: 0; border-top: 2px solid #2e7d4f; height: 0; }
-  #plan .sw.arc { border: 2px dashed #B08D57; border-radius: 0 22px 0 0; border-left: 0; border-bottom: 0; }
-  #plan svg text { font-family: Inter, "Helvetica Neue", Arial, sans-serif; }
-  #plan .floor { fill: #eaf4ec; }
-  #plan .shower { fill: #e2edf6; stroke: #7aa3c4; stroke-width: 6; }
-  #plan .swingzone { fill: rgba(176, 141, 87, .08); }
-  #plan .swing { fill: none; stroke: #B08D57; stroke-width: 6; stroke-dasharray: 30 20; }
-  #plan .leaf { stroke: #6b4f36; stroke-width: 40; }
-  #plan .rug { fill: none; stroke: #9c958a; stroke-width: 5; stroke-dasharray: 40 25; }
-  #plan .occ { fill: url(#hatch); stroke: #2B2927; stroke-width: 8; }
-  #plan .occ.fixture { fill: #fff; stroke-width: 7; }
-  #plan .glass { fill: #6fa6cc; stroke: #2f6f9b; stroke-width: 14; }
-  #plan .above { fill: none; stroke: #2B2927; stroke-width: 6; stroke-dasharray: 35 25; }
-  #plan .wall { fill: #2B2927; }
-  #plan .opening { fill: #fff; }
-  #plan .jamb { stroke: #2B2927; stroke-width: 10; }
-  #plan .dim line { stroke: #4d4740; stroke-width: 4; }
-  #plan .dim .ext { stroke-width: 3; }
-  #plan .dim .tick { stroke-width: 7; }
-  #plan .dim text { font-size: 68px; fill: #2B2927; }
-  #plan .dim.clear line { stroke: #2e7d4f; }
-  #plan .dim.clear text { fill: #2e7d4f; font-size: 60px; font-weight: 600; }
-  #plan .tag { fill: #fff; stroke: #2B2927; stroke-width: 6; }
-  #plan .tagtext { font-size: 66px; font-weight: 700; fill: #2B2927; }
-  #plan .size { font-size: 56px; fill: #4d4740; }
-  #plan .zone { font-size: 78px; letter-spacing: 6px; fill: #3e6a52; font-weight: 600; }
-  #plan .zonesub { font-size: 64px; fill: #3e6a52; }
-  #plan .leader { stroke: #2B2927; stroke-width: 4; }
-  #plan .north { fill: #2B2927; }
-  #plan .label { font-size: 64px; fill: #2B2927; }
-  #plan .sbb { fill: #2B2927; }
-  #plan .sbw { fill: #fff; stroke: #2B2927; stroke-width: 4; }
+  #plan aside { width: 460px; overflow: auto; background: #F7F4EF; padding: 90px 30px 24px; box-sizing: border-box; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -126,7 +77,7 @@
 </button>
 <button id="viewToggle" type="button" title="Switch between the 3D room and the 2D floor plan (P)">2D Floor Plan</button>
 <button id="endSession" type="button">End session</button>
-<div id="plan" aria-label="2D floor plan of the room"><svg role="img" aria-label="Floor plan drawing"></svg><aside></aside></div>
+<div id="plan" class="inhabit-plan" aria-label="2D floor plan of the room"><svg role="img" aria-label="Floor plan drawing"></svg><aside></aside></div>
 <div class="panel" id="confirmEnd" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" hidden>
   <div class="card">
     <h2 id="confirmTitle">End this session?</h2>

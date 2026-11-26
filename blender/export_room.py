@@ -14,7 +14,8 @@ FBX = os.path.abspath(os.path.join(HERE, "..", "export", "room_shell.fbx"))
 PLAN = os.path.abspath(os.path.join(HERE, "..", "..", "tablet", "assets", "plan.json"))
 O = bpy.data.objects
 
-# What each object is on plan. Props, lights and the ceiling are left out (not on a floor plan).
+# What each object is on plan. Props (the bath mat too), the mirror, lights and the ceiling are left out:
+# they aren't drawn on a floor plan.
 GROUPS = [  # (id, label, kind, objects); kind: builtin | fixture | shower | glass | rug | above | wallitem
     ("ledge", "Ledge (WC carrier)", "builtin", ["SM_Room_Ledge"]),
     ("vanity", "Vanity", "builtin", ["SM_Vanity_Cabinet", "SM_Vanity_Counter", "SM_Vanity_Drawer_0", "SM_Vanity_Drawer_1",
@@ -25,8 +26,6 @@ GROUPS = [  # (id, label, kind, objects); kind: builtin | fixture | shower | gla
     ("drain", "Linear drain", "rug", ["SM_Shower_Drain"]),
     ("glass_fixed", "Fixed glass", "glass", ["SM_Shower_Glass"]),
     ("glass_return", "Return glass", "glass", ["SM_Shower_Glass_Return"]),
-    ("mat", "Bath mat", "rug", ["SM_BathMat"]),
-    ("mirror", "Mirror (above)", "above", ["SM_Mirror"]),
 ]
 OPTIONS = {"commode": "ABC", "washbasin": "ABC", "tap": "ABCD", "showerhead": "ABC"}
 

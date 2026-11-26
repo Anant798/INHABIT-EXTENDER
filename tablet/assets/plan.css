@@ -1,0 +1,59 @@
+/* 2D floor plan drawing and its side panel (plan.js), shared by the PC display and the phone.
+   Put class="inhabit-plan" on the element holding the <svg> and the panel. SVG sizes are in mm. */
+.inhabit-plan { color: #2B2927; font-family: Inter, "Helvetica Neue", Arial, sans-serif; }
+
+/* Side panel */
+.inhabit-plan h1 { font: italic 30px Georgia, "Times New Roman", serif; margin: 0; }
+.inhabit-plan .sub { color: #8C857B; margin: 4px 0 18px; }
+.inhabit-plan dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0 0 18px; }
+.inhabit-plan dt { color: #6B655C; display: flex; align-items: center; gap: 8px; }
+.inhabit-plan dd { margin: 0; font-weight: 700; text-align: right; }
+.inhabit-plan dd small, .inhabit-plan td small { display: block; font-weight: 400; color: #8C857B; font-size: 12px; }
+.inhabit-plan table { width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 13px; }
+.inhabit-plan th { text-align: left; color: #8C857B; font-weight: 400; border-bottom: 1px solid #d8d2c8; padding: 4px; }
+.inhabit-plan td { border-bottom: 1px solid #E9E2D7; padding: 5px 4px; vertical-align: top; }
+.inhabit-plan td.n { font-weight: 700; width: 22px; }
+.inhabit-plan .legend { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 6px; }
+.inhabit-plan .legend li { display: flex; align-items: center; gap: 10px; }
+.inhabit-plan .foot { color: #8C857B; font-size: 12px; line-height: 1.5; }
+.inhabit-plan .sw { display: inline-block; width: 22px; height: 14px; border: 1px solid #2B2927; flex: none; background-size: cover; }
+.inhabit-plan .sw.floor { background: url(floor-tile.jpg) center / 300% auto; }
+.inhabit-plan .sw.occ { background: repeating-linear-gradient(45deg, #e6e1d9 0 3px, #9c958a 3px 4px); }
+.inhabit-plan .sw.shower { background: rgba(80, 140, 190, .35); border-color: #4f86b0; }
+.inhabit-plan .sw.dash { border: 2px dashed #2B2927; background: none; }
+.inhabit-plan .sw.clear { border: 0; border-top: 3px solid #1f6b3f; height: 0; }
+.inhabit-plan .sw.arc { border: 2px dashed #B08D57; border-radius: 0 22px 0 0; border-left: 0; border-bottom: 0; }
+
+/* Drawing */
+.inhabit-plan svg text { font-family: Inter, "Helvetica Neue", Arial, sans-serif; font-weight: 600;
+  paint-order: stroke; stroke: #fff; stroke-width: 16px; stroke-linejoin: round; } /* halo: legible on the floor tile */
+.inhabit-plan .floor { fill: url(#floortile); }
+.inhabit-plan .shower { fill: rgba(80, 140, 190, .30); stroke: #4f86b0; stroke-width: 8; }
+.inhabit-plan .swingzone { fill: rgba(176, 141, 87, .12); }
+.inhabit-plan .swing { fill: none; stroke: #8a6a3a; stroke-width: 8; stroke-dasharray: 34 22; }
+.inhabit-plan .leaf { stroke: #6b4f36; stroke-width: 40; }
+.inhabit-plan .rug { fill: none; stroke: #6B655C; stroke-width: 6; stroke-dasharray: 40 25; }
+.inhabit-plan .occ { fill: url(#hatch); stroke: #2B2927; stroke-width: 9; }
+.inhabit-plan .occ.fixture { fill: #fff; stroke-width: 9; }
+.inhabit-plan .glass { fill: #6fa6cc; stroke: #2f6f9b; stroke-width: 14; }
+.inhabit-plan .above { fill: none; stroke: #2B2927; stroke-width: 8; stroke-dasharray: 35 25; }
+.inhabit-plan .wall { fill: #2B2927; }
+.inhabit-plan .lining { fill: url(#walltile); }
+.inhabit-plan .opening { fill: #fff; }
+.inhabit-plan .jamb { stroke: #2B2927; stroke-width: 10; }
+.inhabit-plan .dim line { stroke: #2B2927; stroke-width: 5; }
+.inhabit-plan .dim .ext { stroke-width: 3; }
+.inhabit-plan .dim .tick { stroke-width: 8; }
+.inhabit-plan .dim text { font-size: 84px; fill: #2B2927; }
+.inhabit-plan .dim.clear line { stroke: #1f6b3f; stroke-width: 7; }
+.inhabit-plan .dim.clear text { fill: #1f6b3f; font-size: 82px; font-weight: 800; }
+.inhabit-plan .tag { fill: #fff; stroke: #2B2927; stroke-width: 8; }
+.inhabit-plan .tagtext { font-size: 78px; font-weight: 800; fill: #2B2927; stroke-width: 0; }
+.inhabit-plan .size { font-size: 70px; fill: #2B2927; }
+.inhabit-plan .zone { font-size: 92px; letter-spacing: 6px; fill: #1f5a3a; font-weight: 800; }
+.inhabit-plan .zonesub { font-size: 76px; fill: #1f5a3a; font-weight: 700; }
+.inhabit-plan .leader { stroke: #2B2927; stroke-width: 5; }
+.inhabit-plan .north { fill: #2B2927; }
+.inhabit-plan .label { font-size: 72px; fill: #2B2927; }
+.inhabit-plan .sbb { fill: #2B2927; }
+.inhabit-plan .sbw { fill: #fff; stroke: #2B2927; stroke-width: 4; }
