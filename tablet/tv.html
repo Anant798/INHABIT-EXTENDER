@@ -64,6 +64,7 @@
   body.planview #plan { display: flex; }
   #plan svg { flex: 1; height: 100%; padding: 70px 10px 20px 20px; box-sizing: border-box; }
   #plan .plan-chip { left: 84px; top: 26px; } /* beside the full-screen button, clear of the drawing */
+  #plan .plan-rotate { left: 330px; right: auto; top: 26px; }
   #plan aside { width: 460px; overflow: auto; background: #F7F4EF; padding: 90px 30px 24px; box-sizing: border-box; font-size: 14px; }
 </style>
 </head>
@@ -222,11 +223,12 @@
     if (!confirmEnd.hidden) { if (e.key === "Escape") confirmEnd.hidden = true; return; }
     if (e.key === "f" || e.key === "F") { e.preventDefault(); toggleFullscreen(); return; }
     if (e.key === "p" || e.key === "P") { e.preventDefault(); toggleView(); return; }
-    if (mode === "plan") { // arrows nudge the selected item 50 mm (Shift: 500), Esc deselects, Ctrl+Z / Ctrl+Y
+    if (mode === "plan") { // arrows nudge the selected item 50 mm (Shift: 500), R turns it, Esc deselects, Ctrl+Z / Ctrl+Y
       const k = e.key.toLowerCase();
       if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); e.shiftKey ? planCtl.redo() : planCtl.undo(); return; }
       if ((e.ctrlKey || e.metaKey) && k === "y") { e.preventDefault(); planCtl.redo(); return; }
       if (e.key === "Escape") { planCtl.deselect(); return; }
+      if (k === "r" && !e.ctrlKey && !e.metaKey) { e.preventDefault(); planCtl.rotate(); return; } // turn 90 degrees (doors: swing)
       const s = e.shiftKey ? 500 : 50;
       const n = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, s], ArrowDown: [0, -s] }[e.key];
       if (n && planCtl.selected()) { e.preventDefault(); planCtl.nudge(...n); }

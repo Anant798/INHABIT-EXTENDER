@@ -9,11 +9,13 @@ import { OPTIONS } from "./intent";
 
 const ASSETS = path.join(__dirname, "..", "..", "tablet", "assets");
 type Poly = number[][];
-interface Prepared { room: { w: number; d: number }; occ: unknown[]; items: Array<{ category?: string; key: string; box: { x0: number; x1: number; y0: number; y1: number }; moved: boolean; clash?: boolean; off: { dx: number; dy: number } }> }
+interface Prepared { room: { w: number; d: number }; occ: unknown[]; openings: Array<{ from: number; to: number }>;
+  doors: Array<{ hinge: number[]; open: number[] }>;
+  items: Array<{ id?: string; kind: string; category?: string; key: string; back: string | null; box: { x0: number; x1: number; y0: number; y1: number }; moved: boolean; clash?: boolean; off: { dx: number; dy: number } }> }
 interface PlanMaths {
-  prepare(plan: unknown, config: Record<string, string>, layout?: Record<string, { dx: number; dy: number }>): Prepared;
+  prepare(plan: unknown, config: Record<string, string>, layout?: Record<string, { dx: number; dy: number; r?: number }>): Prepared;
   frontClear(item: unknown, occ: unknown[], room: unknown): { t: number } | null;
-  place(plan: unknown, config: Record<string, string>, layout: Record<string, { dx: number; dy: number }>, key: string, o: { dx: number; dy: number }): { dx: number; dy: number } | null;
+  place(plan: unknown, config: Record<string, string>, layout: Record<string, { dx: number; dy: number; r?: number }>, key: string, o: { dx: number; dy: number; r?: number }): { dx: number; dy: number; r: number } | null;
   raster(room: { w: number; d: number }, occ: Array<{ poly: Poly; kind: string; box: unknown }>): { free: number; taken: number; shower: number; total: number };
   cast(x: number, y: number, dir: string, obstacles: Array<{ poly: Poly }>, room: { w: number; d: number }): { t: number };
   box(poly: Poly): { x0: number; x1: number; y0: number; y1: number };
@@ -62,7 +64,7 @@ test("2D moves: an offset moves the item's box and changes its clear-in-front fi
   const swapped = P.prepare(plan, { commode: "B" }, { commode: { dx: 300, dy: 0 } }).items.find((i) => i.category === "commode")!;
   assert.equal(swapped.off.dx, 300);
   // Dropped 30 mm off the ledge it backs onto: snaps flush. Dragged past the walls: kept inside.
-  assert.equal(JSON.stringify(P.place(plan, {}, {}, "commode", { dx: 30, dy: 0 })), JSON.stringify({ dx: 0, dy: 0 })); // objects from the sandbox: compare values
+  assert.equal(JSON.stringify(P.place(plan, {}, {}, "commode", { dx: 30, dy: 0 })), JSON.stringify({ dx: 0, dy: 0, r: 0 })); // objects from the sandbox: compare values
   const far = P.place(plan, {}, {}, "commode", { dx: -900, dy: 9000 })!;
   const b = P.prepare(plan, {}, { commode: far }).items.find((i) => i.category === "commode")!.box;
   assert.ok(b.x0 >= 0 && b.y1 <= plan.room.d);
@@ -73,4 +75,26 @@ test("2D moves: an offset moves the item's box and changes its clear-in-front fi
   // The basin stands on the vanity: moving the vanity takes the basin and the tap with it.
   const withVanity = P.prepare(plan, {}, { vanity: { dx: -300, dy: 0 } }).items;
   for (const c of ["washbasin", "tap"]) assert.equal(withVanity.find((i) => i.category === c)!.off.dx, -300, c);
+});
+
+test("2D turns and doors: a quarter turn swaps the footprint and the back; doors slide in their wall and change swing", () => {
+  const plan = JSON.parse(fs.readFileSync(path.join(ASSETS, "plan.json"), "utf8"));
+  const commode = (layout = {}) => P.prepare(plan, {}, layout).items.find((i) => i.category === "commode")!;
+  const before = commode(), turned = commode({ commode: { dx: 0, dy: 0, r: 1 } });
+  assert.equal(before.back, "W");
+  assert.equal(turned.back, "N"); // clockwise: backing onto the north wall
+  assert.equal(Math.round(turned.box.x1 - turned.box.x0), Math.round(before.box.y1 - before.box.y0));
+  // Turned and dropped near the north wall: flush against it.
+  const at = P.place(plan, {}, {}, "commode", { dx: 300, dy: 600, r: 1 })!;
+  assert.equal(Math.round(commode({ commode: at }).box.y1), plan.room.d);
+  // The room door slides along its wall (the opening goes with it) and r=1 hinges it on the other jamb.
+  const p = P.prepare(plan, {}, { "door-0": { dx: 600, dy: 900, r: 1 } });
+  assert.equal(p.openings[0].from, plan.openings[0].from + 600);
+  assert.equal(p.doors[0].hinge[0], plan.doors[0].closed[0] + 600);
+  assert.equal(p.doors[0].hinge[1], plan.doors[0].hinge[1]); // the across-the-wall part is ignored
+  // It can't leave its wall.
+  assert.ok(P.prepare(plan, {}, { "door-0": { dx: 9000, dy: 0 } }).openings[0].to <= plan.room.w);
+  // The shower door slides along the shower front; the glass is rebuilt around it.
+  const q = P.prepare(plan, {}, { "door-1": { dx: 600, dy: 0 } });
+  assert.ok(q.items.some((i) => i.id === "glass_front_a"));
 });

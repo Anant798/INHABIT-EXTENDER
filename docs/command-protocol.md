@@ -18,7 +18,7 @@ only source of truth for what is selected.
 | `{"type":"set","category":"tap","value":"B"}` | Select option `B` for the tap |
 | `{"type":"undo"}` | Revert the last change |
 | `{"type":"end-session"}` | End the visitor's session (PC display): every choice and the view back to default, undo history and open questions forgotten |
-| `{"type":"layout","layout":{"commode":{"dx":300,"dy":0}}}` | Positions moved on the 2D floor plan, mm offsets keyed by category (or plan item id). 2D only, Unreal ignores it; at most 40 keys, each within ±10 m. `end-session` clears it |
+| `{"type":"layout","layout":{"commode":{"dx":300,"dy":0}}}` | Positions moved on the 2D floor plan, mm offsets keyed by category (or plan item id; doors `door-0`, `door-1`), with an optional `r` of 0..3 quarter turns clockwise (a door: its swing). 2D only, Unreal ignores it; at most 40 keys, each within ±10 m. `end-session` clears it |
 | `{"type":"view","mode":"plan"}` | What the PC display shows: `"3d"` (the live room) or `"plan"` (the 2D floor plan). Not a choice, so not undone; `end-session` sets `"3d"` |
 | `{"type":"camera","yaw":-45,"pitch":10}` | Look around: turn (yaw -180 left .. 180 right) and tilt (pitch -30 down .. 30 up), degrees from the default view; either may be sent alone. Not a choice, so not undone |
 

@@ -372,15 +372,15 @@ test("2D floor plan moves: kept, sent to every screen, given to new ones, bad la
   });
   await phone.next();
   await tv.next();
-  phone.ws.send(JSON.stringify({ type: "layout", layout: { commode: { dx: 300.4, dy: -50 } } }));
-  assert.deepEqual(await tv.next(), { type: "layout", layout: { commode: { dx: 300, dy: -50 } } });
+  phone.ws.send(JSON.stringify({ type: "layout", layout: { commode: { dx: 300.4, dy: -50 }, "door-0": { dx: 100, dy: 0, r: 3 } } }));
+  assert.deepEqual(await tv.next(), { type: "layout", layout: { commode: { dx: 300, dy: -50 }, "door-0": { dx: 100, dy: 0, r: 3 } } });
   await phone.next();
-  for (const bad of [[1], { "../x": { dx: 1, dy: 1 } }, { commode: { dx: "1", dy: 0 } }, { commode: { dx: 1e9, dy: 0 } }]) {
+  for (const bad of [[1], { "../x": { dx: 1, dy: 1 } }, { commode: { dx: "1", dy: 0 } }, { commode: { dx: 1e9, dy: 0 } }, { commode: { dx: 0, dy: 0, r: 5 } }]) {
     phone.ws.send(JSON.stringify({ type: "layout", layout: bad }));
     assert.equal(((await phone.next()) as { reason: string }).reason, "bad_command");
   }
   const late = await openClient(port);
-  assert.deepEqual(((await late.next()) as { layout: object }).layout, { commode: { dx: 300, dy: -50 } });
+  assert.deepEqual(((await late.next()) as { layout: object }).layout, { commode: { dx: 300, dy: -50 }, "door-0": { dx: 100, dy: 0, r: 3 } });
   late.ws.close();
   assert.deepEqual(await (await fetch(`http://localhost:${port}/state`)).json(), {}); // the design (and Unreal) unchanged
 });

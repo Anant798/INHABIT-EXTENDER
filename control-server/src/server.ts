@@ -72,18 +72,20 @@ function serveAsset(req: http.IncomingMessage, res: http.ServerResponse) {
 const MAX_BODY = 10 * 1024 * 1024; // 10 MB: a minute of compressed audio is far less
 const PENDING_TTL_MS = 60_000; // an unanswered "which one?" is forgotten after a minute
 
-// A 2D plan layout from a client: at most 40 short keys, each a finite offset within ±10 m. Else null.
-export function parseLayout(v: unknown): Record<string, { dx: number; dy: number }> | null {
+// A 2D plan layout from a client: at most 40 short keys, each a finite offset within ±10 m and an optional
+// r of 0..3 quarter turns. Else null.
+export function parseLayout(v: unknown): Record<string, { dx: number; dy: number; r?: number }> | null {
   if (typeof v !== "object" || v === null || Array.isArray(v)) return null;
-  const out: Record<string, { dx: number; dy: number }> = {};
+  const out: Record<string, { dx: number; dy: number; r?: number }> = {};
   const entries = Object.entries(v as Record<string, unknown>);
   if (entries.length > 40) return null;
   for (const [k, o] of entries) {
     if (!/^[a-z0-9_-]{1,32}$/i.test(k) || typeof o !== "object" || o === null) return null;
-    const { dx, dy } = o as { dx?: unknown; dy?: unknown };
+    const { dx, dy, r } = o as { dx?: unknown; dy?: unknown; r?: unknown };
     if (typeof dx !== "number" || typeof dy !== "number" || !Number.isFinite(dx) || !Number.isFinite(dy)) return null;
     if (Math.abs(dx) > 10000 || Math.abs(dy) > 10000) return null;
-    out[k] = { dx: Math.round(dx), dy: Math.round(dy) };
+    if (r !== undefined && !(r === 0 || r === 1 || r === 2 || r === 3)) return null; // quarter turns (doors: swing)
+    out[k] = r ? { dx: Math.round(dx), dy: Math.round(dy), r } : { dx: Math.round(dx), dy: Math.round(dy) };
   }
   return out;
 }
@@ -136,7 +138,7 @@ export function createServer() {
   let view: "3d" | "plan" = "3d";
   // Positions moved on the 2D floor plan: { key: { dx, dy } } in mm. 2D only (Unreal ignores it), not a
   // design choice, so not undone here (the plan screens keep their own undo); cleared by end-session.
-  let layout: Record<string, { dx: number; dy: number }> = {};
+  let layout: Record<string, { dx: number; dy: number; r?: number }> = {};
 
   function broadcast(payload: unknown) {
     const out = JSON.stringify(payload);

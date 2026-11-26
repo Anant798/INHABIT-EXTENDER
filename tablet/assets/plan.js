@@ -123,7 +123,7 @@
     const off = [out[0] * (room.wall + offset), out[1] * (room.wall + offset)];
     for (let i = 1; i < breaks.length; i++) {
       const len = breaks[i] - breaks[i - 1];
-      if (len > 0) dim(g, pt(breaks[i - 1]), pt(breaks[i]), off, labelFn ? labelFn(len) : String(len));
+      if (len > 0) dim(g, pt(breaks[i - 1]), pt(breaks[i]), off, labelFn ? labelFn(Math.round(len)) : String(Math.round(len)));
     }
   }
 
@@ -157,11 +157,12 @@
   }
 
 
-  // ---- Moving things in 2D (the plan only: the Unreal room, plan.json and the export never change) ----
-  // layout: { key: { dx, dy } } in mm, key = the item's category (so a moved commode stays put when its
-  // model is swapped in 3D), else its id.
+  // ---- Moving and turning things in 2D (the plan only: the Unreal room, plan.json and the export never change) ----
+  // layout: { key: { dx, dy, r } }: an offset in mm and r quarter-turns clockwise. key = the item's category
+  // (a moved commode stays put when its model is swapped in 3D), else its id. Doors are "door-0" (the room
+  // door) and "door-1" (the shower door): they slide along their wall, and r picks the swing (doorAt).
   const keyOf = (i) => i.category || i.id;
-  // free: anywhere in the room. slide: along its wall only. null: fixed (shower, glass, doors, overhead).
+  // free: anywhere in the room, and turns. slide: along its wall only. null: fixed (shower, glass, overhead).
   const moveMode = (i) => (i.category === "tap" || i.kind === "wallitem" ? "slide"
     : i.kind === "fixture" || i.kind === "builtin" || i.kind === "rug" ? "free" : null);
   function wallOf(b, room) { // the room face an item's box is nearest to
@@ -169,56 +170,131 @@
     return Object.keys(g).sort((a, c) => g[a] - g[c])[0];
   }
   const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
-  const offOf = (layout, key) => ({ dx: num(layout[key] && layout[key].dx), dy: num(layout[key] && layout[key].dy) });
-  const shiftBox = (b, o) => ({ x0: b.x0 + o.dx, x1: b.x1 + o.dx, y0: b.y0 + o.dy, y1: b.y1 + o.dy });
-  function clampOff(b, o, room) { // keep the shifted box inside the room
-    const dx = Math.min(room.w - b.x1, Math.max(-b.x0, o.dx)), dy = Math.min(room.d - b.y1, Math.max(-b.y0, o.dy));
-    return { dx, dy };
+  function ownOf(layout, key) {
+    const v = layout[key] || {};
+    return { dx: num(v.dx), dy: num(v.dy), r: ((Math.round(num(v.r)) % 4) + 4) % 4 };
   }
+  const offOf = ownOf; // (kept for the tests' wording: dx, dy)
+  const shiftBox = (b, o) => ({ x0: b.x0 + o.dx, x1: b.x1 + o.dx, y0: b.y0 + o.dy, y1: b.y1 + o.dy });
   // A wall item keeps its distance from its wall: only the along-the-wall part of an offset applies.
   const along = (wall, o) => (wall === "E" || wall === "W" ? { dx: 0, dy: o.dy } : { dx: o.dx, dy: 0 });
-  // Linked items: the basin stands on the vanity and goes with it; the tap goes with the basin (and so
-  // the vanity): a deck tap fully, a wall tap (mounted above 900 mm) along its wall only.
-  function followOf(i, layout, room) {
-    const add = (a, b) => ({ dx: a.dx + b.dx, dy: a.dy + b.dy });
-    const vanity = offOf(layout, "vanity");
-    if (i.category === "washbasin") return vanity;
-    if (i.category !== "tap") return { dx: 0, dy: 0 };
-    const b = add(vanity, offOf(layout, "washbasin"));
-    return i.z[0] > 900 ? along(wallOf(i.box, room), b) : b;
+  const CW = { N: "E", E: "S", S: "W", W: "N" };
+  const turnDir = (d, r) => { for (let k = 0; k < r; k++) d = CW[d]; return d; };
+  const centre = (b) => [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
+  const turn = (r, c) => ([x, y]) => { // r quarter-turns clockwise about c (plan y is up)
+    let u = x - c[0], v = y - c[1];
+    for (let k = 0; k < r; k++) [u, v] = [v, -u];
+    return [c[0] + u, c[1] + v];
+  };
+  function fitIn(b, room) { // the shift that brings a box back inside the room
+    const dx = b.x0 < 0 ? -b.x0 : b.x1 > room.w ? room.w - b.x1 : 0;
+    const dy = b.y0 < 0 ? -b.y0 : b.y1 > room.d ? room.d - b.y1 : 0;
+    return { dx, dy };
   }
 
-  // The items on plan for this configuration, each shifted by its offset (and clamped into the room)
-  // BEFORE its box is taken, so every dimension, clearance, tag and area below follows the move.
-  // Taps also go with the basin (followOf), plus their own slide.
-  // Each item keeps the side it backs onto as placed in the 3D room, so "clear in front" still knows
-  // which way is front after a move.
+  // A door in its 2D state: r bit 1 hinges it on the other jamb, bit 2 swings it to the other side; it
+  // slides along its wall (the room door) or the shower front (the shower door), kept within it.
+  function doorAt(d, k, layout, plan, showerBox) {
+    const key = `door-${k}`, o = ownOf(layout, key), w = d.width;
+    const ax = (d.closed[0] - d.hinge[0]) / w, ay = (d.closed[1] - d.hinge[1]) / w;
+    let nx = (d.open[0] - d.hinge[0]) / w, ny = (d.open[1] - d.hinge[1]) / w;
+    let h = d.hinge, c = d.closed;
+    if (o.r & 1) [h, c] = [c, h];
+    if (o.r & 2) [nx, ny] = [-nx, -ny];
+    // Range along the door's line: the room's wall for a door in a wall, else the shower's front.
+    const inWall = d.hinge[1] < 0 || d.hinge[0] < 0 || d.hinge[1] > plan.room.d || d.hinge[0] > plan.room.w;
+    const horiz = Math.abs(ax) > Math.abs(ay);
+    const [lo, hi] = inWall ? [0, horiz ? plan.room.w : plan.room.d]
+      : showerBox ? (horiz ? [showerBox.x0 + 15, showerBox.x1 - 10] : [showerBox.y0 + 15, showerBox.y1 - 10]) : [-1e9, 1e9];
+    // Kept in range by its opening in the wall (a few mm wider than the leaf), else by the leaf itself.
+    const op = inWall && horiz && plan.openings[0];
+    const p0 = op ? op.from : horiz ? Math.min(h[0], c[0]) : Math.min(h[1], c[1]), p1 = op ? op.to : p0 + w;
+    let t = o.dx * ax + o.dy * ay; // only the along-the-line part counts
+    t = Math.max(lo - p0, Math.min(hi - p1, t));
+    const s = { dx: ax * t, dy: ay * t };
+    const sh = (p) => [p[0] + s.dx, p[1] + s.dy];
+    const hinge = sh(h), closed = sh(c), open = [hinge[0] + nx * w, hinge[1] + ny * w];
+    return { key, label: d.label, hinge, closed, open, width: w, s, r: o.r, inWall, horiz,
+             mode: "slide", wall: horiz ? "S" : "W", moved: !!(t || o.r) };
+  }
+
+  // The items on plan for this configuration, each moved (turned, shifted, kept in the room) BEFORE its box is
+  // taken, so every dimension, clearance, tag and area below follows the move. Linked items: the basin stands
+  // on the vanity and goes with it; a deck tap goes with the basin (and so the vanity); a wall tap (above
+  // 900 mm) only slides along its wall with where the basin went. Each item's back turns with it, so "clear
+  // in front" knows which way is front.
   function prepare(plan, config, layout = {}) {
     const room = plan.room;
     const base = plan.items
       .filter((i) => !i.category || (config[i.category] || "A") === i.option)
       .map((i) => ({ ...i, box: box(i.poly), key: keyOf(i), mode: moveMode(i) }));
     const baseOcc = base.filter((i) => OCCUPIES.has(i.kind));
+    const find = (k) => base.find((i) => i.key === k);
+    // An item's own move: turn about its centre, then whatever it stands on, then its own shift (world mm).
+    const moveOf = (i) => {
+      if (!i) return { f: (p) => p, r: 0 };
+      const o = ownOf(layout, i.key);
+      if (i.mode === "slide") { const s = along(wallOf(i.box, room), o); return { f: ([x, y]) => [x + s.dx, y + s.dy], r: 0, slide: true }; }
+      if (i.mode !== "free") return { f: (p) => p, r: 0 };
+      const t = turn(o.r, centre(i.box));
+      return { f: (p) => { const q = t(p); return [q[0] + o.dx, q[1] + o.dy]; }, r: o.r, rot: t, o };
+    };
+    const vanity = moveOf(find("vanity")), basinItem = find("washbasin");
+    const basinFull = (() => { // the basin's full move (its own, on top of the vanity's)
+      const b = moveOf(basinItem);
+      if (!b.rot) return vanity;
+      return { f: (p) => { const q = vanity.f(b.rot(p)); return [q[0] + b.o.dx, q[1] + b.o.dy]; }, r: b.r + vanity.r };
+    })();
+    const fullOf = (i) => {
+      const m = moveOf(i);
+      if (i.category === "washbasin") return basinFull;
+      if (i.category === "tap") {
+        if (i.z[0] > 900) { // wall tap: only the along-the-wall part of where the basin went
+          const c = centre(basinItem ? basinItem.box : i.box), to = basinFull.f(c);
+          const d = along(wallOf(i.box, room), { dx: to[0] - c[0], dy: to[1] - c[1] });
+          return { f: (p) => { const q = m.f(p); return [q[0] + d.dx, q[1] + d.dy]; }, r: 0 };
+        }
+        return { f: (p) => basinFull.f(m.f(p)), r: basinFull.r }; // deck tap: rides on the basin
+      }
+      return m;
+    };
     const items = base.map((i) => {
       const back = i.kind === "shower" ? null : backOf(i, baseOcc, room);
-      let o = { dx: 0, dy: 0 };
-      if (i.mode) {
-        const own = offOf(layout, i.key), f = followOf(i, layout, room);
-        const mine = i.mode === "slide" ? along(wallOf(i.box, room), own) : own;
-        o = clampOff(i.box, { dx: mine.dx + f.dx, dy: mine.dy + f.dy }, room);
-      }
-      const moved = !!(o.dx || o.dy);
-      return { ...i, back, wall: wallOf(i.box, room), baseBox: i.box, off: o, moved,
-               poly: moved ? i.poly.map(([x, y]) => [x + o.dx, y + o.dy]) : i.poly, box: moved ? shiftBox(i.box, o) : i.box };
+      const m = i.mode ? fullOf(i) : null;
+      let poly = m ? i.poly.map((p) => m.f(p)) : i.poly, b = box(poly);
+      const fix = m ? fitIn(b, room) : { dx: 0, dy: 0 };
+      if (fix.dx || fix.dy) { poly = poly.map(([x, y]) => [x + fix.dx, y + fix.dy]); b = shiftBox(b, fix); }
+      const r = m ? m.r % 4 : 0;
+      const moved = !!m && (r !== 0 || Math.abs(b.x0 - i.box.x0) > 0.5 || Math.abs(b.y0 - i.box.y0) > 0.5);
+      return { ...i, back: back && turnDir(back, r), turned: r, wall: wallOf(i.box, room), baseBox: i.box, fix,
+               off: { dx: b.x0 - i.box.x0, dy: b.y0 - i.box.y0 }, moved,
+               poly: moved ? poly.map(([x, y]) => [Math.round(x), Math.round(y)]) : i.poly, box: moved ? b : i.box };
     });
+    // Doors, the opening in the wall, and the shower front's glass around its door.
+    const shower = items.find((i) => i.kind === "shower");
+    const doors = plan.doors.map((d, k) => doorAt(d, k, layout, plan, shower && shower.box));
+    const openings = plan.openings.map((op) => {
+      const d = doors.find((x) => x.inWall && x.horiz);
+      return d ? { ...op, from: op.from + d.s.dx, to: op.to + d.s.dx } : op;
+    });
+    const sd = doors.find((d) => !d.inWall), gr = items.findIndex((i) => i.id === "glass_return");
+    if (sd && gr >= 0 && shower && Math.abs(sd.s.dx) > 0.5) {
+      const g = items[gr], [y0, y1] = [g.box.y0, g.box.y1], gap = 40;
+      const dx0 = Math.min(sd.hinge[0], sd.closed[0]), dx1 = Math.max(sd.hinge[0], sd.closed[0]);
+      const seg = (a, b, id) => ({ ...g, id, key: id, poly: [[a, y0], [b, y0], [b, y1], [a, y1]], box: { x0: a, x1: b, y0, y1 } });
+      const parts = [];
+      if (dx0 - gap - (shower.box.x0 + 10) > 60) parts.push(seg(shower.box.x0 + 10, dx0 - gap, "glass_front_a"));
+      if (g.box.x1 - (dx1 + gap) > 60) parts.push(seg(dx1 + gap, g.box.x1, "glass_return"));
+      items.splice(gr, 1, ...parts);
+    }
     // A moved item drawn red while it overlaps something it didn't overlap in the 3D room.
     const occ = items.filter((i) => OCCUPIES.has(i.kind));
     for (const i of items) {
       if (!i.moved || !OCCUPIES.has(i.kind)) continue;
-      i.clash = occ.some((o) => o !== i && overlaps(i.box, o.box) && !overlaps(i.baseBox, o.baseBox) &&
+      i.clash = occ.some((o) => o !== i && o.baseBox && overlaps(i.box, o.box) && !overlaps(i.baseBox, o.baseBox) &&
                                 !(i.category === "tap" && o.category === "washbasin"));
     }
-    return { room, items, occ };
+    return { room, items, occ, doors, openings };
   }
 
   // Clear distance in front of an item (from the side opposite its back), or null.
@@ -228,33 +304,34 @@
     return f.t < Infinity ? f : null;
   }
 
-  // Where an item lands when dropped: own offset `o` (mm) for its key, kept in the room, its back snapped
-  // flush to a wall or a built-in within 50 mm. Returns the offset to store in layout.
+  // Where an item lands when dropped or turned: its own { dx, dy, r }, kept in the room, its back snapped
+  // flush to a wall or a built-in within 50 mm. Returns what to store in layout. Doors: kept on their line.
   function place(plan, config, layout, key, o) {
-    const trial = { ...layout, [key]: o };
-    const { items, occ, room } = prepare(plan, config, trial);
-    const i = items.find((x) => x.key === key && x.mode);
+    const r = ((Math.round(num(o.r)) % 4) + 4) % 4;
+    const p = prepare(plan, config, { ...layout, [key]: { ...o, r } });
+    const door = p.doors.find((d) => d.key === key);
+    if (door) return { dx: Math.round(door.s.dx), dy: Math.round(door.s.dy), r };
+    const i = p.items.find((x) => x.key === key && x.mode);
     if (!i) return null;
-    // prepare() clamped the total; store the clamped own part (a tap's total includes what it follows).
-    const f = followOf(i, layout, room);
-    let res = { dx: i.off.dx - f.dx, dy: i.off.dy - f.dy };
+    const asked = i.mode === "slide" ? along(i.wall, o) : o;
+    let res = { dx: asked.dx + i.fix.dx, dy: asked.dy + i.fix.dy }; // what prepare had to pull back into the room
     if (i.mode === "free") { // snap the back (or, with no back, the nearest side) flush within 50 mm
       const dirs = i.back ? [i.back] : Object.keys(DIRS);
       let best = null;
       for (const d of dirs) {
-        const t = sweep(i, d, occ, room).t;
+        const t = sweep(i, d, p.occ, p.room).t;
         if (t > 0.5 && t < 50 && (!best || t < best[1])) best = [d, t];
       }
       if (best) res = { dx: res.dx + DIRS[best[0]][0] * best[1], dy: res.dy + DIRS[best[0]][1] * best[1] };
     }
-    return { dx: Math.round(res.dx), dy: Math.round(res.dy) };
+    return { dx: Math.round(res.dx), dy: Math.round(res.dy), r: i.mode === "free" ? r : 0 };
   }
 
-
-  // A layout with one key's offset set (a zero offset removes the key, so "nothing moved" is {}).
+  // A layout with one key set (all zero removes the key, so "nothing moved" is {}).
   function withOff(layout, key, o) {
     const next = { ...layout };
-    if (o && (o.dx || o.dy)) next[key] = { dx: o.dx, dy: o.dy }; else delete next[key];
+    if (o && (o.dx || o.dy || o.r)) next[key] = o.r ? { dx: o.dx, dy: o.dy, r: o.r } : { dx: o.dx, dy: o.dy };
+    else delete next[key];
     return next;
   }
 
@@ -275,15 +352,20 @@
       redo.length = 0;
       opts.send(layout);
     };
+    const turnable = (key) => { const it = key && cur().items.find((i) => i.key === key); return !!it && (it.mode === "free" || /^door-/.test(key)); };
     const select = (key) => {
       svg._sel = key || null;
       for (const e of svg.querySelectorAll("[data-key]")) e.classList.toggle("selected", e.dataset.key === key);
+      if (svg._rot) svg._rot.hidden = !turnable(svg._sel);
     };
-    const move = (key, d) => { // own offset + d, placed (clamped, snapped)
-      const { plan, config, layout } = cur(), own = offOf(layout, key);
-      const o = place(plan, config, layout, key, { dx: own.dx + d.dx, dy: own.dy + d.dy });
-      if (o && (o.dx !== own.dx || o.dy !== own.dy)) commit(withOff(layout, key, o));
+    const put = (key, o) => { // placed (clamped, snapped), committed if it changed
+      const { plan, config, layout } = cur(), own = ownOf(layout, key);
+      const next = place(plan, config, layout, key, o);
+      if (next && (next.dx !== own.dx || next.dy !== own.dy || next.r !== own.r)) commit(withOff(layout, key, next));
     };
+    const move = (key, d) => { const own = ownOf(cur().layout, key); put(key, { dx: own.dx + d.dx, dy: own.dy + d.dy, r: own.r }); };
+    // Turn 90 degrees clockwise (a door: its next swing - other jamb, other side), then placed as a drop.
+    const rotate = (key = svg._sel) => { if (turnable(key)) { const own = ownOf(cur().layout, key); put(key, { ...own, r: (own.r + 1) % 4 }); } };
 
     svg.addEventListener("pointerdown", (e) => {
       const t = e.target.closest && e.target.closest("[data-key]");
@@ -313,6 +395,18 @@
     };
     svg.addEventListener("pointerup", end);
     svg.addEventListener("pointercancel", end);
+    svg.addEventListener("dblclick", (e) => { const t = e.target.closest && e.target.closest("[data-key]"); if (t) rotate(t.dataset.key); });
+
+    // Rotate button, shown while something that turns is selected (or press R on the PC).
+    const rot = document.createElement("button");
+    rot.type = "button";
+    rot.className = "plan-rotate";
+    rot.textContent = "⟳ Rotate 90°";
+    rot.title = "Turn the selected item 90° clockwise (a door: change its swing). Also R, or double-click it.";
+    rot.hidden = true;
+    rot.onclick = () => rotate();
+    svg.parentNode.appendChild(rot);
+    svg._rot = rot;
 
     // "Moved in 2D only · Reset", over the plan whenever anything has been moved.
     const chip = document.createElement("button");
@@ -329,6 +423,7 @@
     return {
       reset,
       deselect: () => select(null),
+      rotate: () => rotate(),
       selected: () => svg._sel,
       nudge: (dx, dy) => { // mm, from the arrow keys
         const it = svg._sel && cur().items.find((i) => i.key === svg._sel);
@@ -358,8 +453,9 @@
     const occ = prep.occ;
     const stats = raster(room, occ);
     // What the drag controller needs between renders.
-    svg._plan = { plan, config, layout, items, room };
+    svg._plan = { plan, config, layout, items: items.concat(prep.doors), room };
     if (svg._chip) svg._chip.hidden = !Object.keys(layout).length;
+    if (svg._rot) svg._rot.hidden = !(svg._sel && (/^door-/.test(svg._sel) || items.some((i) => i.key === svg._sel && i.mode === "free")));
     const attrs = (i, cls) => {
       const a = { points: pts(i.poly), class: cls + (i.mode ? " movable" : "") + (i.clash ? " clash" : "") + (svg._sel === i.key && i.mode ? " selected" : "") };
       if (i.mode) a["data-key"] = i.key;
@@ -369,11 +465,14 @@
     // Floor: clear walking space first, everything else drawn over it.
     el("rect", { x: 0, y: -room.d, width: room.w, height: room.d, class: "floor" }, svg);
     for (const i of items.filter((i) => i.kind === "shower")) el("polygon", { points: pts(i.poly), class: "shower" }, svg);
-    for (const d of plan.doors) { // swing zone and arc
+    for (const d of prep.doors) { // swing arc and leaf; an invisible sector to grab it by
       const r = d.width, [hx, hy] = d.hinge;
       const sweepFlag = ((d.closed[0] - hx) * (d.open[1] - hy) - (d.closed[1] - hy) * (d.open[0] - hx)) > 0 ? 0 : 1;
-      el("path", { d: `M${d.closed[0]},${Y(d.closed[1])} A${r},${r} 0 0 ${sweepFlag} ${d.open[0]},${Y(d.open[1])}`, class: "swing" }, svg);
-      el("line", { x1: hx, y1: Y(hy), x2: d.open[0], y2: Y(d.open[1]), class: "leaf" }, svg);
+      const arc = `M${d.closed[0]},${Y(d.closed[1])} A${r},${r} 0 0 ${sweepFlag} ${d.open[0]},${Y(d.open[1])}`;
+      const sel = svg._sel === d.key ? " selected" : "";
+      el("path", { d: `M${hx},${Y(hy)} L${d.closed[0]},${Y(d.closed[1])} A${r},${r} 0 0 ${sweepFlag} ${d.open[0]},${Y(d.open[1])} Z`, class: "doorhit movable" + sel, "data-key": d.key }, svg);
+      el("path", { d: arc, class: "swing" + sel, "data-key": d.key }, svg);
+      el("line", { x1: hx, y1: Y(hy), x2: d.open[0], y2: Y(d.open[1]), class: "leaf" + sel, "data-key": d.key }, svg);
     }
     for (const i of items.filter((i) => i.kind === "rug")) el("polygon", attrs(i, "rug"), svg);
     const order = ["builtin", "wallitem", "fixture"];
@@ -384,7 +483,7 @@
     // Walls: solid poché, cut at the door opening.
     const W = room.wall;
     el("path", { d: `M${-W},${W} H${room.w + W} V${-(room.d + W)} H${-W} Z M0,0 V${-room.d} H${room.w} V0 Z`, class: "wall", "fill-rule": "evenodd" }, svg);
-    for (const o of plan.openings) {
+    for (const o of prep.openings) {
       el("rect", { x: o.from, y: -2, width: o.to - o.from, height: W + 4, class: "opening" }, svg);
       for (const x of [o.from, o.to]) el("line", { x1: x, y1: 0, x2: x, y2: W, class: "jamb" }, svg);
     }
@@ -399,7 +498,7 @@
         if (!touches) continue;
         for (const s of wall === "S" || wall === "N" ? [b.x0, b.x1] : [b.y0, b.y1]) br.add(Math.max(0, Math.min(len, s)));
       }
-      if (wall === "S") for (const o of plan.openings) br.add(o.from), br.add(o.to);
+      if (wall === "S") for (const o of prep.openings) br.add(o.from), br.add(o.to);
       const breaks = [...br].sort((a, b) => a - b).filter((s, k, a) => k === 0 || s - a[k - 1] > 5);
       if (breaks.length > 2) chain(g, breaks, wall, room, 260);
       chain(g, [0, len], wall, room, breaks.length > 2 ? 560 : 260, (l) => `${l} (${ftin(l)})`);
@@ -528,5 +627,5 @@
     return stats;
   }
 
-  window.InhabitPlan = { render, interact, _test: { raster, cast, box, inside, prepare, frontClear, place, withOff } };
+  window.InhabitPlan = { render, interact, _test: { raster, cast, box, inside, prepare, frontClear, place, withOff, doorAt } };
 })();
