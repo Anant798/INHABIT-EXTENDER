@@ -9,8 +9,8 @@ import { OPTIONS } from "./intent";
 
 const ASSETS = path.join(__dirname, "..", "..", "tablet", "assets");
 type Poly = number[][];
-interface Prepared { room: { w: number; d: number }; occ: unknown[]; openings: Array<{ from: number; to: number }>;
-  doors: Array<{ hinge: number[]; open: number[] }>;
+interface Prepared { room: { w: number; d: number }; occ: unknown[]; openings: Array<{ wall: string; from: number; to: number }>;
+  doors: Array<{ wall: string; hinge: number[]; open: number[] }>;
   items: Array<{ id?: string; kind: string; category?: string; key: string; back: string | null; box: { x0: number; x1: number; y0: number; y1: number }; moved: boolean; clash?: boolean; off: { dx: number; dy: number } }> }
 interface PlanMaths {
   prepare(plan: unknown, config: Record<string, string>, layout?: Record<string, { dx: number; dy: number; r?: number }>): Prepared;
@@ -94,6 +94,12 @@ test("2D turns and doors: a quarter turn swaps the footprint and the back; doors
   assert.equal(p.doors[0].hinge[1], plan.doors[0].hinge[1]); // the across-the-wall part is ignored
   // It can't leave its wall.
   assert.ok(P.prepare(plan, {}, { "door-0": { dx: 9000, dy: 0 } }).openings[0].to <= plan.room.w);
+  // Dragged towards another wall, the room door moves into it: opening cut there, swinging into the room.
+  const west = P.prepare(plan, {}, { "door-0": { dx: -1500, dy: 900 } });
+  assert.equal(west.doors[0].wall, "W");
+  assert.equal(west.openings[0].wall, "W");
+  assert.ok(west.openings[0].from >= 0 && west.openings[0].to <= plan.room.d);
+  assert.ok(west.doors[0].open[0] > west.doors[0].hinge[0]); // opens east, into the room
   // The shower door slides along the shower front; the glass is rebuilt around it.
   const q = P.prepare(plan, {}, { "door-1": { dx: 600, dy: 0 } });
   assert.ok(q.items.some((i) => i.id === "glass_front_a"));

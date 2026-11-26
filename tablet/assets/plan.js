@@ -192,10 +192,46 @@
     return { dx, dy };
   }
 
-  // A door in its 2D state: r bit 1 hinges it on the other jamb, bit 2 swings it to the other side; it
-  // slides along its wall (the room door) or the shower front (the shower door), kept within it.
+  // The room's four inside faces: a point t along the face (t = x on S/N, y on W/E), the inward normal.
+  const FACES = {
+    S: (room) => ({ at: (t) => [t, 0], a: [1, 0], nIn: [0, 1], len: room.w }),
+    N: (room) => ({ at: (t) => [t, room.d], a: [1, 0], nIn: [0, -1], len: room.w }),
+    W: (room) => ({ at: (t) => [0, t], a: [0, 1], nIn: [1, 0], len: room.d }),
+    E: (room) => ({ at: (t) => [room.w, t], a: [0, 1], nIn: [-1, 0], len: room.d }),
+  };
+  const WALL_LETTER = { south: "S", north: "N", west: "W", east: "E" };
+
+  // The room door can go in any wall: where it's dragged to (its opening's centre + the offset), it lands on
+  // the nearest wall, its opening kept within that wall, hinged on the jamb nearer the wall's start and
+  // swinging into the room as built. r bit 1 hinges it on the other jamb, bit 2 swings it out.
+  function wallDoor(d, key, o, plan) {
+    const room = plan.room, op = plan.openings[0], ow = op.to - op.from;
+    const f0 = FACES[WALL_LETTER[op.wall] || "S"](room);
+    const base = f0.at((op.from + op.to) / 2);
+    const inset = Math.min(d.hinge[0] * f0.a[0] + d.hinge[1] * f0.a[1], d.closed[0] * f0.a[0] + d.closed[1] * f0.a[1]) - op.from;
+    const depth = -((d.hinge[0] - base[0]) * f0.nIn[0] + (d.hinge[1] - base[1]) * f0.nIn[1]); // leaf sits in the wall
+    const px = Math.max(0, Math.min(room.w, base[0] + o.dx)), py = Math.max(0, Math.min(room.d, base[1] + o.dy));
+    const gaps = { S: py, N: room.d - py, W: px, E: room.w - px };
+    const wall = Object.keys(gaps).sort((a, b) => gaps[a] - gaps[b])[0], f = FACES[wall](room);
+    const t = Math.max(ow / 2, Math.min(f.len - ow / 2, wall === "S" || wall === "N" ? px : py));
+    const from = t - ow / 2, w = d.width;
+    let hinge = f.at(from + inset);
+    hinge = [hinge[0] - f.nIn[0] * depth, hinge[1] - f.nIn[1] * depth];
+    let closed = [hinge[0] + f.a[0] * w, hinge[1] + f.a[1] * w];
+    if (o.r & 1) [hinge, closed] = [closed, hinge];
+    const sw = o.r & 2 ? -1 : 1;
+    const open = [hinge[0] + f.nIn[0] * w * sw, hinge[1] + f.nIn[1] * w * sw];
+    const c = f.at(t), shift = { dx: c[0] - base[0], dy: c[1] - base[1] };
+    return { key, label: d.label, hinge, closed, open, width: w, s: shift, r: o.r, inWall: true, horiz: wall === "S" || wall === "N",
+             opening: { ...op, wall, from, to: from + ow }, mode: "wall", wall, moved: !!(shift.dx || shift.dy || o.r) };
+  }
+
+  // A door in its 2D state: r bit 1 hinges it on the other jamb, bit 2 swings it to the other side. The room
+  // door goes in any wall (wallDoor); the shower door slides along the shower front, kept within it.
   function doorAt(d, k, layout, plan, showerBox) {
     const key = `door-${k}`, o = ownOf(layout, key), w = d.width;
+    const inWallDoor = d.hinge[1] < 0 || d.hinge[0] < 0 || d.hinge[1] > plan.room.d || d.hinge[0] > plan.room.w;
+    if (inWallDoor && plan.openings[0]) return wallDoor(d, key, o, plan);
     const ax = (d.closed[0] - d.hinge[0]) / w, ay = (d.closed[1] - d.hinge[1]) / w;
     let nx = (d.open[0] - d.hinge[0]) / w, ny = (d.open[1] - d.hinge[1]) / w;
     let h = d.hinge, c = d.closed;
@@ -273,10 +309,17 @@
     // Doors, the opening in the wall, and the shower front's glass around its door.
     const shower = items.find((i) => i.kind === "shower");
     const doors = plan.doors.map((d, k) => doorAt(d, k, layout, plan, shower && shower.box));
-    const openings = plan.openings.map((op) => {
-      const d = doors.find((x) => x.inWall && x.horiz);
-      return d ? { ...op, from: op.from + d.s.dx, to: op.to + d.s.dx } : op;
+    const openings = plan.openings.map((op, k) => {
+      const d = doors.find((x) => x.opening);
+      return k === 0 && d ? d.opening : { ...op, wall: WALL_LETTER[op.wall] || "S" };
     });
+    // A door moved into a wall where something stands against it (the ledge, the vanity...): drawn red.
+    for (const d of doors.filter((x) => x.opening && x.moved)) {
+      const o = d.opening, along = o.wall === "S" || o.wall === "N";
+      d.clash = items.some((i) => OCCUPIES.has(i.kind) && i.kind !== "glass" &&
+        { S: i.box.y0 <= TOUCH, N: i.box.y1 >= room.d - TOUCH, W: i.box.x0 <= TOUCH, E: i.box.x1 >= room.w - TOUCH }[o.wall] &&
+        (along ? i.box.x0 < o.to && i.box.x1 > o.from : i.box.y0 < o.to && i.box.y1 > o.from));
+    }
     const sd = doors.find((d) => !d.inWall), gr = items.findIndex((i) => i.id === "glass_return");
     if (sd && gr >= 0 && shower && Math.abs(sd.s.dx) > 0.5) {
       const g = items[gr], [y0, y1] = [g.box.y0, g.box.y1], gap = 40;
@@ -472,7 +515,7 @@
       const sel = svg._sel === d.key ? " selected" : "";
       el("path", { d: `M${hx},${Y(hy)} L${d.closed[0]},${Y(d.closed[1])} A${r},${r} 0 0 ${sweepFlag} ${d.open[0]},${Y(d.open[1])} Z`, class: "doorhit movable" + sel, "data-key": d.key }, svg);
       el("path", { d: arc, class: "swing" + sel, "data-key": d.key }, svg);
-      el("line", { x1: hx, y1: Y(hy), x2: d.open[0], y2: Y(d.open[1]), class: "leaf" + sel, "data-key": d.key }, svg);
+      el("line", { x1: hx, y1: Y(hy), x2: d.open[0], y2: Y(d.open[1]), class: "leaf" + sel + (d.clash ? " clash" : ""), "data-key": d.key }, svg);
     }
     for (const i of items.filter((i) => i.kind === "rug")) el("polygon", attrs(i, "rug"), svg);
     const order = ["builtin", "wallitem", "fixture"];
@@ -483,9 +526,17 @@
     // Walls: solid poché, cut at the door opening.
     const W = room.wall;
     el("path", { d: `M${-W},${W} H${room.w + W} V${-(room.d + W)} H${-W} Z M0,0 V${-room.d} H${room.w} V0 Z`, class: "wall", "fill-rule": "evenodd" }, svg);
-    for (const o of prep.openings) {
-      el("rect", { x: o.from, y: -2, width: o.to - o.from, height: W + 4, class: "opening" }, svg);
-      for (const x of [o.from, o.to]) el("line", { x1: x, y1: 0, x2: x, y2: W, class: "jamb" }, svg);
+    for (const o of prep.openings) { // the gap in whichever wall the door is in, and its jambs
+      const n = o.to - o.from;
+      if (o.wall === "S" || o.wall === "N") {
+        const y0 = o.wall === "S" ? 0 : -(room.d + W); // svg y of the wall band
+        el("rect", { x: o.from, y: y0 - 2, width: n, height: W + 4, class: "opening" }, svg);
+        for (const x of [o.from, o.to]) el("line", { x1: x, y1: y0, x2: x, y2: y0 + W, class: "jamb" }, svg);
+      } else {
+        const x0 = o.wall === "W" ? -W : room.w;
+        el("rect", { x: x0 - 2, y: Y(o.to), width: W + 4, height: n, class: "opening" }, svg);
+        for (const y of [o.from, o.to]) el("line", { x1: x0, y1: Y(y), x2: x0 + W, y2: Y(y), class: "jamb" }, svg);
+      }
     }
 
     const g = el("g", {}, svg);
@@ -498,7 +549,7 @@
         if (!touches) continue;
         for (const s of wall === "S" || wall === "N" ? [b.x0, b.x1] : [b.y0, b.y1]) br.add(Math.max(0, Math.min(len, s)));
       }
-      if (wall === "S") for (const o of prep.openings) br.add(o.from), br.add(o.to);
+      for (const o of prep.openings) if (o.wall === wall) br.add(o.from), br.add(o.to);
       const breaks = [...br].sort((a, b) => a - b).filter((s, k, a) => k === 0 || s - a[k - 1] > 5);
       if (breaks.length > 2) chain(g, breaks, wall, room, 260);
       chain(g, [0, len], wall, room, breaks.length > 2 ? 560 : 260, (l) => `${l} (${ftin(l)})`);

@@ -81,3 +81,4 @@
   border: 0; background: #2B2927; color: #F7F4EF; font: 600 14px Inter, "Helvetica Neue", Arial, sans-serif; cursor: pointer;
   box-shadow: 0 2px 8px rgba(43, 41, 39, .25); }
 .inhabit-plan .plan-rotate[hidden] { display: none; }
+.inhabit-plan .leaf.clash { stroke: #c0392b; }
