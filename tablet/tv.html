@@ -63,6 +63,7 @@
           font-family: Inter, "Helvetica Neue", Arial, sans-serif; }
   body.planview #plan { display: flex; }
   #plan svg { flex: 1; height: 100%; padding: 70px 10px 20px 20px; box-sizing: border-box; }
+  #plan .plan-chip { left: 84px; top: 26px; } /* beside the full-screen button, clear of the drawing */
   #plan aside { width: 460px; overflow: auto; background: #F7F4EF; padding: 90px 30px 24px; box-sizing: border-box; font-size: 14px; }
 </style>
 </head>
@@ -115,7 +116,8 @@
       if (msg.type === "camera") Object.assign(view, { yaw: msg.yaw, pitch: msg.pitch });
       if (msg.type === "state" && msg.camera) Object.assign(view, msg.camera);
       // The plan follows the design: the same messages Unreal gets.
-      if (msg.type === "state") { Object.assign(config, msg.state); showView(msg.view || "3d"); }
+      if (msg.type === "state") { Object.assign(config, msg.state); planLayout = msg.layout || {}; showView(msg.view || "3d"); }
+      if (msg.type === "layout") { planLayout = msg.layout || {}; drawPlan(); }
       if (msg.type === "set") { config[msg.category] = msg.value; drawPlan(); }
       if (msg.type === "view") showView(msg.mode);
       if (msg.type === "session-ended") {
@@ -181,10 +183,11 @@
   // 2D floor plan. The geometry is re-read each time it opens, so a re-exported room shows straight away.
   const config = {}; // category -> chosen option; unset = the scene's default (first option)
   let mode = "3d", planData = null, catalogue = null;
+  let planLayout = {}; // positions moved on the 2D plan only (the 3D room never moves)
   const planSvg = document.querySelector("#plan svg"), planSide = document.querySelector("#plan aside");
   const viewBtn = document.getElementById("viewToggle");
   function drawPlan() {
-    if (mode === "plan" && planData && catalogue) InhabitPlan.render(planSvg, planSide, planData, config, catalogue);
+    if (mode === "plan" && planData && catalogue) InhabitPlan.render(planSvg, planSide, planData, config, catalogue, "/assets/", planLayout);
   }
   async function showView(m) {
     mode = m;
@@ -206,12 +209,29 @@
     else showView(next);
   };
   viewBtn.onclick = toggleView;
+  // Drag to move on the plan; every screen gets the new layout through the server.
+  const planCtl = InhabitPlan.interact(planSvg, {
+    send(l) {
+      planLayout = l;
+      drawPlan();
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "layout", layout: l }));
+    },
+  });
 
   addEventListener("keydown", (e) => {
     if (!confirmEnd.hidden) { if (e.key === "Escape") confirmEnd.hidden = true; return; }
     if (e.key === "f" || e.key === "F") { e.preventDefault(); toggleFullscreen(); return; }
     if (e.key === "p" || e.key === "P") { e.preventDefault(); toggleView(); return; }
-    if (mode === "plan") return; // the look-around keys only move the 3D camera
+    if (mode === "plan") { // arrows nudge the selected item 50 mm (Shift: 500), Esc deselects, Ctrl+Z / Ctrl+Y
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); e.shiftKey ? planCtl.redo() : planCtl.undo(); return; }
+      if ((e.ctrlKey || e.metaKey) && k === "y") { e.preventDefault(); planCtl.redo(); return; }
+      if (e.key === "Escape") { planCtl.deselect(); return; }
+      const s = e.shiftKey ? 500 : 50;
+      const n = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, s], ArrowDown: [0, -s] }[e.key];
+      if (n && planCtl.selected()) { e.preventDefault(); planCtl.nudge(...n); }
+      return; // the look-around keys only move the 3D camera
+    }
     const step = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[e.key];
     if (step) { e.preventDefault(); move(...step); }
     if (e.key === "Home") { view.yaw = 0; view.pitch = 0; send(); }

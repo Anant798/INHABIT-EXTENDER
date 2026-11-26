@@ -289,7 +289,7 @@ test("camera look-around: clamped, either axis alone, sent to everyone, in a new
   a.ws.send(JSON.stringify({ type: "camera", yaw: 10, pitch: "up" }));
   assert.equal(((await a.next()) as { type: string }).type, "error");
   const b = await openClient(port);
-  assert.deepEqual(await b.next(), { type: "state", state: {}, camera: { yaw: 45.3, pitch: -12 }, view: "3d" });
+  assert.deepEqual(await b.next(), { type: "state", state: {}, camera: { yaw: 45.3, pitch: -12 }, view: "3d", layout: {} });
   a.ws.close();
   b.ws.close();
   server.close();
@@ -319,6 +319,7 @@ test("end session: room and view back to default, history and questions forgotte
   assert.ok(msgs.some((m) => m.type === "set" && m.category === "tapfinish" && m.value === "Black"));
   assert.ok(msgs.some((m) => m.type === "camera"));
   assert.ok(msgs.some((m) => m.type === "view" && (m as { mode?: string }).mode === "3d")); // back to the 3D room
+  assert.ok(msgs.some((m) => m.type === "layout" && Object.keys((m as { layout?: object }).layout || { x: 1 }).length === 0)); // 2D moves cleared
   const state = (await (await fetch(`http://localhost:${port}/state`)).json()) as Record<string, string>;
   assert.deepEqual(state, {});
   assert.equal((await say(port, "undo", "phone")).reply, "There's nothing to undo.");
@@ -357,4 +358,29 @@ test("2D floor plan / 3D view: sent to every screen, kept for new ones, bad mode
   late.ws.close();
   // Switching views changes nothing in the design.
   assert.deepEqual(await (await fetch(`http://localhost:${port}/state`)).json(), {});
+});
+
+test("2D floor plan moves: kept, sent to every screen, given to new ones, bad layouts rejected, 3D untouched", async (t) => {
+  const server = createServer().listen(0);
+  const port = (server.address() as { port: number }).port;
+  const phone = await openClient(port);
+  const tv = await openClient(port);
+  t.after(() => {
+    phone.ws.close();
+    tv.ws.close();
+    server.close();
+  });
+  await phone.next();
+  await tv.next();
+  phone.ws.send(JSON.stringify({ type: "layout", layout: { commode: { dx: 300.4, dy: -50 } } }));
+  assert.deepEqual(await tv.next(), { type: "layout", layout: { commode: { dx: 300, dy: -50 } } });
+  await phone.next();
+  for (const bad of [[1], { "../x": { dx: 1, dy: 1 } }, { commode: { dx: "1", dy: 0 } }, { commode: { dx: 1e9, dy: 0 } }]) {
+    phone.ws.send(JSON.stringify({ type: "layout", layout: bad }));
+    assert.equal(((await phone.next()) as { reason: string }).reason, "bad_command");
+  }
+  const late = await openClient(port);
+  assert.deepEqual(((await late.next()) as { layout: object }).layout, { commode: { dx: 300, dy: -50 } });
+  late.ws.close();
+  assert.deepEqual(await (await fetch(`http://localhost:${port}/state`)).json(), {}); // the design (and Unreal) unchanged
 });

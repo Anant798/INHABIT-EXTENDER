@@ -1,7 +1,8 @@
 // 2D floor plan, drawn from /assets/plan.json (measured footprints exported from the room model by
 // blender/export_room.py, the same export Unreal's level is built from) and the room's current configuration.
 // Nothing here is a hand-placed coordinate: every outline, dimension, clearance and area is computed.
-//   InhabitPlan.render(svg, side, plan, config, catalogue[, assets])  assets: URL prefix for the tile images
+//   InhabitPlan.render(svg, side, plan, config, catalogue[, assets[, layout]])  assets: URL prefix for images;
+//     layout: 2D-only position offsets (see prepare). InhabitPlan.interact(svg, { send }) adds drag to move.
 // Units: 1 SVG unit = 1 mm. Plan origin: inside south-west corner of the room, x east, y north (drawn up).
 (function () {
   const NS = "http://www.w3.org/2000/svg";
@@ -155,7 +156,190 @@
              spot: [((best % W) + 0.5) * N, (((best / W) | 0) + 0.5) * N], width: dist[best] * 2 * N };
   }
 
-  function render(svg, side, plan, config, catalogue, assets = "/assets/") {
+
+  // ---- Moving things in 2D (the plan only: the Unreal room, plan.json and the export never change) ----
+  // layout: { key: { dx, dy } } in mm, key = the item's category (so a moved commode stays put when its
+  // model is swapped in 3D), else its id.
+  const keyOf = (i) => i.category || i.id;
+  // free: anywhere in the room. slide: along its wall only. null: fixed (shower, glass, doors, overhead).
+  const moveMode = (i) => (i.category === "tap" || i.kind === "wallitem" ? "slide"
+    : i.kind === "fixture" || i.kind === "builtin" || i.kind === "rug" ? "free" : null);
+  function wallOf(b, room) { // the room face an item's box is nearest to
+    const g = { W: b.x0, E: room.w - b.x1, S: b.y0, N: room.d - b.y1 };
+    return Object.keys(g).sort((a, c) => g[a] - g[c])[0];
+  }
+  const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  const offOf = (layout, key) => ({ dx: num(layout[key] && layout[key].dx), dy: num(layout[key] && layout[key].dy) });
+  const shiftBox = (b, o) => ({ x0: b.x0 + o.dx, x1: b.x1 + o.dx, y0: b.y0 + o.dy, y1: b.y1 + o.dy });
+  function clampOff(b, o, room) { // keep the shifted box inside the room
+    const dx = Math.min(room.w - b.x1, Math.max(-b.x0, o.dx)), dy = Math.min(room.d - b.y1, Math.max(-b.y0, o.dy));
+    return { dx, dy };
+  }
+  // A wall item keeps its distance from its wall: only the along-the-wall part of an offset applies.
+  const along = (wall, o) => (wall === "E" || wall === "W" ? { dx: 0, dy: o.dy } : { dx: o.dx, dy: 0 });
+  // Linked items: the basin stands on the vanity and goes with it; the tap goes with the basin (and so
+  // the vanity): a deck tap fully, a wall tap (mounted above 900 mm) along its wall only.
+  function followOf(i, layout, room) {
+    const add = (a, b) => ({ dx: a.dx + b.dx, dy: a.dy + b.dy });
+    const vanity = offOf(layout, "vanity");
+    if (i.category === "washbasin") return vanity;
+    if (i.category !== "tap") return { dx: 0, dy: 0 };
+    const b = add(vanity, offOf(layout, "washbasin"));
+    return i.z[0] > 900 ? along(wallOf(i.box, room), b) : b;
+  }
+
+  // The items on plan for this configuration, each shifted by its offset (and clamped into the room)
+  // BEFORE its box is taken, so every dimension, clearance, tag and area below follows the move.
+  // Taps also go with the basin (followOf), plus their own slide.
+  // Each item keeps the side it backs onto as placed in the 3D room, so "clear in front" still knows
+  // which way is front after a move.
+  function prepare(plan, config, layout = {}) {
+    const room = plan.room;
+    const base = plan.items
+      .filter((i) => !i.category || (config[i.category] || "A") === i.option)
+      .map((i) => ({ ...i, box: box(i.poly), key: keyOf(i), mode: moveMode(i) }));
+    const baseOcc = base.filter((i) => OCCUPIES.has(i.kind));
+    const items = base.map((i) => {
+      const back = i.kind === "shower" ? null : backOf(i, baseOcc, room);
+      let o = { dx: 0, dy: 0 };
+      if (i.mode) {
+        const own = offOf(layout, i.key), f = followOf(i, layout, room);
+        const mine = i.mode === "slide" ? along(wallOf(i.box, room), own) : own;
+        o = clampOff(i.box, { dx: mine.dx + f.dx, dy: mine.dy + f.dy }, room);
+      }
+      const moved = !!(o.dx || o.dy);
+      return { ...i, back, wall: wallOf(i.box, room), baseBox: i.box, off: o, moved,
+               poly: moved ? i.poly.map(([x, y]) => [x + o.dx, y + o.dy]) : i.poly, box: moved ? shiftBox(i.box, o) : i.box };
+    });
+    // A moved item drawn red while it overlaps something it didn't overlap in the 3D room.
+    const occ = items.filter((i) => OCCUPIES.has(i.kind));
+    for (const i of items) {
+      if (!i.moved || !OCCUPIES.has(i.kind)) continue;
+      i.clash = occ.some((o) => o !== i && overlaps(i.box, o.box) && !overlaps(i.baseBox, o.baseBox) &&
+                                !(i.category === "tap" && o.category === "washbasin"));
+    }
+    return { room, items, occ };
+  }
+
+  // Clear distance in front of an item (from the side opposite its back), or null.
+  function frontClear(item, occ, room) {
+    if (!item.back) return null;
+    const f = sweep(item, OPP[item.back], occ, room);
+    return f.t < Infinity ? f : null;
+  }
+
+  // Where an item lands when dropped: own offset `o` (mm) for its key, kept in the room, its back snapped
+  // flush to a wall or a built-in within 50 mm. Returns the offset to store in layout.
+  function place(plan, config, layout, key, o) {
+    const trial = { ...layout, [key]: o };
+    const { items, occ, room } = prepare(plan, config, trial);
+    const i = items.find((x) => x.key === key && x.mode);
+    if (!i) return null;
+    // prepare() clamped the total; store the clamped own part (a tap's total includes what it follows).
+    const f = followOf(i, layout, room);
+    let res = { dx: i.off.dx - f.dx, dy: i.off.dy - f.dy };
+    if (i.mode === "free") { // snap the back (or, with no back, the nearest side) flush within 50 mm
+      const dirs = i.back ? [i.back] : Object.keys(DIRS);
+      let best = null;
+      for (const d of dirs) {
+        const t = sweep(i, d, occ, room).t;
+        if (t > 0.5 && t < 50 && (!best || t < best[1])) best = [d, t];
+      }
+      if (best) res = { dx: res.dx + DIRS[best[0]][0] * best[1], dy: res.dy + DIRS[best[0]][1] * best[1] };
+    }
+    return { dx: Math.round(res.dx), dy: Math.round(res.dy) };
+  }
+
+
+  // A layout with one key's offset set (a zero offset removes the key, so "nothing moved" is {}).
+  function withOff(layout, key, o) {
+    const next = { ...layout };
+    if (o && (o.dx || o.dy)) next[key] = { dx: o.dx, dy: o.dy }; else delete next[key];
+    return next;
+  }
+
+  // Drag to move on a rendered plan (mouse on the TV, finger on the phone), plus select, nudge, undo, redo,
+  // reset. opts.send(layout): the page applies it and sends it to the control server. During a drag only
+  // the dragged shape gets a transform: render() would clear the svg and drop the pointer capture.
+  function interact(svg, opts) {
+    const hist = [], redo = [];
+    let drag = null;
+    const cur = () => svg._plan || { layout: {}, items: [] }; // before the first render: nothing to move
+    const toPlan = (e) => {
+      const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+      return [p.x, -p.y];
+    };
+    const commit = (layout) => {
+      hist.push(cur().layout);
+      if (hist.length > 100) hist.shift();
+      redo.length = 0;
+      opts.send(layout);
+    };
+    const select = (key) => {
+      svg._sel = key || null;
+      for (const e of svg.querySelectorAll("[data-key]")) e.classList.toggle("selected", e.dataset.key === key);
+    };
+    const move = (key, d) => { // own offset + d, placed (clamped, snapped)
+      const { plan, config, layout } = cur(), own = offOf(layout, key);
+      const o = place(plan, config, layout, key, { dx: own.dx + d.dx, dy: own.dy + d.dy });
+      if (o && (o.dx !== own.dx || o.dy !== own.dy)) commit(withOff(layout, key, o));
+    };
+
+    svg.addEventListener("pointerdown", (e) => {
+      const t = e.target.closest && e.target.closest("[data-key]");
+      if (!t) { if (e.pointerType === "mouse") select(null); return; } // a finger on the floor pans/zooms
+      e.preventDefault();
+      const key = t.dataset.key;
+      select(key);
+      t.setPointerCapture(e.pointerId);
+      drag = { key, id: e.pointerId, sx: e.clientX, sy: e.clientY, start: toPlan(e), d: null,
+               item: cur().items.find((i) => i.key === key) };
+    });
+    svg.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (!drag.d && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 4) return; // a tap is not a move
+      const [x, y] = toPlan(e);
+      let d = { dx: x - drag.start[0], dy: y - drag.start[1] };
+      if (drag.item.mode === "slide") d = along(drag.item.wall, d);
+      drag.d = d;
+      const keys = [drag.key, ...({ vanity: ["washbasin", "tap"], washbasin: ["tap"] }[drag.key] || [])]; // what stands on it
+      for (const k of keys) for (const g of svg.querySelectorAll(`[data-key="${k}"]`)) g.setAttribute("transform", `translate(${d.dx} ${-d.dy})`);
+    });
+    const end = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dr = drag;
+      drag = null;
+      if (dr.d) move(dr.key, dr.d);
+    };
+    svg.addEventListener("pointerup", end);
+    svg.addEventListener("pointercancel", end);
+
+    // "Moved in 2D only · Reset", over the plan whenever anything has been moved.
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "plan-chip";
+    chip.textContent = "Moved in 2D only · Reset";
+    chip.title = "Positions changed on this plan only; the 3D room is unchanged. Click to put everything back.";
+    chip.hidden = true;
+    svg.parentNode.appendChild(chip);
+    svg._chip = chip;
+    const reset = () => { if (Object.keys(cur().layout).length) commit({}); };
+    chip.onclick = reset;
+
+    return {
+      reset,
+      deselect: () => select(null),
+      selected: () => svg._sel,
+      nudge: (dx, dy) => { // mm, from the arrow keys
+        const it = svg._sel && cur().items.find((i) => i.key === svg._sel);
+        if (it) move(it.key, it.mode === "slide" ? along(it.wall, { dx, dy }) : { dx, dy });
+      },
+      undo: () => { if (hist.length) { redo.push(cur().layout); opts.send(hist.pop()); } },
+      redo: () => { if (redo.length) { hist.push(cur().layout); opts.send(redo.pop()); } },
+    };
+  }
+
+  function render(svg, side, plan, config, catalogue, assets = "/assets/", layout = {}) {
     const room = plan.room, M = room.wall + 900;
     svg.innerHTML = "";
     svg.setAttribute("viewBox", `${-M} ${-(room.d + M)} ${room.w + 2 * M} ${room.d + 2 * M}`);
@@ -169,11 +353,18 @@
     el("feDropShadow", { dx: 0, dy: 14, stdDeviation: 16, "flood-color": "#2B2927", "flood-opacity": 0.16 }, soft);
 
     const name = (cat, v) => (catalogue[cat] || []).find((o) => o.value === v) || {};
-    const items = plan.items
-      .filter((i) => !i.category || (config[i.category] || "A") === i.option)
-      .map((i) => ({ ...i, box: box(i.poly), label: i.label || name(i.category, i.option).name }));
-    const occ = items.filter((i) => OCCUPIES.has(i.kind));
+    const prep = prepare(plan, config, layout);
+    const items = prep.items.map((i) => Object.assign(i, { label: i.label || name(i.category, i.option).name }));
+    const occ = prep.occ;
     const stats = raster(room, occ);
+    // What the drag controller needs between renders.
+    svg._plan = { plan, config, layout, items, room };
+    if (svg._chip) svg._chip.hidden = !Object.keys(layout).length;
+    const attrs = (i, cls) => {
+      const a = { points: pts(i.poly), class: cls + (i.mode ? " movable" : "") + (i.clash ? " clash" : "") + (svg._sel === i.key && i.mode ? " selected" : "") };
+      if (i.mode) a["data-key"] = i.key;
+      return a;
+    };
 
     // Floor: clear walking space first, everything else drawn over it.
     el("rect", { x: 0, y: -room.d, width: room.w, height: room.d, class: "floor" }, svg);
@@ -184,9 +375,9 @@
       el("path", { d: `M${d.closed[0]},${Y(d.closed[1])} A${r},${r} 0 0 ${sweepFlag} ${d.open[0]},${Y(d.open[1])}`, class: "swing" }, svg);
       el("line", { x1: hx, y1: Y(hy), x2: d.open[0], y2: Y(d.open[1]), class: "leaf" }, svg);
     }
-    for (const i of items.filter((i) => i.kind === "rug")) el("polygon", { points: pts(i.poly), class: "rug" }, svg);
+    for (const i of items.filter((i) => i.kind === "rug")) el("polygon", attrs(i, "rug"), svg);
     const order = ["builtin", "wallitem", "fixture"];
-    for (const k of order) for (const i of items.filter((i) => i.kind === k)) el("polygon", { points: pts(i.poly), class: `occ ${k}` }, svg);
+    for (const k of order) for (const i of items.filter((i) => i.kind === k)) el("polygon", attrs(i, `occ ${k}`), svg);
     for (const i of items.filter((i) => i.kind === "glass")) el("polygon", { points: pts(i.poly), class: "glass" }, svg);
     for (const i of items.filter((i) => i.kind === "above")) el("polygon", { points: pts(i.poly), class: "above" }, svg);
 
@@ -222,7 +413,7 @@
     const tagged = items.filter((i) => i.kind in rank).sort((a, b) => rank[a.kind] - rank[b.kind]);
     for (const i of tagged) {
       const b = i.box, w = b.x1 - b.x0, d = b.y1 - b.y0;
-      const back = i.kind === "shower" ? null : backOf(i, occ, room);
+      const back = i.back; // as placed in the 3D room: a move doesn't turn it
       const across = back === "E" || back === "W"; // wall runs north-south
       const size = back ? (across ? `${d} × ${w}` : `${w} × ${d}`) : `${w} × ${d}`;
       n += 1;
@@ -280,8 +471,8 @@
       // Distances and clearances for the free-standing and wall-mounted pieces people walk around.
       if (back && (i.kind === "fixture" || i.id === "vanity") && !(i.category === "washbasin" || i.category === "tap")) {
         const front = OPP[back];
-        const f = sweep(i, front, occ, room);
-        if (f.t < Infinity) {
+        const f = frontClear(i, occ, room);
+        if (f) {
           const [dx, dy] = DIRS[front];
           dim(g, [f.x, f.y], [f.x + dx * f.t, f.y + dy * f.t], [0, 0], String(Math.round(f.t)), "dim clear", true);
         }
@@ -337,5 +528,5 @@
     return stats;
   }
 
-  window.InhabitPlan = { render, _test: { raster, cast, box, inside } };
+  window.InhabitPlan = { render, interact, _test: { raster, cast, box, inside, prepare, frontClear, place, withOff } };
 })();

@@ -74,7 +74,8 @@
   #planSheet[hidden] { display: none; }
   #planSheet .bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between;
                     padding: 10px 14px; background: var(--charcoal); color: var(--offwhite); }
-  #planSheet .bar button { padding: 8px 16px; border-radius: 999px; border: 1px solid var(--offwhite); background: transparent; color: var(--offwhite); font: inherit; cursor: pointer; }
+  #planSheet .barBtns { display: flex; gap: 6px; }
+  #planSheet .bar button { padding: 8px 12px; border-radius: 999px; border: 1px solid var(--offwhite); background: transparent; color: var(--offwhite); font: inherit; cursor: pointer; }
   #planSheet svg { display: block; width: 100%; height: auto; }
   #planSheet aside { padding: 8px 16px 28px; background: #F7F4EF; font-size: 14px; }
   #centre { margin-left: auto; padding: 6px 12px; font: inherit; font-size: 13px; border-radius: 999px; border: 1px solid var(--muted); background: #fff; color: var(--charcoal); cursor: pointer; }
@@ -131,7 +132,7 @@
 <main id="panels"></main>
 <footer>Feel the Design come to Life.</footer>
 <div id="planSheet" class="inhabit-plan" role="dialog" aria-modal="true" aria-label="2D floor plan" hidden>
-  <div class="bar"><strong>2D floor plan · live</strong><button type="button" id="planClose">Close</button></div>
+  <div class="bar"><strong>Floor plan</strong><span class="barBtns"><button type="button" id="planUndo">Undo</button><button type="button" id="planReset">Reset</button><button type="button" id="planClose">Close</button></span></div>
   <svg role="img" aria-label="Floor plan drawing"></svg>
   <aside></aside>
 </div>
@@ -266,6 +267,10 @@ function connect() {
       if (msg.camera) setLook(msg.camera);
       setPlanButton(msg.view || "3d");
       Object.assign(planConfig, msg.state);
+      planLayout = msg.layout || {};
+      drawPhonePlan();
+    } else if (msg.type === "layout") {
+      planLayout = msg.layout || {};
       drawPhonePlan();
       // Items nobody changed yet show the scene's default.
       for (const [category, value] of Object.entries({ ...DEFAULTS, ...msg.state })) markSelected(category, value);
@@ -335,10 +340,11 @@ function setPlanButton(mode) {
 // The floor plan on this phone: the same drawing as the PC display, redrawn on every change.
 let CATALOGUE = null, planData = null;
 const planConfig = {}; // category -> chosen option; unset = the scene's default
+let planLayout = {}; // positions moved on the 2D plan only (shared with the PC display through the server)
 const sheet = document.getElementById("planSheet");
 function drawPhonePlan() {
   if (!sheet.hidden && planData && CATALOGUE)
-    InhabitPlan.render(sheet.querySelector("svg"), sheet.querySelector("aside"), planData, planConfig, CATALOGUE);
+    InhabitPlan.render(sheet.querySelector("svg"), sheet.querySelector("aside"), planData, planConfig, CATALOGUE, `${HTTP_BASE}/assets/`, planLayout);
 }
 document.getElementById("planHere").onclick = async () => {
   sheet.hidden = false;
@@ -347,6 +353,16 @@ document.getElementById("planHere").onclick = async () => {
   document.getElementById("planClose").focus();
 };
 document.getElementById("planClose").onclick = () => { sheet.hidden = true; document.getElementById("planHere").focus(); };
+// Drag an item with a finger to move it (2D only); a finger on the floor still scrolls and zooms.
+const planCtl = InhabitPlan.interact(sheet.querySelector("svg"), {
+  send(l) {
+    planLayout = l;
+    drawPhonePlan();
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "layout", layout: l }));
+  },
+});
+document.getElementById("planUndo").onclick = () => planCtl.undo();
+document.getElementById("planReset").onclick = () => planCtl.reset();
 planBtn.onclick = () => {
   const mode = planBtn.getAttribute("aria-pressed") === "true" ? "3d" : "plan";
   if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "view", mode }));

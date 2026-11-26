@@ -9,7 +9,11 @@ import { OPTIONS } from "./intent";
 
 const ASSETS = path.join(__dirname, "..", "..", "tablet", "assets");
 type Poly = number[][];
+interface Prepared { room: { w: number; d: number }; occ: unknown[]; items: Array<{ category?: string; key: string; box: { x0: number; x1: number; y0: number; y1: number }; moved: boolean; clash?: boolean; off: { dx: number; dy: number } }> }
 interface PlanMaths {
+  prepare(plan: unknown, config: Record<string, string>, layout?: Record<string, { dx: number; dy: number }>): Prepared;
+  frontClear(item: unknown, occ: unknown[], room: unknown): { t: number } | null;
+  place(plan: unknown, config: Record<string, string>, layout: Record<string, { dx: number; dy: number }>, key: string, o: { dx: number; dy: number }): { dx: number; dy: number } | null;
   raster(room: { w: number; d: number }, occ: Array<{ poly: Poly; kind: string; box: unknown }>): { free: number; taken: number; shower: number; total: number };
   cast(x: number, y: number, dir: string, obstacles: Array<{ poly: Poly }>, room: { w: number; d: number }): { t: number };
   box(poly: Poly): { x0: number; x1: number; y0: number; y1: number };
@@ -42,4 +46,31 @@ test("plan.json: a measured footprint for every model option, inside the room", 
       assert.ok(b.x0 >= -5 && b.y0 >= -5 && b.x1 <= plan.room.w + 5 && b.y1 <= plan.room.d + 5, `${cat} ${v} outside the room`);
     }
   assert.equal(plan.doors.length, 2);
+});
+
+test("2D moves: an offset moves the item's box and changes its clear-in-front figure; drops snap and stay in the room", () => {
+  const plan = JSON.parse(fs.readFileSync(path.join(ASSETS, "plan.json"), "utf8"));
+  const commode = (layout = {}) => {
+    const p = P.prepare(plan, {}, layout);
+    const c = p.items.find((i) => i.category === "commode")!;
+    return { c, clear: Math.round(P.frontClear(c, p.occ, p.room)!.t) };
+  };
+  const before = commode(), after = commode({ commode: { dx: 300, dy: 0 } });
+  assert.equal(after.c.box.x0, before.c.box.x0 + 300);
+  assert.equal(after.clear, before.clear - 300); // 865 -> 565: front to the shower glass
+  // Keyed by category: a different commode model keeps the move.
+  const swapped = P.prepare(plan, { commode: "B" }, { commode: { dx: 300, dy: 0 } }).items.find((i) => i.category === "commode")!;
+  assert.equal(swapped.off.dx, 300);
+  // Dropped 30 mm off the ledge it backs onto: snaps flush. Dragged past the walls: kept inside.
+  assert.equal(JSON.stringify(P.place(plan, {}, {}, "commode", { dx: 30, dy: 0 })), JSON.stringify({ dx: 0, dy: 0 })); // objects from the sandbox: compare values
+  const far = P.place(plan, {}, {}, "commode", { dx: -900, dy: 9000 })!;
+  const b = P.prepare(plan, {}, { commode: far }).items.find((i) => i.category === "commode")!.box;
+  assert.ok(b.x0 >= 0 && b.y1 <= plan.room.d);
+  // A wall item only slides along its wall; a tap goes with the basin.
+  assert.equal(P.place(plan, {}, {}, "warmer", { dx: 100, dy: 400 })!.dy, 0);
+  const tap = P.prepare(plan, {}, { washbasin: { dx: -200, dy: 100 } }).items.find((i) => i.category === "tap")!;
+  assert.equal(JSON.stringify(tap.off), JSON.stringify({ dx: -200, dy: 100 }));
+  // The basin stands on the vanity: moving the vanity takes the basin and the tap with it.
+  const withVanity = P.prepare(plan, {}, { vanity: { dx: -300, dy: 0 } }).items;
+  for (const c of ["washbasin", "tap"]) assert.equal(withVanity.find((i) => i.category === c)!.off.dx, -300, c);
 });

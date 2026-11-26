@@ -72,6 +72,22 @@ function serveAsset(req: http.IncomingMessage, res: http.ServerResponse) {
 const MAX_BODY = 10 * 1024 * 1024; // 10 MB: a minute of compressed audio is far less
 const PENDING_TTL_MS = 60_000; // an unanswered "which one?" is forgotten after a minute
 
+// A 2D plan layout from a client: at most 40 short keys, each a finite offset within ±10 m. Else null.
+export function parseLayout(v: unknown): Record<string, { dx: number; dy: number }> | null {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return null;
+  const out: Record<string, { dx: number; dy: number }> = {};
+  const entries = Object.entries(v as Record<string, unknown>);
+  if (entries.length > 40) return null;
+  for (const [k, o] of entries) {
+    if (!/^[a-z0-9_-]{1,32}$/i.test(k) || typeof o !== "object" || o === null) return null;
+    const { dx, dy } = o as { dx?: unknown; dy?: unknown };
+    if (typeof dx !== "number" || typeof dy !== "number" || !Number.isFinite(dx) || !Number.isFinite(dy)) return null;
+    if (Math.abs(dx) > 10000 || Math.abs(dy) > 10000) return null;
+    out[k] = { dx: Math.round(dx), dy: Math.round(dy) };
+  }
+  return out;
+}
+
 function isSetCommand(msg: unknown): msg is SetCommand {
   if (typeof msg !== "object" || msg === null) return false;
   const m = msg as Record<string, unknown>;
@@ -118,6 +134,9 @@ export function createServer() {
   const camera = { yaw: 0, pitch: 0 };
   // What the PC display shows: the live 3D room or the 2D floor plan. Not a design choice, so not undone.
   let view: "3d" | "plan" = "3d";
+  // Positions moved on the 2D floor plan: { key: { dx, dy } } in mm. 2D only (Unreal ignores it), not a
+  // design choice, so not undone here (the plan screens keep their own undo); cleared by end-session.
+  let layout: Record<string, { dx: number; dy: number }> = {};
 
   function broadcast(payload: unknown) {
     const out = JSON.stringify(payload);
@@ -169,9 +188,11 @@ export function createServer() {
     dialogues.clear();
     Object.assign(camera, { yaw: 0, pitch: 0 });
     view = "3d";
+    layout = {};
     for (const c of CATEGORIES) broadcast({ type: "set", category: c, value: OPTIONS[c][0] });
     broadcast({ type: "camera", ...camera });
     broadcast({ type: "view", mode: view });
+    broadcast({ type: "layout", layout });
     broadcast({ type: "session-ended" });
   }
 
@@ -278,7 +299,7 @@ export function createServer() {
   wss = new WebSocketServer({ server: httpServer });
 
   wss.on("connection", (ws) => {
-    ws.send(JSON.stringify({ type: "state", state, camera, view }));
+    ws.send(JSON.stringify({ type: "state", state, camera, view, layout }));
 
     ws.on("message", (raw) => {
       let msg: unknown;
@@ -290,6 +311,13 @@ export function createServer() {
       }
       const m = msg as { type?: unknown; yaw?: unknown; pitch?: unknown; mode?: unknown };
       if (m && m.type === "end-session") return endSession();
+      if (m && (m as { type?: unknown }).type === "layout") {
+        const next = parseLayout((m as { layout?: unknown }).layout);
+        if (!next) return ws.send(JSON.stringify({ type: "error", reason: "bad_command", received: msg }));
+        layout = next;
+        broadcast({ type: "layout", layout });
+        return;
+      }
       if (m && m.type === "view" && (m.mode === "3d" || m.mode === "plan")) {
         view = m.mode;
         broadcast({ type: "view", mode: view });

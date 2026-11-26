@@ -58,3 +58,17 @@
 .inhabit-plan .label { font-size: 70px; fill: #6B655C; }
 .inhabit-plan .sbb { fill: #2B2927; }
 .inhabit-plan .sbw { fill: #fff; stroke: #2B2927; stroke-width: 4; }
+
+/* Drag to move (2D only). Only the movable shapes take touch: a finger on the floor still pans and zooms. */
+.inhabit-plan .movable { cursor: grab; touch-action: none; }
+.inhabit-plan .movable:active { cursor: grabbing; }
+.inhabit-plan .selected { stroke: #B08D57; stroke-width: 18; }
+.inhabit-plan .clash { stroke: #c0392b; stroke-width: 16; }
+.inhabit-plan .plan-chip { position: absolute; left: 24px; top: 76px; z-index: 2; padding: 8px 16px; border-radius: 999px;
+  border: 1px solid #B08D57; background: #fff8ec; color: #6b4f2a; font: 600 14px Inter, "Helvetica Neue", Arial, sans-serif; cursor: pointer;
+  box-shadow: 0 2px 8px rgba(43, 41, 39, .15); }
+.inhabit-plan .plan-chip[hidden] { display: none; }
+/* Labels, tags and dimensions are see-through to the pointer, so grabbing an item by its tag works. */
+.inhabit-plan svg { user-select: none; -webkit-user-select: none; }
+.inhabit-plan svg text, .inhabit-plan .tag, .inhabit-plan .leader, .inhabit-plan .dim, .inhabit-plan .above,
+.inhabit-plan .glass, .inhabit-plan .swing, .inhabit-plan .leaf { pointer-events: none; }
