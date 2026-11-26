@@ -28,6 +28,20 @@ GROUPS = [  # (id, label, kind, objects); kind: builtin | fixture | shower | gla
     ("glass_return", "Return glass", "glass", ["SM_Shower_Glass_Return"]),
 ]
 OPTIONS = {"commode": "ABC", "washbasin": "ABC", "tap": "ABCD", "showerhead": "ABC"}
+# Moved with an item in the 3D room when it is moved on the plan, but not part of its footprint: what stands
+# on it or hangs from it, and the shower glass's frame. Names that start with these prefixes.
+CARRY = {
+    "ledge": ["SM_TowelRoll_", "SM_Bottle_Ledge", "SM_Candle", "SM_Vase", "SM_Plant_", "SM_RollHolder_", "SM_ToiletRoll"],
+    "vanity": ["SM_Bottle_Vanity", "SM_Soap_Vanity", "SM_Tray_Counter"],
+    "towelbar": ["SM_TowelBar_Rose_"],
+    "glass_fixed": ["SM_Shower_Channel_Wall", "SM_Shower_Channel_Floor", "SM_Shower_Frame_Edge", "SM_Shower_Frame_Top", "SM_Shower_Post"],
+    "glass_return": ["SM_Shower_Frame_Return"],
+}
+DOOR_OBJECTS = {"Shower door": ["SM_Shower_Glass_Door", "SM_Shower_Frame_Door", "SM_Shower_Frame_Pull"]}  # the room door: plan only
+
+
+def carried(gid):
+    return sorted(o.name for o in O if o.type == 'MESH' and any(o.name.startswith(p) for p in CARRY.get(gid, [])))
 
 
 def footprint(names):
@@ -83,7 +97,7 @@ def door(leaf, handle, label):
         far = ly1 if hinge_y == ly0 else ly0
         hinge, closed, opened = [x, hinge_y], [x, far], [x + inward_sign * w, hinge_y]
     return {"label": label, "hinge": [mm(v) for v in hinge], "closed": [mm(v) for v in closed],
-            "open": [mm(v) for v in opened], "width": mm(w)}
+            "open": [mm(v) for v in opened], "width": mm(w), "objects": DOOR_OBJECTS.get(label, [])}
 
 
 # Unhide everything: Blender doesn't update a hidden object's matrix (see README). Restored at the end.
@@ -104,7 +118,7 @@ try:
     items = []
     for gid, label, kind, names in GROUPS:
         poly, z = footprint(names)
-        items.append({"id": gid, "label": label, "kind": kind, "poly": poly, "z": z})
+        items.append({"id": gid, "label": label, "kind": kind, "poly": poly, "z": z, "objects": names + carried(gid)})
     for cat, opts in OPTIONS.items():
         for v in opts:
             names = [f"SM_{cat.capitalize()}_{v}"]
@@ -113,7 +127,7 @@ try:
             poly, z = footprint(names)
             # Wholly above the 1.2 m cut plane (shower heads): drawn dashed, not floor space.
             kind = "above" if z[0] > 1200 else "fixture"
-            items.append({"id": f"{cat}-{v}", "category": cat, "option": v, "kind": kind, "poly": poly, "z": z})
+            items.append({"id": f"{cat}-{v}", "category": cat, "option": v, "kind": kind, "poly": poly, "z": z, "objects": names})
     plan = {
         "source": "blender/room/room_shell.blend via blender/export_room.py",
         "generated": datetime.datetime.now().isoformat(timespec="seconds"),

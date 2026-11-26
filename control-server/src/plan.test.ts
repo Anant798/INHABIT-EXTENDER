@@ -13,6 +13,7 @@ interface Prepared { room: { w: number; d: number }; occ: unknown[]; openings: A
   doors: Array<{ wall: string; hinge: number[]; open: number[] }>;
   items: Array<{ id?: string; kind: string; category?: string; key: string; back: string | null; box: { x0: number; x1: number; y0: number; y1: number }; moved: boolean; clash?: boolean; off: { dx: number; dy: number } }> }
 interface PlanMaths {
+  moves3d(plan: unknown, config: Record<string, string>, layout: object): Array<{ objects: string[]; a: number; b: number; c: number; d: number; tx: number; ty: number }>;
   prepare(plan: unknown, config: Record<string, string>, layout?: Record<string, { dx: number; dy: number; r?: number }>): Prepared;
   frontClear(item: unknown, occ: unknown[], room: unknown): { t: number } | null;
   place(plan: unknown, config: Record<string, string>, layout: Record<string, { dx: number; dy: number; r?: number }>, key: string, o: { dx: number; dy: number; r?: number }): { dx: number; dy: number; r: number } | null;
@@ -103,4 +104,27 @@ test("2D turns and doors: a quarter turn swaps the footprint and the back; doors
   // The shower door slides along the shower front; the glass is rebuilt around it.
   const q = P.prepare(plan, {}, { "door-1": { dx: 600, dy: 0 } });
   assert.ok(q.items.some((i) => i.id === "glass_front_a"));
+});
+
+test("shower walls: the side and front glass resize the shower, the door goes along; every moved object reaches the 3D room", () => {
+  const plan = JSON.parse(fs.readFileSync(path.join(ASSETS, "plan.json"), "utf8"));
+  const L = { "shower-side": { dx: -300, dy: 0 }, "shower-front": { dx: 0, dy: 100 } };
+  const p = P.prepare(plan, {}, L);
+  const shower = p.items.find((i) => i.kind === "shower")!, base = P.box(plan.items.find((i: { id: string }) => i.id === "shower").poly);
+  assert.equal(Math.round(shower.box.x0), base.x0 - 300);
+  assert.equal(Math.round(shower.box.y0), base.y0 + 100);
+  assert.equal(Math.round(shower.box.x1), base.x1); // the corner stays put
+  assert.equal(Math.round(p.doors[1].hinge[0]), plan.doors[1].hinge[0] - 300); // the shower door goes with the glass
+  // Too small a shower is refused: at least 1000 x 700.
+  const tight = P.place(plan, {}, {}, "shower-side", { dx: 5000, dy: 0 })!;
+  assert.equal(base.x1 - (base.x0 + tight.dx), 1000);
+  // 3D: every object of every item and model has a placement; a turned commode turns, the room door stays.
+  const m = P.moves3d(plan, {}, { ...L, commode: { dx: 0, dy: 0, r: 1 }, "door-0": { dx: 300, dy: 0 } });
+  const all = new Set(m.flatMap((x) => x.objects));
+  for (const i of plan.items) for (const o of i.objects) assert.ok(all.has(o), o);
+  const c = m.find((x) => x.objects.includes("SM_Commode_A"))!;
+  assert.equal(JSON.stringify([c.a, c.b, c.c, c.d]), JSON.stringify([0, 1, -1, 0])); // a quarter turn clockwise
+  const tray = m.find((x) => x.objects.includes("SM_Shower_Tray"))!;
+  assert.ok(tray.a > 1 && tray.d < 1); // wider, shallower
+  assert.ok(!m.some((x) => x.objects.includes("SM_Door_Leaf"))); // the room door: plan only
 });

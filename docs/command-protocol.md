@@ -46,6 +46,7 @@ messages and a `voice` caption saying why; one `undo` reverts both.
 | --- | --- | --- |
 | `{"type":"state","state":{"tap":"B",...},"camera":{"yaw":0,"pitch":0},"view":"3d"}` | Once, right after connecting | Apply every entry, the camera and the display mode |
 | `{"type":"layout","layout":{...}}` | Whenever someone moves something on a 2D plan (and in `state`) | Both plans redraw with the moves; Unreal ignores it |
+| `{"type":"moves","moves":[{"objects":["SM_Commode_A"],"x":30,"y":5,"yaw":90,"sx":1,"sy":1}]}` | After every layout change (and model swap while something is moved; in `state` when something is) | Unreal places each named object: cm, Unreal axes, yaw in degrees, stretch; every object of every model, identity when unmoved. Worked out by the control server from `tablet/assets/plan.js` + `plan.json` |
 | `{"type":"view","mode":"plan"}` | Whenever someone switches between the 3D room and the 2D floor plan | `/tv` shows that view; phones update their button (Unreal ignores it) |
 | `{"type":"camera","yaw":-45,"pitch":10}` | Whenever someone moves a look slider or drags on `/tv` | Turn and tilt the view (Unreal eases into it) |
 | `{"type":"set","category":"tap","value":"B"}` | Every change (and every undo), to every client | Apply it |

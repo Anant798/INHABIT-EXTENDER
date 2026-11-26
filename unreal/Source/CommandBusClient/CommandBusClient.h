@@ -1,5 +1,5 @@
 // Connects to the control server (control-server/, protocol in docs/command-protocol.md) and applies every {"type":"set",...}
-// message to the level's Variant Sets. Voice and the tablet page both send that same shape;
+// message to the level's Variant Sets, and every {"type":"moves",...} to the objects moved on the floor plan. Voice and the tablet page both send that same shape;
 // this component is the one place Unreal listens.
 #pragma once
 
@@ -50,6 +50,11 @@ private:
 
 	void Connect();
 	void OnMessage(const FString& Message);
+	// {"type":"moves","moves":[{"objects":[mesh names],"x","y" (cm),"yaw" (deg),"sx","sy"}]}: where each object
+	// stands after moves on the 2D floor plan. Every mesh actor is built at the origin with its shape in place,
+	// so the placement is its whole transform; an unmoved object gets the identity back.
+	void ApplyMoves(const TArray<TSharedPtr<FJsonValue>>& Moves);
+	TMap<FString, TWeakObjectPtr<AActor>> ActorsByName; // by tag (build_level.py tags each mesh actor with its name)
 	void ApplyCommand(const FString& Category, const FString& Value);
 	void SyncInitialState();
 };

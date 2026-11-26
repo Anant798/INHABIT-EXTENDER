@@ -259,7 +259,8 @@ for name, sm in MESH.items():
     a = spawn(unreal.StaticMeshActor, label=name)  # vertices are baked in world space, so all sit at the origin
     c = a.static_mesh_component
     c.set_static_mesh(sm)
-    c.set_mobility(unreal.ComponentMobility.MOVABLE)  # variants toggle visibility at runtime
+    c.set_mobility(unreal.ComponentMobility.MOVABLE)  # variants toggle visibility; floor-plan moves place it
+    a.set_editor_property("tags", [unreal.Name(name)])  # CommandBusClient finds it by this (labels are editor-only)
     ACT[name] = a
 
 

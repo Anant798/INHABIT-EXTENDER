@@ -5,6 +5,7 @@
 import * as http from "http";
 import * as fs from "fs";
 import * as path from "path";
+import * as vm from "vm";
 import { WebSocketServer, WebSocket } from "ws";
 import { handle, addressed, describe, optionName, NAMES, OPTIONS, Pending, Action } from "./intent";
 import { transcribe, speak, sttAvailable, ttsAvailable } from "./voice";
@@ -90,6 +91,35 @@ export function parseLayout(v: unknown): Record<string, { dx: number; dy: number
   return out;
 }
 
+// Moves on the 2D plan, for the 3D room: the plan's own code (tablet/assets/plan.js) works out where every
+// object goes, from plan.json (the room as exported), the chosen models and the layout, so the plan and the
+// room can't disagree. Each move becomes an Unreal placement: cm, Y flipped (as build_level.py's ue()), a
+// turn about the vertical (yaw) and a stretch (the shower glass and tray). Every mesh actor is built at the
+// origin with its shape in place, so this placement is its whole transform.
+type PlanMove = { objects: string[]; a: number; b: number; c: number; d: number; tx: number; ty: number };
+export type UnrealMove = { objects: string[]; x: number; y: number; yaw: number; sx: number; sy: number };
+let planCode: { moves3d(plan: unknown, config: object, layout: object): PlanMove[] } | null = null;
+export function movesFor(config: Partial<Record<Category, string>>, layout: object): UnrealMove[] {
+  try {
+    if (!planCode) {
+      const sandbox: { window: { InhabitPlan?: typeof planCode } } = { window: {} };
+      vm.runInNewContext(fs.readFileSync(path.join(ASSETS, "plan.js"), "utf8"), sandbox);
+      planCode = sandbox.window.InhabitPlan ?? null;
+    }
+    const plan = JSON.parse(fs.readFileSync(path.join(ASSETS, "plan.json"), "utf8")); // re-read: a new export shows at once
+    const r2 = (v: number) => Math.round(v * 100) / 100;
+    return (planCode?.moves3d(plan, config, layout) ?? []).map((m) => ({
+      objects: m.objects.map((n) => n.split(".").join("_")), // Unreal names assets with _ for . (SM_TowelBar_Post_0.18)
+      x: r2(m.tx / 10), y: r2(-m.ty / 10), // plan mm (y north) -> Unreal cm (y flipped)
+      yaw: r2((Math.atan2(-m.c, m.a) * 180) / Math.PI), // a quarter turn clockwise on the plan = yaw +90
+      sx: Math.round(Math.hypot(m.a, m.c) * 1000) / 1000, sy: Math.round(Math.hypot(m.b, m.d) * 1000) / 1000,
+    }));
+  } catch (e) {
+    console.warn("[moves] can't work out the 3D moves:", (e as Error).message); // the plan still works
+    return [];
+  }
+}
+
 function isSetCommand(msg: unknown): msg is SetCommand {
   if (typeof msg !== "object" || msg === null) return false;
   const m = msg as Record<string, unknown>;
@@ -169,6 +199,10 @@ export function createServer() {
     return null;
   }
 
+  // Where every moved object now stands in the 3D room (Unreal applies it; the pages ignore it).
+  const MOVING: Category[] = ["tap", "commode", "washbasin", "showerhead"];
+  const sendMoves = () => broadcast({ type: "moves", moves: movesFor(state, layout) });
+
   // Returns a note to add to the reply when the pairing rule changed a second item.
   function applySet(cmd: { category: Category; value: string }): string | null {
     const pair = pairing(cmd);
@@ -179,6 +213,7 @@ export function createServer() {
       state[c.category] = c.value;
       broadcast({ type: "set", category: c.category, value: c.value });
     }
+    if (Object.keys(layout).length && changes.some((c) => MOVING.includes(c.category))) sendMoves(); // a new model, same spot
     return pair?.note ?? null;
   }
 
@@ -195,6 +230,7 @@ export function createServer() {
     broadcast({ type: "camera", ...camera });
     broadcast({ type: "view", mode: view });
     broadcast({ type: "layout", layout });
+    sendMoves();
     broadcast({ type: "session-ended" });
   }
 
@@ -208,6 +244,7 @@ export function createServer() {
       // Back to "nothing chosen" = the scene's default, which is the first option.
       broadcast({ type: "set", category: c.category, value: c.previous ?? OPTIONS[c.category][0] });
     }
+    if (Object.keys(layout).length && changes.some((c) => MOVING.includes(c.category))) sendMoves();
     const entry = changes[0];
     const verb = entry.category === "walltile" ? "are" : "is";
     return entry.previous === undefined
@@ -301,7 +338,7 @@ export function createServer() {
   wss = new WebSocketServer({ server: httpServer });
 
   wss.on("connection", (ws) => {
-    ws.send(JSON.stringify({ type: "state", state, camera, view, layout }));
+    ws.send(JSON.stringify({ type: "state", state, camera, view, layout, ...(Object.keys(layout).length ? { moves: movesFor(state, layout) } : {}) }));
 
     ws.on("message", (raw) => {
       let msg: unknown;
@@ -318,6 +355,7 @@ export function createServer() {
         if (!next) return ws.send(JSON.stringify({ type: "error", reason: "bad_command", received: msg }));
         layout = next;
         broadcast({ type: "layout", layout });
+        sendMoves();
         return;
       }
       if (m && m.type === "view" && (m.mode === "3d" || m.mode === "plan")) {

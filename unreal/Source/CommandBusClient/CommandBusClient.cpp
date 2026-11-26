@@ -97,12 +97,25 @@ void UCommandBusClient::OnMessage(const FString& Message)
 	{
 		ReadCamera(Json);
 	}
+	else if (Type == TEXT("moves"))
+	{
+		const TArray<TSharedPtr<FJsonValue>>* Moves;
+		if (Json->TryGetArrayField(TEXT("moves"), Moves))
+		{
+			ApplyMoves(*Moves);
+		}
+	}
 	else if (Type == TEXT("state"))
 	{
 		const TSharedPtr<FJsonObject>* Camera;
 		if (Json->TryGetObjectField(TEXT("camera"), Camera))
 		{
 			ReadCamera(*Camera);
+		}
+		const TArray<TSharedPtr<FJsonValue>>* Moves;
+		if (Json->TryGetArrayField(TEXT("moves"), Moves))
+		{
+			ApplyMoves(*Moves);
 		}
 		const TSharedPtr<FJsonObject>* StateObj;
 		if (Json->TryGetObjectField(TEXT("state"), StateObj))
@@ -136,6 +149,62 @@ void UCommandBusClient::ApplyCommand(const FString& Category, const FString& Val
 	// Category == the Variant Set's name, Value == the Variant's name inside it (see header comment).
 	const bool bApplied = Actor->SwitchOnVariantByName(Category, Value);
 	UE_LOG(LogTemp, Log, TEXT("[CommandBus] %s = %s (%s)"), *Category, *Value, bApplied ? TEXT("applied") : TEXT("no matching variant"));
+}
+
+void UCommandBusClient::ApplyMoves(const TArray<TSharedPtr<FJsonValue>>& Moves)
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	if (ActorsByName.Num() == 0)
+	{
+		for (TActorIterator<AActor> It(World); It; ++It)
+		{
+			for (const FName& Tag : It->Tags)
+			{
+				ActorsByName.Add(Tag.ToString(), *It);
+			}
+#if WITH_EDITOR
+			if (!ActorsByName.Contains(It->GetActorLabel()))
+			{
+				ActorsByName.Add(It->GetActorLabel(), *It); // a level built before the tags: the editor's labels
+			}
+#endif
+		}
+	}
+	int32 Placed = 0, Missing = 0;
+	for (const TSharedPtr<FJsonValue>& Value : Moves)
+	{
+		const TSharedPtr<FJsonObject>* Move;
+		const TArray<TSharedPtr<FJsonValue>>* Objects;
+		if (!Value.IsValid() || !Value->TryGetObject(Move) || !(*Move)->TryGetArrayField(TEXT("objects"), Objects))
+		{
+			continue;
+		}
+		double X = 0, Y = 0, Yaw = 0, Sx = 1, Sy = 1;
+		(*Move)->TryGetNumberField(TEXT("x"), X);
+		(*Move)->TryGetNumberField(TEXT("y"), Y);
+		(*Move)->TryGetNumberField(TEXT("yaw"), Yaw);
+		(*Move)->TryGetNumberField(TEXT("sx"), Sx);
+		(*Move)->TryGetNumberField(TEXT("sy"), Sy);
+		const FTransform Placement(FRotator(0.f, Yaw, 0.f), FVector(X, Y, 0.f), FVector(Sx, Sy, 1.f));
+		for (const TSharedPtr<FJsonValue>& Name : *Objects)
+		{
+			TWeakObjectPtr<AActor>* Actor = ActorsByName.Find(Name->AsString());
+			if (Actor && Actor->IsValid())
+			{
+				(*Actor)->SetActorTransform(Placement);
+				++Placed;
+			}
+			else
+			{
+				++Missing;
+			}
+		}
+	}
+	UE_LOG(LogTemp, Log, TEXT("[CommandBus] moves: %d objects placed, %d not found"), Placed, Missing);
 }
 
 void UCommandBusClient::SyncInitialState()

@@ -60,7 +60,7 @@
 .inhabit-plan .sbw { fill: #fff; stroke: #2B2927; stroke-width: 4; }
 
 /* Drag to move (2D only). Only the movable shapes take touch: a finger on the floor still pans and zooms. */
-.inhabit-plan .movable { cursor: grab; touch-action: none; }
+.inhabit-plan .movable { cursor: grab; touch-action: manipulation; } /* a finger selects; the handle moves */
 .inhabit-plan .movable:active { cursor: grabbing; }
 .inhabit-plan .selected { stroke: #B08D57; stroke-width: 18; }
 .inhabit-plan .clash { stroke: #c0392b; stroke-width: 16; }
@@ -82,3 +82,11 @@
   box-shadow: 0 2px 8px rgba(43, 41, 39, .25); }
 .inhabit-plan .plan-rotate[hidden] { display: none; }
 .inhabit-plan .leaf.clash { stroke: #c0392b; }
+/* The drag handle beside the selected item: hold it and move (touch screens drag only by this). */
+.inhabit-plan .plan-handle { position: absolute; z-index: 3; width: 52px; height: 52px; border-radius: 50%; border: 3px solid #fff;
+  background: #B08D57; color: #fff; font: 700 26px/1 Inter, "Helvetica Neue", Arial, sans-serif; cursor: grab; touch-action: none;
+  box-shadow: 0 3px 10px rgba(43, 41, 39, .35); }
+.inhabit-plan .plan-handle:active { cursor: grabbing; }
+.inhabit-plan .plan-handle[hidden] { display: none; }
+.inhabit-plan .glass.selected { stroke: #B08D57; }
+.inhabit-plan .glass.clash { stroke: #c0392b; }
