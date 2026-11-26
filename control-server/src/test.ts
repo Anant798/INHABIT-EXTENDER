@@ -289,7 +289,7 @@ test("camera look-around: clamped, either axis alone, sent to everyone, in a new
   a.ws.send(JSON.stringify({ type: "camera", yaw: 10, pitch: "up" }));
   assert.equal(((await a.next()) as { type: string }).type, "error");
   const b = await openClient(port);
-  assert.deepEqual(await b.next(), { type: "state", state: {}, camera: { yaw: 45.3, pitch: -12 } });
+  assert.deepEqual(await b.next(), { type: "state", state: {}, camera: { yaw: 45.3, pitch: -12 }, view: "3d" });
   a.ws.close();
   b.ws.close();
   server.close();
@@ -318,6 +318,7 @@ test("end session: room and view back to default, history and questions forgotte
   }
   assert.ok(msgs.some((m) => m.type === "set" && m.category === "tapfinish" && m.value === "Black"));
   assert.ok(msgs.some((m) => m.type === "camera"));
+  assert.ok(msgs.some((m) => m.type === "view" && (m as { mode?: string }).mode === "3d")); // back to the 3D room
   const state = (await (await fetch(`http://localhost:${port}/state`)).json()) as Record<string, string>;
   assert.deepEqual(state, {});
   assert.equal((await say(port, "undo", "phone")).reply, "There's nothing to undo.");
@@ -332,4 +333,28 @@ test("the Vox basin also needs the wall tap", async () => {
   const back = await say(port, "deck tap");
   assert.match(back.reply, /doesn't fit the Vox basin, so the washbasin is now the Veil Oval Vessel too/);
   server.close();
+});
+
+test("2D floor plan / 3D view: sent to every screen, kept for new ones, bad modes rejected", async (t) => {
+  const server = createServer().listen(0);
+  const port = (server.address() as { port: number }).port;
+  const phone = await openClient(port);
+  const tv = await openClient(port);
+  t.after(() => {
+    phone.ws.close();
+    tv.ws.close();
+    server.close();
+  });
+  assert.equal(((await tv.next()) as { view: string }).view, "3d");
+  await phone.next();
+  phone.ws.send(JSON.stringify({ type: "view", mode: "plan" }));
+  assert.deepEqual(await tv.next(), { type: "view", mode: "plan" });
+  assert.deepEqual(await phone.next(), { type: "view", mode: "plan" });
+  phone.ws.send(JSON.stringify({ type: "view", mode: "sideways" }));
+  assert.equal(((await phone.next()) as { reason: string }).reason, "bad_command");
+  const late = await openClient(port);
+  assert.equal(((await late.next()) as { view: string }).view, "plan");
+  late.ws.close();
+  // Switching views changes nothing in the design.
+  assert.deepEqual(await (await fetch(`http://localhost:${port}/state`)).json(), {});
 });

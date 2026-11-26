@@ -63,6 +63,8 @@
     /* a mark in the middle of the line = facing the shower */
     background: linear-gradient(var(--muted), var(--muted)) center / 2px 14px no-repeat;
   }
+  #planView { width: 100%; margin-top: 4px; padding: 10px 14px; font: inherit; font-size: 14px; border-radius: 999px; border: 1px solid var(--charcoal); background: var(--charcoal); color: var(--offwhite); cursor: pointer; }
+  #planView[aria-pressed="true"] { background: #fff; color: var(--charcoal); }
   #centre { margin-left: auto; padding: 6px 12px; font: inherit; font-size: 13px; border-radius: 999px; border: 1px solid var(--muted); background: #fff; color: var(--charcoal); cursor: pointer; }
   #heard { font-size: 13px; color: var(--ink-soft); margin-top: 10px; min-height: 1em; }
   #reply { font-size: 18px; margin-top: 4px; min-height: 1.3em; }
@@ -107,6 +109,7 @@
     <span aria-hidden="true">Up ▲</span>
     <button type="button" id="centre">Centre</button>
   </div>
+  <button type="button" id="planView" aria-pressed="false">Show 2D floor plan on the screen</button>
   <div id="heard" aria-live="polite"></div>
   <div id="reply" aria-live="polite"></div>
 </div>
@@ -236,8 +239,11 @@ function connect() {
     const msg = JSON.parse(ev.data);
     if (msg.type === "camera") {
       if (!looking) setLook(msg);
+    } else if (msg.type === "view") {
+      setPlanButton(msg.mode);
     } else if (msg.type === "state") {
       if (msg.camera) setLook(msg.camera);
+      setPlanButton(msg.view || "3d");
       // Items nobody changed yet show the scene's default.
       for (const [category, value] of Object.entries({ ...DEFAULTS, ...msg.state })) markSelected(category, value);
     } else if (msg.type === "set") {
@@ -295,6 +301,16 @@ for (const slider of [look, tilt]) {
   ["pointerup", "pointercancel"].forEach((ev) => slider.addEventListener(ev, () => { looking = false; }));
 }
 document.getElementById("centre").onclick = () => { look.value = 0; tilt.value = 0; sendLook(); };
+// The PC display switches between the live 3D room and the 2D floor plan; the design is untouched.
+const planBtn = document.getElementById("planView");
+function setPlanButton(mode) {
+  planBtn.setAttribute("aria-pressed", String(mode === "plan"));
+  planBtn.textContent = mode === "plan" ? "Back to the 3D room" : "Show 2D floor plan on the screen";
+}
+planBtn.onclick = () => {
+  const mode = planBtn.getAttribute("aria-pressed") === "true" ? "3d" : "plan";
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "view", mode }));
+};
 
 // ---- Voice ----
 const SESSION = "tablet-" + Math.random().toString(36).slice(2, 8);

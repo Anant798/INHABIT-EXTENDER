@@ -18,6 +18,7 @@ only source of truth for what is selected.
 | `{"type":"set","category":"tap","value":"B"}` | Select option `B` for the tap |
 | `{"type":"undo"}` | Revert the last change |
 | `{"type":"end-session"}` | End the visitor's session (PC display): every choice and the view back to default, undo history and open questions forgotten |
+| `{"type":"view","mode":"plan"}` | What the PC display shows: `"3d"` (the live room) or `"plan"` (the 2D floor plan). Not a choice, so not undone; `end-session` sets `"3d"` |
 | `{"type":"camera","yaw":-45,"pitch":10}` | Look around: turn (yaw -180 left .. 180 right) and tilt (pitch -30 down .. 30 up), degrees from the default view; either may be sent alone. Not a choice, so not undone |
 
 `category` and `value` (case-sensitive; the first value is what the scene starts with). The
@@ -42,7 +43,8 @@ messages and a `voice` caption saying why; one `undo` reverts both.
 
 | Message | When | What a client does |
 | --- | --- | --- |
-| `{"type":"state","state":{"tap":"B",...},"camera":{"yaw":0,"pitch":0}}` | Once, right after connecting | Apply every entry and the view |
+| `{"type":"state","state":{"tap":"B",...},"camera":{"yaw":0,"pitch":0},"view":"3d"}` | Once, right after connecting | Apply every entry, the camera and the display mode |
+| `{"type":"view","mode":"plan"}` | Whenever someone switches between the 3D room and the 2D floor plan | `/tv` shows that view; phones update their button (Unreal ignores it) |
 | `{"type":"camera","yaw":-45,"pitch":10}` | Whenever someone moves a look slider or drags on `/tv` | Turn and tilt the view (Unreal eases into it) |
 | `{"type":"set","category":"tap","value":"B"}` | Every change (and every undo), to every client | Apply it |
 | `{"type":"session-ended"}` | After `end-session` (preceded by a `set` for every category and a `camera`) | Phones switch the microphone off and show "Session ended" |

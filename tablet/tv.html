@@ -47,6 +47,72 @@
   #sound, #skip { position: absolute; bottom: 32px; padding: 12px 22px; font: 16px Inter, "Helvetica Neue", Arial, sans-serif; letter-spacing: .1em; border-radius: 999px; cursor: pointer; }
   #sound { left: 32px; background: #B08D57; color: #2B2927; border: 0; }
   #skip { right: 32px; background: transparent; color: #F7F4EF; border: 1px solid #8C857B; }
+  /* 2D floor plan: replaces the room on screen; the stream keeps running underneath, nothing is reset. */
+  #viewToggle {
+    position: fixed; top: 20px; right: 190px; z-index: 5; padding: 12px 20px; border: 0; border-radius: 999px;
+    font: 15px Inter, "Helvetica Neue", Arial, sans-serif; letter-spacing: .06em;
+    background: rgba(43, 41, 39, .6); color: #F7F4EF; cursor: pointer; transition: opacity .4s;
+  }
+  #viewToggle:hover, #viewToggle:focus-visible { background: rgba(43, 41, 39, .85); }
+  #viewToggle:focus-visible { outline: 3px solid #B08D57; outline-offset: 2px; }
+  body.idle:not(.planview) #viewToggle:not(:focus-visible) { opacity: 0; }
+  body.planview #lookpad { display: none; }
+  body.planview #endSession, body.planview #fullscreen { opacity: 1; }
+  #plan { position: fixed; inset: 0; z-index: 4; display: none; background: #fff; color: #2B2927;
+          font-family: Inter, "Helvetica Neue", Arial, sans-serif; }
+  body.planview #plan { display: flex; }
+  #plan svg { flex: 1; height: 100%; padding: 70px 10px 20px 20px; box-sizing: border-box; }
+  #plan aside { width: 440px; overflow: auto; background: #F7F4EF; padding: 90px 30px 24px; box-sizing: border-box; font-size: 14px; }
+  #plan h1 { font: italic 30px Georgia, "Times New Roman", serif; margin: 0; }
+  #plan .sub { color: #8C857B; margin: 4px 0 18px; }
+  #plan dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0 0 18px; }
+  #plan dt { color: #6B655C; display: flex; align-items: center; gap: 8px; }
+  #plan dd { margin: 0; font-weight: 600; text-align: right; }
+  #plan dd small, #plan td small { display: block; font-weight: 400; color: #8C857B; font-size: 12px; }
+  #plan table { width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 13px; }
+  #plan th { text-align: left; color: #8C857B; font-weight: 400; border-bottom: 1px solid #d8d2c8; padding: 4px; }
+  #plan td { border-bottom: 1px solid #E9E2D7; padding: 5px 4px; vertical-align: top; }
+  #plan td.n { font-weight: 700; width: 22px; }
+  #plan .legend { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 6px; }
+  #plan .legend li { display: flex; align-items: center; gap: 10px; }
+  #plan .foot { color: #8C857B; font-size: 12px; line-height: 1.5; }
+  #plan .sw { display: inline-block; width: 22px; height: 14px; border: 1px solid #2B2927; flex: none; }
+  #plan .sw.floor { background: #eaf4ec; border-color: #9cc7a8; }
+  #plan .sw.occ { background: repeating-linear-gradient(45deg, #e6e1d9 0 3px, #9c958a 3px 4px); }
+  #plan .sw.shower { background: #e2edf6; border-color: #7aa3c4; }
+  #plan .sw.dash { border: 2px dashed #2B2927; background: none; }
+  #plan .sw.clear { border: 0; border-top: 2px solid #2e7d4f; height: 0; }
+  #plan .sw.arc { border: 2px dashed #B08D57; border-radius: 0 22px 0 0; border-left: 0; border-bottom: 0; }
+  #plan svg text { font-family: Inter, "Helvetica Neue", Arial, sans-serif; }
+  #plan .floor { fill: #eaf4ec; }
+  #plan .shower { fill: #e2edf6; stroke: #7aa3c4; stroke-width: 6; }
+  #plan .swingzone { fill: rgba(176, 141, 87, .08); }
+  #plan .swing { fill: none; stroke: #B08D57; stroke-width: 6; stroke-dasharray: 30 20; }
+  #plan .leaf { stroke: #6b4f36; stroke-width: 40; }
+  #plan .rug { fill: none; stroke: #9c958a; stroke-width: 5; stroke-dasharray: 40 25; }
+  #plan .occ { fill: url(#hatch); stroke: #2B2927; stroke-width: 8; }
+  #plan .occ.fixture { fill: #fff; stroke-width: 7; }
+  #plan .glass { fill: #6fa6cc; stroke: #2f6f9b; stroke-width: 14; }
+  #plan .above { fill: none; stroke: #2B2927; stroke-width: 6; stroke-dasharray: 35 25; }
+  #plan .wall { fill: #2B2927; }
+  #plan .opening { fill: #fff; }
+  #plan .jamb { stroke: #2B2927; stroke-width: 10; }
+  #plan .dim line { stroke: #4d4740; stroke-width: 4; }
+  #plan .dim .ext { stroke-width: 3; }
+  #plan .dim .tick { stroke-width: 7; }
+  #plan .dim text { font-size: 68px; fill: #2B2927; }
+  #plan .dim.clear line { stroke: #2e7d4f; }
+  #plan .dim.clear text { fill: #2e7d4f; font-size: 60px; font-weight: 600; }
+  #plan .tag { fill: #fff; stroke: #2B2927; stroke-width: 6; }
+  #plan .tagtext { font-size: 66px; font-weight: 700; fill: #2B2927; }
+  #plan .size { font-size: 56px; fill: #4d4740; }
+  #plan .zone { font-size: 78px; letter-spacing: 6px; fill: #3e6a52; font-weight: 600; }
+  #plan .zonesub { font-size: 64px; fill: #3e6a52; }
+  #plan .leader { stroke: #2B2927; stroke-width: 4; }
+  #plan .north { fill: #2B2927; }
+  #plan .label { font-size: 64px; fill: #2B2927; }
+  #plan .sbb { fill: #2B2927; }
+  #plan .sbw { fill: #fff; stroke: #2B2927; stroke-width: 4; }
 </style>
 </head>
 <body>
@@ -58,7 +124,9 @@
     <path id="fsIcon" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
   </svg>
 </button>
+<button id="viewToggle" type="button" title="Switch between the 3D room and the 2D floor plan (P)">2D Floor Plan</button>
 <button id="endSession" type="button">End session</button>
+<div id="plan" aria-label="2D floor plan of the room"><svg role="img" aria-label="Floor plan drawing"></svg><aside></aside></div>
 <div class="panel" id="confirmEnd" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" hidden>
   <div class="card">
     <h2 id="confirmTitle">End this session?</h2>
@@ -83,6 +151,7 @@
     `${location.protocol}//${location.hostname}:8080/?AutoConnect=true&AutoPlayVideo=true&StartVideoMuted=true&HideUI=true&MatchViewportRes=true`;
 </script>
 <script src="/assets/intro.js"></script>
+<script src="/assets/plan.js"></script>
 <script>
   // Look around from the PC: drag with the mouse (or a finger), or arrow keys; Home re-centres.
   // Sends the same {"type":"camera"} message as the phone's sliders, so every screen stays in step.
@@ -94,6 +163,10 @@
       const msg = JSON.parse(ev.data);
       if (msg.type === "camera") Object.assign(view, { yaw: msg.yaw, pitch: msg.pitch });
       if (msg.type === "state" && msg.camera) Object.assign(view, msg.camera);
+      // The plan follows the design: the same messages Unreal gets.
+      if (msg.type === "state") { Object.assign(config, msg.state); showView(msg.view || "3d"); }
+      if (msg.type === "set") { config[msg.category] = msg.value; drawPlan(); }
+      if (msg.type === "view") showView(msg.mode);
       if (msg.type === "session-ended") {
         const ended = document.getElementById("ended");
         ended.hidden = false;
@@ -154,9 +227,40 @@
     if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "end-session" }));
   };
 
+  // 2D floor plan. The geometry is re-read each time it opens, so a re-exported room shows straight away.
+  const config = {}; // category -> chosen option; unset = the scene's default (first option)
+  let mode = "3d", planData = null, catalogue = null;
+  const planSvg = document.querySelector("#plan svg"), planSide = document.querySelector("#plan aside");
+  const viewBtn = document.getElementById("viewToggle");
+  function drawPlan() {
+    if (mode === "plan" && planData && catalogue) InhabitPlan.render(planSvg, planSide, planData, config, catalogue);
+  }
+  async function showView(m) {
+    mode = m;
+    document.body.classList.toggle("planview", m === "plan");
+    viewBtn.textContent = m === "plan" ? "3D View" : "2D Floor Plan";
+    if (m !== "plan") return;
+    try {
+      [planData, catalogue] = await Promise.all([
+        fetch(`/assets/plan.json?${Date.now()}`).then((r) => r.json()),
+        catalogue || fetch("/catalogue").then((r) => r.json()),
+      ]);
+    } catch (e) { console.error("[plan]", e); }
+    drawPlan();
+  }
+  const toggleView = () => {
+    const next = mode === "plan" ? "3d" : "plan";
+    // Through the server, so a phone that switched it sees the change too; locally if it's down.
+    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "view", mode: next }));
+    else showView(next);
+  };
+  viewBtn.onclick = toggleView;
+
   addEventListener("keydown", (e) => {
     if (!confirmEnd.hidden) { if (e.key === "Escape") confirmEnd.hidden = true; return; }
     if (e.key === "f" || e.key === "F") { e.preventDefault(); toggleFullscreen(); return; }
+    if (e.key === "p" || e.key === "P") { e.preventDefault(); toggleView(); return; }
+    if (mode === "plan") return; // the look-around keys only move the 3D camera
     const step = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[e.key];
     if (step) { e.preventDefault(); move(...step); }
     if (e.key === "Home") { view.yaw = 0; view.pitch = 0; send(); }

@@ -29,6 +29,7 @@ const TV_PAGE = path.join(__dirname, "..", "..", "tablet", "tv.html"); // the sh
 const ASSETS = path.join(__dirname, "..", "..", "tablet", "assets");
 const ASSET_TYPES: Record<string, string> = {
   ".svg": "image/svg+xml", ".mp4": "video/mp4", ".png": "image/png", ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json", // plan.json: the floor plan geometry (blender/export_room.py)
 };
 
 // Flat folder, known extensions only, so "/assets/../src/x" can't escape. Supports Range,
@@ -114,6 +115,8 @@ export function createServer() {
   // Look-around: the camera stays put and turns (yaw -180 left .. 180 right) and tilts
   // (pitch -30 down .. 30 up), in degrees from its placed view. Not a choice, so not undone.
   const camera = { yaw: 0, pitch: 0 };
+  // What the PC display shows: the live 3D room or the 2D floor plan. Not a design choice, so not undone.
+  let view: "3d" | "plan" = "3d";
 
   function broadcast(payload: unknown) {
     const out = JSON.stringify(payload);
@@ -164,8 +167,10 @@ export function createServer() {
     history.length = 0;
     dialogues.clear();
     Object.assign(camera, { yaw: 0, pitch: 0 });
+    view = "3d";
     for (const c of CATEGORIES) broadcast({ type: "set", category: c, value: OPTIONS[c][0] });
     broadcast({ type: "camera", ...camera });
+    broadcast({ type: "view", mode: view });
     broadcast({ type: "session-ended" });
   }
 
@@ -272,7 +277,7 @@ export function createServer() {
   wss = new WebSocketServer({ server: httpServer });
 
   wss.on("connection", (ws) => {
-    ws.send(JSON.stringify({ type: "state", state, camera }));
+    ws.send(JSON.stringify({ type: "state", state, camera, view }));
 
     ws.on("message", (raw) => {
       let msg: unknown;
@@ -282,8 +287,13 @@ export function createServer() {
         ws.send(JSON.stringify({ type: "error", reason: "bad_json" }));
         return;
       }
-      const m = msg as { type?: unknown; yaw?: unknown; pitch?: unknown };
+      const m = msg as { type?: unknown; yaw?: unknown; pitch?: unknown; mode?: unknown };
       if (m && m.type === "end-session") return endSession();
+      if (m && m.type === "view" && (m.mode === "3d" || m.mode === "plan")) {
+        view = m.mode;
+        broadcast({ type: "view", mode: view });
+        return;
+      }
       const num = (v: unknown) => typeof v === "number" && Number.isFinite(v);
       // Either axis may come alone (one slider moved); anything else is a bad command.
       if (m && m.type === "camera" && (num(m.yaw) || num(m.pitch)) && [m.yaw, m.pitch].every((v) => v === undefined || num(v))) {

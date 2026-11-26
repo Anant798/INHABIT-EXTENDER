@@ -1,0 +1,45 @@
+// The 2D floor plan (tablet/assets/plan.js + plan.json): its geometry maths, and that the exported
+// plan covers every model the voice and phone can choose (else that choice would vanish from the plan).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as fs from "fs";
+import * as path from "path";
+import * as vm from "vm";
+import { OPTIONS } from "./intent";
+
+const ASSETS = path.join(__dirname, "..", "..", "tablet", "assets");
+type Poly = number[][];
+interface PlanMaths {
+  raster(room: { w: number; d: number }, occ: Array<{ poly: Poly; kind: string; box: unknown }>): { free: number; taken: number; shower: number; total: number };
+  cast(x: number, y: number, dir: string, obstacles: Array<{ poly: Poly }>, room: { w: number; d: number }): { t: number };
+  box(poly: Poly): { x0: number; x1: number; y0: number; y1: number };
+}
+const sandbox: { window: { InhabitPlan?: { _test: PlanMaths } } } = { window: {} };
+vm.runInNewContext(fs.readFileSync(path.join(ASSETS, "plan.js"), "utf8"), sandbox);
+const P = sandbox.window.InhabitPlan!._test;
+
+test("plan maths: free floor area and clearances are measured, not guessed", () => {
+  const room = { w: 2000, d: 1000 };
+  const square = (x: number, y: number, s: number): Poly => [[x, y], [x + s, y], [x + s, y + s], [x, y + s]];
+  const fixture = { poly: square(0, 0, 500), kind: "fixture", box: P.box(square(0, 0, 500)) };
+  const shower = { poly: square(1500, 500, 500), kind: "shower", box: P.box(square(1500, 500, 500)) };
+  const a = P.raster(room, [fixture, shower]);
+  assert.equal(a.total, 2);
+  assert.ok(Math.abs(a.taken - 0.25) < 0.001 && Math.abs(a.shower - 0.25) < 0.001 && Math.abs(a.free - 1.5) < 0.001);
+  assert.equal(P.cast(500, 250, "E", [shower], room).t, 1500); // past the shower's y-range: to the wall
+  assert.equal(P.cast(500, 750, "E", [shower], room).t, 1000); // into the shower
+  assert.equal(P.cast(500, 250, "W", [fixture], room).t, 0); // touching counts as zero, not skipped
+});
+
+test("plan.json: a measured footprint for every model option, inside the room", () => {
+  const plan = JSON.parse(fs.readFileSync(path.join(ASSETS, "plan.json"), "utf8"));
+  assert.ok(plan.room.w > 0 && plan.room.d > 0);
+  for (const cat of ["tap", "commode", "washbasin", "showerhead"] as const)
+    for (const v of OPTIONS[cat]) {
+      const item = plan.items.find((i: { category?: string; option?: string }) => i.category === cat && i.option === v);
+      assert.ok(item && item.poly.length >= 3, `${cat} ${v} missing from plan.json: run blender/export_room.py`);
+      const b = P.box(item.poly);
+      assert.ok(b.x0 >= -5 && b.y0 >= -5 && b.x1 <= plan.room.w + 5 && b.y1 <= plan.room.d + 5, `${cat} ${v} outside the room`);
+    }
+  assert.equal(plan.doors.length, 2);
+});
