@@ -50,7 +50,7 @@ powershell -ExecutionPolicy Bypass -File tools\start-demo.ps1
 The bathroom level is already built and committed, so Blender isn't needed to run the demo; it is
 only for changing the room (`blender/README.md`, then the level build in `unreal/README.md`). The
 original Kohler CAD downloads stay outside the repo (see `blender/README.md` for the source links).
-Client sheets: `docs/inhabit-design-card.jpg`, `docs/inhabit-variant-sheet.png`, `docs/inhabit-mood-sheet.jpg`.
+Team brief (how it works, how it was built, where it lives, how to read the code): `docs/inhabit-team-brief.pdf` (Word: `.docx`). Client sheets: `docs/inhabit-design-card.jpg`, `docs/inhabit-variant-sheet.png`, `docs/inhabit-mood-sheet.jpg`.
 
 ## Run it
 
