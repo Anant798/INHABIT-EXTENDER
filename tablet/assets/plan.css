@@ -17,43 +17,44 @@
 .inhabit-plan .legend li { display: flex; align-items: center; gap: 10px; }
 .inhabit-plan .foot { color: #8C857B; font-size: 12px; line-height: 1.5; }
 .inhabit-plan .sw { display: inline-block; width: 22px; height: 14px; border: 1px solid #2B2927; flex: none; background-size: cover; }
-.inhabit-plan .sw.floor { background: url(floor-tile.jpg) center / 300% auto; }
-.inhabit-plan .sw.occ { background: repeating-linear-gradient(45deg, #e6e1d9 0 3px, #9c958a 3px 4px); }
-.inhabit-plan .sw.shower { background: rgba(80, 140, 190, .35); border-color: #4f86b0; }
+.inhabit-plan .sw.floor { background: #fff; border-color: #c9c2b6; }
+.inhabit-plan .sw.occ { background: #ece7df; border-color: #2B2927; }
+.inhabit-plan .sw.shower { background: #e8f1f7; border-color: #8fb4cf; }
 .inhabit-plan .sw.dash { border: 2px dashed #2B2927; background: none; }
-.inhabit-plan .sw.clear { border: 0; border-top: 3px solid #1f6b3f; height: 0; }
-.inhabit-plan .sw.arc { border: 2px dashed #B08D57; border-radius: 0 22px 0 0; border-left: 0; border-bottom: 0; }
+.inhabit-plan .sw.clear { border: 0; border-top: 2px dashed #9a7a45; height: 0; }
+.inhabit-plan .sw.arc { border: 2px dashed #8C857B; border-radius: 0 22px 0 0; border-left: 0; border-bottom: 0; }
 
-/* Drawing */
-.inhabit-plan svg text { font-family: Inter, "Helvetica Neue", Arial, sans-serif; font-weight: 600;
-  paint-order: stroke; stroke: #fff; stroke-width: 16px; stroke-linejoin: round; } /* halo: legible on the floor tile */
-.inhabit-plan .floor { fill: url(#floortile); }
-.inhabit-plan .shower { fill: rgba(80, 140, 190, .30); stroke: #4f86b0; stroke-width: 8; }
-.inhabit-plan .swingzone { fill: rgba(176, 141, 87, .12); }
-.inhabit-plan .swing { fill: none; stroke: #8a6a3a; stroke-width: 8; stroke-dasharray: 34 22; }
-.inhabit-plan .leaf { stroke: #6b4f36; stroke-width: 40; }
-.inhabit-plan .rug { fill: none; stroke: #6B655C; stroke-width: 6; stroke-dasharray: 40 25; }
-.inhabit-plan .occ { fill: url(#hatch); stroke: #2B2927; stroke-width: 9; }
-.inhabit-plan .occ.fixture { fill: #fff; stroke-width: 9; }
-.inhabit-plan .glass { fill: #6fa6cc; stroke: #2f6f9b; stroke-width: 14; }
-.inhabit-plan .above { fill: none; stroke: #2B2927; stroke-width: 8; stroke-dasharray: 35 25; }
-.inhabit-plan .wall { fill: #2B2927; }
-.inhabit-plan .lining { fill: url(#walltile); }
+/* Drawing: in the spirit of a clean CAD sheet. White floor, solid walls, crisp fixtures with a soft
+   shadow, dimensions in muted brass outside the room, little text inside it. */
+.inhabit-plan svg text { font-family: Inter, "Helvetica Neue", Arial, sans-serif; font-weight: 500; }
+.inhabit-plan .floor { fill: #fff; }
+.inhabit-plan .shower { fill: #e8f1f7; stroke: #8fb4cf; stroke-width: 6; }
+.inhabit-plan .swing { fill: none; stroke: #8C857B; stroke-width: 6; stroke-dasharray: 26 18; }
+.inhabit-plan .leaf { stroke: #2B2927; stroke-width: 22; }
+.inhabit-plan .rug { fill: none; stroke: #a9a299; stroke-width: 6; stroke-dasharray: 34 22; }
+.inhabit-plan .occ { fill: #ece7df; stroke: #2B2927; stroke-width: 9; filter: url(#soft); }
+.inhabit-plan .occ.fixture { fill: #fff; stroke-width: 10; }
+.inhabit-plan .occ.wallitem { fill: #f3f0eb; }
+.inhabit-plan .glass { fill: #cfe1ee; stroke: #6f9cbd; stroke-width: 8; }
+.inhabit-plan .above { fill: none; stroke: #6B655C; stroke-width: 7; stroke-dasharray: 30 20; }
+.inhabit-plan .wall { fill: #1f1d1b; }
 .inhabit-plan .opening { fill: #fff; }
-.inhabit-plan .jamb { stroke: #2B2927; stroke-width: 10; }
-.inhabit-plan .dim line { stroke: #2B2927; stroke-width: 5; }
-.inhabit-plan .dim .ext { stroke-width: 3; }
-.inhabit-plan .dim .tick { stroke-width: 8; }
-.inhabit-plan .dim text { font-size: 84px; fill: #2B2927; }
-.inhabit-plan .dim.clear line { stroke: #1f6b3f; stroke-width: 7; }
-.inhabit-plan .dim.clear text { fill: #1f6b3f; font-size: 82px; font-weight: 800; }
-.inhabit-plan .tag { fill: #fff; stroke: #2B2927; stroke-width: 8; }
-.inhabit-plan .tagtext { font-size: 78px; font-weight: 800; fill: #2B2927; stroke-width: 0; }
-.inhabit-plan .size { font-size: 70px; fill: #2B2927; }
-.inhabit-plan .zone { font-size: 92px; letter-spacing: 6px; fill: #1f5a3a; font-weight: 800; }
-.inhabit-plan .zonesub { font-size: 76px; fill: #1f5a3a; font-weight: 700; }
-.inhabit-plan .leader { stroke: #2B2927; stroke-width: 5; }
+.inhabit-plan .jamb { stroke: #1f1d1b; stroke-width: 10; }
+.inhabit-plan .dim line { stroke: #9a7a45; stroke-width: 4; }
+.inhabit-plan .dim .ext { stroke: #c9b48c; stroke-width: 3; }
+.inhabit-plan .dim .tick { stroke-width: 6; }
+.inhabit-plan .dim text { font-size: 86px; fill: #8a6a35; font-weight: 600; }
+.inhabit-plan .dim.clear line { stroke: #9a7a45; stroke-width: 5; stroke-dasharray: 26 18; }
+.inhabit-plan .dim.clear .tick { stroke-dasharray: none; }
+.inhabit-plan .dim.clear text { fill: #8a6a35; font-size: 78px; font-weight: 700;
+  paint-order: stroke; stroke: #fff; stroke-width: 18px; stroke-linejoin: round; }
+.inhabit-plan .tag { fill: #2B2927; stroke: #fff; stroke-width: 10; }
+.inhabit-plan .tagtext { font-size: 74px; font-weight: 700; fill: #fff; }
+.inhabit-plan .size { font-size: 64px; fill: #4d4740; font-weight: 600; }
+.inhabit-plan .zone { font-size: 70px; letter-spacing: 14px; fill: #8C857B; font-weight: 600; }
+.inhabit-plan .zonesub { font-size: 64px; fill: #8C857B; font-weight: 500; }
+.inhabit-plan .leader { stroke: #6B655C; stroke-width: 4; }
 .inhabit-plan .north { fill: #2B2927; }
-.inhabit-plan .label { font-size: 72px; fill: #2B2927; }
+.inhabit-plan .label { font-size: 70px; fill: #6B655C; }
 .inhabit-plan .sbb { fill: #2B2927; }
 .inhabit-plan .sbw { fill: #fff; stroke: #2B2927; stroke-width: 4; }

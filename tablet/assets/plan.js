@@ -98,8 +98,13 @@
     // starts past its end so it doesn't sit on the ticks.
     const vertical = Math.abs(bx - ax) < Math.abs(by - ay), len = Math.hypot(bx - ax, by - ay);
     const short = len < 300;
-    let [px, py] = short ? (vertical ? [ax, Math.max(ay, by) + 50] : [Math.max(ax, bx) + 50, ay]) : [(ax + bx) / 2, (ay + by) / 2];
-    let anchor = short ? "start" : "middle";
+    const outward = off[0] || off[1]; // a chain: a short one's text moves further out, clear of its neighbours
+    let [px, py] = short && !outward ? (vertical ? [ax, Math.max(ay, by) + 50] : [Math.max(ax, bx) + 50, ay]) : [(ax + bx) / 2, (ay + by) / 2];
+    if (short && outward) {
+      const n = Math.hypot(...off);
+      [px, py] = [px + (off[0] / n) * 110, py + (off[1] / n) * 110];
+    }
+    let anchor = short && !outward ? "start" : "middle";
     if (atStart && !short) { // text from the measured item's end, so it doesn't sit on whatever is mid-way
       const forward = vertical ? Math.sign(by - ay) : Math.sign(bx - ax);
       [px, py] = vertical ? [ax, ay + forward * 60] : [ax + forward * 60, ay];
@@ -158,13 +163,10 @@
     const pat = el("pattern", { id: "hatch", width: 45, height: 45, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, defs);
     el("rect", { width: 45, height: 45, fill: "#e6e1d9" }, pat);
     el("line", { x1: 0, y1: 0, x2: 0, y2: 45, stroke: "#9c958a", "stroke-width": 4 }, pat);
-    // Finishes as built: the floor is the room's honed stone (texture = 1.2 m, two 600 mm tiles, as in
-    // Unreal); the walls are lined with whichever wall tile is chosen.
+    // Clean drawing (white floor, like a CAD sheet); the finishes are named in the side panel instead.
     const tile = config.walltile || "Beige";
-    for (const [id, href] of [["floortile", "floor-tile.jpg"], ["walltile", `tile-${tile}.jpg`]]) {
-      const tp = el("pattern", { id, width: 1200, height: 1200, patternUnits: "userSpaceOnUse" }, defs);
-      el("image", { href: assets + href, width: 1200, height: 1200, preserveAspectRatio: "none" }, tp);
-    }
+    const soft = el("filter", { id: "soft", x: "-20%", y: "-20%", width: "140%", height: "140%" }, defs);
+    el("feDropShadow", { dx: 0, dy: 14, stdDeviation: 16, "flood-color": "#2B2927", "flood-opacity": 0.16 }, soft);
 
     const name = (cat, v) => (catalogue[cat] || []).find((o) => o.value === v) || {};
     const items = plan.items
@@ -179,7 +181,6 @@
     for (const d of plan.doors) { // swing zone and arc
       const r = d.width, [hx, hy] = d.hinge;
       const sweepFlag = ((d.closed[0] - hx) * (d.open[1] - hy) - (d.closed[1] - hy) * (d.open[0] - hx)) > 0 ? 0 : 1;
-      el("path", { d: `M${hx},${Y(hy)} L${d.closed[0]},${Y(d.closed[1])} A${r},${r} 0 0 ${sweepFlag} ${d.open[0]},${Y(d.open[1])} Z`, class: "swingzone" }, svg);
       el("path", { d: `M${d.closed[0]},${Y(d.closed[1])} A${r},${r} 0 0 ${sweepFlag} ${d.open[0]},${Y(d.open[1])}`, class: "swing" }, svg);
       el("line", { x1: hx, y1: Y(hy), x2: d.open[0], y2: Y(d.open[1]), class: "leaf" }, svg);
     }
@@ -192,8 +193,6 @@
     // Walls: solid poché, cut at the door opening.
     const W = room.wall;
     el("path", { d: `M${-W},${W} H${room.w + W} V${-(room.d + W)} H${-W} Z M0,0 V${-room.d} H${room.w} V0 Z`, class: "wall", "fill-rule": "evenodd" }, svg);
-    const L = 60; // wall tile lining, drawn inside the wall line
-    el("path", { d: `M${-L},${L} H${room.w + L} V${-(room.d + L)} H${-L} Z M0,0 V${-room.d} H${room.w} V0 Z`, class: "lining", "fill-rule": "evenodd" }, svg);
     for (const o of plan.openings) {
       el("rect", { x: o.from, y: -2, width: o.to - o.from, height: W + 4, class: "opening" }, svg);
       for (const x of [o.from, o.to]) el("line", { x1: x, y1: 0, x2: x, y2: W, class: "jamb" }, svg);
@@ -232,12 +231,14 @@
       // Tag: on the item if it's big enough and nothing else is there, else on a leader to the least
       // crowded free spot nearby (not on another item, not on another tag).
       const holds = (o) => o.box.x0 <= b.x0 + 2 && o.box.y0 <= b.y0 + 2 && o.box.x1 >= b.x1 - 2 && o.box.y1 >= b.y1 - 2;
-      const others = items.filter((o) => o !== i && o.kind !== "rug" && o.kind !== "shower" && !holds(o));
+      const others = items.filter((o) => o !== i && o.kind !== "rug" && !holds(o)); // incl. the shower: a tap's tag mustn't land in it
       // Candidates: [x, y, preference, with size text]. Best: the item's centre; then anywhere on the item
       // where the tag and its size fit clear of what stands on it; then the tag alone there (the size is
       // in the table); last, nearby on a leader.
-      const cands = small ? [] : [[cx, cy, 1500, true]];
-      if (!small) {
+      // The shower's tag and label go in a fixed row by its door side, clear of every shower head model.
+      const shower = i.kind === "shower";
+      const cands = shower ? [[cx - 300, b.y0 + 230, 5000, false]] : small ? [] : [[cx, cy, 1500, true]];
+      if (!small && !shower) {
         const ring = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [.7, .7], [-.7, .7], [.7, -.7], [-.7, -.7]];
         const sizeText = [[0, -1.9], [1.4, -1.9], [-1.4, -1.9]];
         const clear = (px, py, pts) => pts.every(([u, v]) => inside(i.poly, px + u * 110, py + v * 110) &&
@@ -249,7 +250,7 @@
             cands.push(clear(px, py, sizeText) ? [px, py, 1200 - pull, true] : [px, py, 900 - pull, false]);
           }
       }
-      for (const r of [330, 480, 650]) for (let a = 0; a < 12; a++) cands.push([cx + Math.cos((a * Math.PI) / 6) * r, cy + Math.sin((a * Math.PI) / 6) * r, 0, true]);
+      if (!shower) for (const r of [330, 480, 650]) for (let a = 0; a < 12; a++) cands.push([cx + Math.cos((a * Math.PI) / 6) * r, cy + Math.sin((a * Math.PI) / 6) * r, 0, true]);
       let tx = cx, ty = cy, withSize = true, bestScore = -Infinity;
       for (const [px, py, bonus, sz] of cands) {
         const nearest = Math.min(1000, ...tags.map(([x, y]) => Math.hypot(x - px, y - py)));
@@ -265,11 +266,14 @@
       tags.push([tx, ty]);
       el("circle", { cx: tx, cy: Y(ty), r: 72, class: "tag" }, g);
       el("text", { x: tx, y: Y(ty) + 27, class: "tagtext", "text-anchor": "middle" }, g, String(n));
-      if (!small && withSize && i.kind !== "shower") { // under the tag, kept off the walls
+      if (!small && withSize && i.kind === "fixture") { // fittings' sizes on the drawing; the rest in the table
         const side = tx > room.w - 300 ? ["end", tx + 62] : tx < 300 ? ["start", tx - 62] : ["middle", tx];
         el("text", { x: side[1], y: Y(ty) + 150, class: "size", "text-anchor": side[0] }, g, size);
       }
-      if (i.kind === "shower") el("text", { x: cx, y: Y(cy) + 130, class: "zone", "text-anchor": "middle" }, g, `SHOWER ${w} × ${d}`);
+      if (i.kind === "shower") {
+        el("text", { x: tx + 115, y: Y(ty) - 5, class: "zone" }, g, "SHOWER"); // beside its tag
+        el("text", { x: tx + 115, y: Y(ty) + 75, class: "zonesub" }, g, `${w} × ${d}`);
+      }
       const info = name(i.category, i.option);
       schedule.push({ n, label: i.label, model: info.model ? `Kohler ${info.model}` : "", size, z: i.z, kind: i.kind });
 
@@ -279,7 +283,7 @@
         const f = sweep(i, front, occ, room);
         if (f.t < Infinity) {
           const [dx, dy] = DIRS[front];
-          dim(g, [f.x, f.y], [f.x + dx * f.t, f.y + dy * f.t], [0, 0], `${Math.round(f.t)} clear`, "dim clear", true);
+          dim(g, [f.x, f.y], [f.x + dx * f.t, f.y + dy * f.t], [0, 0], String(Math.round(f.t)), "dim clear", true);
         }
         for (const sideDir of across ? ["N", "S"] : ["E", "W"]) { // along the wall, from each side to the next thing
           const s = sweep(i, sideDir, occ, room);
@@ -294,8 +298,8 @@
 
     // Clear floor label at the most open spot.
     const [sx, sy] = stats.spot;
-    el("text", { x: sx, y: Y(sy) - 30, class: "zone", "text-anchor": "middle" }, g, "CLEAR FLOOR");
-    el("text", { x: sx, y: Y(sy) + 60, class: "zonesub", "text-anchor": "middle" }, g, `${stats.free.toFixed(2)} m²`);
+    el("text", { x: sx, y: Y(sy) - 20, class: "zone", "text-anchor": "middle" }, g, "CLEAR FLOOR");
+    el("text", { x: sx, y: Y(sy) + 75, class: "zonesub", "text-anchor": "middle" }, g, `${stats.free.toFixed(2)} m²`);
 
     // North arrow and scale bar, bottom left outside the room.
     const nx = -M + 260, ny = room.d + M - 360;
@@ -323,10 +327,10 @@
       </dl>
       <table><thead><tr><th></th><th>Item</th><th>W × D</th><th>Height</th></tr></thead><tbody>${rows}</tbody></table>
       <ul class="legend">
-        <li><i class="sw occ"></i>Occupied floor (hatched)</li>
-        <li><i class="sw floor"></i>Clear walking space (floor tile)</li>
+        <li><i class="sw occ"></i>Occupied floor (shaded)</li>
+        <li><i class="sw floor"></i>Clear walking space (white)</li>
         <li><i class="sw dash"></i>Overhead or drain (dashed)</li>
-        <li><i class="sw clear"></i>Clearance, mm (green)</li>
+        <li><i class="sw clear"></i>Clearance, mm (dashed)</li>
         <li><i class="sw arc"></i>Door swing</li>
       </ul>
       <p class="foot">All dimensions in mm. Heights from the floor. Source: ${plan.source}, ${plan.generated.replace("T", " ")}.</p>`;
