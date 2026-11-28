@@ -1,0 +1,24 @@
+INHABIT  -  interactive bathroom showroom
+Glyptika Studios LLP
+
+TO INSTALL
+1. Right-click the downloaded zip, choose "Extract All", and extract it anywhere.
+2. Open the extracted "Inhabit" folder and double-click "Setup and start Inhabit".
+   If Windows shows "Windows protected your PC", click "More info", then "Run anyway".
+3. Setup checks this PC, installs the Microsoft runtime if it is missing
+   (Windows asks for permission once), adds an "Inhabit" icon to the desktop and starts it.
+   After that you can delete the extracted folder and the zip.
+4. On the first start Windows may ask whether "Node.js" may use networks. Either answer works;
+   "Allow" on private networks is fine.
+
+EVERY DAY
+- Double-click the Inhabit icon on the desktop. After about a minute the room fills the screen.
+- A small Inhabit window shows a link. Open it on the phone or tablet (it is also copied,
+  so you can paste it into a message to yourself). The link changes each time Inhabit starts.
+- To stop: press Enter in the small Inhabit window (or close it, then F11 / Alt+F4 the room).
+
+THIS PC NEEDS
+- Windows 10 (2004 or later) or Windows 11, 64-bit
+- An NVIDIA RTX graphics card, RTX 4060 or better, with 8 GB of graphics memory
+- 16 GB of memory (32 GB recommended), about 20 GB of free disk space
+- An internet connection for the phone link

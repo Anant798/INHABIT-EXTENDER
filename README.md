@@ -97,6 +97,23 @@ anyone who has it can use the tablet page while the demo runs. Phones need it be
 allow the microphone only on `https` or `localhost`. For a fixed link (e.g. a showroom QR code),
 set up a named Cloudflare tunnel on a Glyptika domain.
 
+## Client package
+
+A zip for a client's PC with no source code in it: the room as a packaged Unreal game (cooked `.pak`),
+the control server as compiled JavaScript, plus node, ffmpeg, the voice tools and the tunnel.
+
+1. Package the room (about 30 min the first time):
+   `RunUAT.bat BuildCookRun -project=<repo>\unreal\Inhabit.uproject -noP4 -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -archive -archivedirectory=E:\Projects\Inhabit\Package\Unreal -nodebuginfo`
+2. `cd control-server; npm run build`
+3. `powershell -ExecutionPolicy Bypass -File tools\make-package.ps1` writes `E:\Projects\Inhabit\Package\Inhabit-Setup.zip`.
+
+On the client's PC: unzip, double-click **Setup and start Inhabit**. `package\setup.ps1` checks Windows,
+the graphics card, memory, disk and Edge, installs the Visual C++ runtime only if it is missing, copies
+everything to `%LOCALAPPDATA%\Inhabit`, adds an **Inhabit** desktop icon and starts it
+(`package\start-inhabit.ps1`; logs in `%LOCALAPPDATA%\Inhabit\logs`). The client instructions are
+`package\READ ME FIRST.txt`. Keep the package scripts plain ASCII: Windows PowerShell 5.1 misreads
+other characters.
+
 ## What the voice understands
 
 Deterministic phrase rules (`control-server/src/intent.ts`), no LLM:
