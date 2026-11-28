@@ -386,6 +386,7 @@ let lookTimer = null;
 function setLook({ yaw, pitch }) {
   if (typeof yaw === "number") {
     look.value = yaw;
+    InhabitPlan.look(document.querySelector("#planSheet svg"), yaw); // the plan's camera faces the same way
     const d = Math.round(Math.abs(yaw));
     look.setAttribute("aria-valuetext", d === 0 ? "facing the room" : `turned ${d} degrees ${yaw < 0 ? "left" : "right"}`);
   }

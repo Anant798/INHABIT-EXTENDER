@@ -134,3 +134,13 @@ test("shower walls: the side and front glass resize the shower, the door goes al
   const left = m.find((x) => x.objects.includes("SM_WallPiece_S_L"))! as unknown as { a: number; tx: number };
   assert.ok(left.a > 1); // a real block now: from the corner to the moved opening
 });
+
+test("3D view spot: the camera moves on the plan as layout.camera, stays inside the room, and moves no object", () => {
+  const plan = JSON.parse(fs.readFileSync(path.join(ASSETS, "plan.json"), "utf8"));
+  const at = (o: { dx: number; dy: number }) => JSON.stringify(P.place(plan, {}, {}, "camera", o)); // another vm realm: compare as JSON
+  assert.equal(at({ dx: 600, dy: -200 }), JSON.stringify({ dx: 600, dy: -200, r: 0 }));
+  // Far past the north-east corner: kept 200 mm inside it (the camera stands at 1050, 700 mm).
+  assert.equal(at({ dx: 9000, dy: 9000 }), JSON.stringify({ dx: plan.room.w - 200 - 1050, dy: plan.room.d - 200 - 700, r: 0 }));
+  const moved = (layout: object) => JSON.stringify(P.moves3d(plan, {}, layout));
+  assert.equal(moved({ camera: { dx: 600, dy: 0 } }), moved({}));
+});

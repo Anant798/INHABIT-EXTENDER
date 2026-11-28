@@ -116,6 +116,7 @@
       const msg = JSON.parse(ev.data);
       if (msg.type === "camera") Object.assign(view, { yaw: msg.yaw, pitch: msg.pitch });
       if (msg.type === "state" && msg.camera) Object.assign(view, msg.camera);
+      if (msg.type === "camera" || msg.type === "state") InhabitPlan.look(planSvg, view.yaw); // the plan's camera faces the same way
       // The plan follows the design: the same messages Unreal gets.
       if (msg.type === "state") { Object.assign(config, msg.state); planLayout = msg.layout || {}; showView(msg.view || "3d"); }
       if (msg.type === "layout") { planLayout = msg.layout || {}; drawPlan(); }

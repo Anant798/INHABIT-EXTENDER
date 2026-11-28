@@ -88,5 +88,11 @@
   box-shadow: 0 3px 10px rgba(43, 41, 39, .35); }
 .inhabit-plan .plan-handle:active { cursor: grabbing; }
 .inhabit-plan .plan-handle[hidden] { display: none; }
+/* The 3D view's camera: drag the body; the cone (what it sees) lets clicks through to what's under it. */
+.inhabit-plan .cam-cone { fill: rgba(176, 141, 87, .14); stroke: #B08D57; stroke-width: 6; stroke-dasharray: 24 16; pointer-events: none; }
+.inhabit-plan .cam-body { fill: #2B2927; stroke: #fff; stroke-width: 12; }
+.inhabit-plan .cam-dot { fill: #B08D57; }
+.inhabit-plan .cam.selected .cam-body { stroke: #B08D57; stroke-width: 24; }
+.inhabit-plan .sw.cam { border: 0; background: #2B2927; border-radius: 3px; }
 .inhabit-plan .glass.selected { stroke: #B08D57; }
 .inhabit-plan .glass.clash { stroke: #c0392b; }

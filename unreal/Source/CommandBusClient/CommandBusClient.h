@@ -47,6 +47,11 @@ private:
 	float CurrentPitch = 0.f;
 	void ReadCamera(const TSharedPtr<FJsonObject>& Camera);
 	TOptional<FRotator> BaseRotation; // the camera's rotation as placed in the level
+	// The camera's spot, moved on the 2D plan: layout.camera {dx,dy} in plan mm (y north). Same height.
+	FVector TargetOffset = FVector::ZeroVector; // Unreal cm
+	FVector CurrentOffset = FVector::ZeroVector;
+	TOptional<FVector> BaseLocation;
+	void ReadLayout(const TSharedPtr<FJsonObject>& Layout);
 
 	void Connect();
 	void OnMessage(const FString& Message);

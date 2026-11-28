@@ -97,6 +97,14 @@ void UCommandBusClient::OnMessage(const FString& Message)
 	{
 		ReadCamera(Json);
 	}
+	else if (Type == TEXT("layout"))
+	{
+		const TSharedPtr<FJsonObject>* Layout;
+		if (Json->TryGetObjectField(TEXT("layout"), Layout))
+		{
+			ReadLayout(*Layout);
+		}
+	}
 	else if (Type == TEXT("moves"))
 	{
 		const TArray<TSharedPtr<FJsonValue>>* Moves;
@@ -111,6 +119,11 @@ void UCommandBusClient::OnMessage(const FString& Message)
 		if (Json->TryGetObjectField(TEXT("camera"), Camera))
 		{
 			ReadCamera(*Camera);
+		}
+		const TSharedPtr<FJsonObject>* Layout;
+		if (Json->TryGetObjectField(TEXT("layout"), Layout))
+		{
+			ReadLayout(*Layout);
 		}
 		const TArray<TSharedPtr<FJsonValue>>* Moves;
 		if (Json->TryGetArrayField(TEXT("moves"), Moves))
@@ -245,6 +258,12 @@ void UCommandBusClient::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	if (!BaseRotation.IsSet())
 	{
 		BaseRotation = Camera->GetActorRotation();
+		BaseLocation = Camera->GetActorLocation();
+	}
+	if (!CurrentOffset.Equals(TargetOffset, 0.1f))
+	{
+		CurrentOffset = FMath::VInterpTo(CurrentOffset, TargetOffset, DeltaTime, CameraTurnSpeed);
+		Camera->SetActorLocation(BaseLocation.GetValue() + CurrentOffset);
 	}
 	if (FMath::IsNearlyEqual(CurrentYaw, TargetYaw, 0.01f) && FMath::IsNearlyEqual(CurrentPitch, TargetPitch, 0.01f))
 	{
@@ -253,6 +272,20 @@ void UCommandBusClient::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	CurrentYaw = FMath::FInterpTo(CurrentYaw, TargetYaw, DeltaTime, CameraTurnSpeed);
 	CurrentPitch = FMath::FInterpTo(CurrentPitch, TargetPitch, DeltaTime, CameraTurnSpeed);
 	Camera->SetActorRotation(BaseRotation.GetValue() + FRotator(CurrentPitch, CurrentYaw, 0.f));
+}
+
+// The 2D plan's layout; only its "camera" entry ({dx,dy}, plan mm, y north) is the camera's. Missing = back home.
+// The plan keeps it inside the room; the clamp here only stops a bad message throwing the view far away.
+void UCommandBusClient::ReadLayout(const TSharedPtr<FJsonObject>& Layout)
+{
+	double Dx = 0, Dy = 0;
+	const TSharedPtr<FJsonObject>* Cam;
+	if (Layout->TryGetObjectField(TEXT("camera"), Cam))
+	{
+		(*Cam)->TryGetNumberField(TEXT("dx"), Dx);
+		(*Cam)->TryGetNumberField(TEXT("dy"), Dy);
+	}
+	TargetOffset = FVector(FMath::Clamp(Dx, -5000.0, 5000.0) / 10.0, -FMath::Clamp(Dy, -5000.0, 5000.0) / 10.0, 0.0);
 }
 
 // {"yaw":deg,"pitch":deg}, either may be missing. Same limits as the control server.

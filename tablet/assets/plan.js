@@ -174,6 +174,14 @@
     return Object.keys(g).sort((a, c) => g[a] - g[c])[0];
   }
   const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  // Where the 3D view stands (unreal/Scripts/build_level.py Camera_TV: Blender (1.05, 0.70) m, Unreal yaw -66).
+  // Moved on the plan as the layout key "camera" (Unreal reads it, same height); it turns by the look sliders.
+  const CAMERA = { x: 1050, y: 700, yaw: -66 }, CAM_MARGIN = 200; // mm kept from the walls
+  function camPlace(room, o) { // its offset, kept inside the room
+    const c = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    return { dx: Math.round(c(CAMERA.x + num(o.dx), CAM_MARGIN, room.w - CAM_MARGIN) - CAMERA.x),
+             dy: Math.round(c(CAMERA.y + num(o.dy), CAM_MARGIN, room.d - CAM_MARGIN) - CAMERA.y), r: 0 };
+  }
   function ownOf(layout, key) {
     const v = layout[key] || {};
     return { dx: num(v.dx), dy: num(v.dy), r: ((Math.round(num(v.r)) % 4) + 4) % 4 };
@@ -464,6 +472,7 @@
   // Where an item lands when dropped or turned: its own { dx, dy, r }, kept in the room, its back snapped
   // flush to a wall or a built-in within 50 mm. Returns what to store in layout. Doors: kept on their line.
   function place(plan, config, layout, key, o) {
+    if (key === "camera") return camPlace(plan.room, o);
     const r = ((Math.round(num(o.r)) % 4) + 4) % 4;
     const p = prepare(plan, config, { ...layout, [key]: { ...o, r } });
     const door = p.doors.find((d) => d.key === key);
@@ -526,7 +535,7 @@
       const host = svg.parentNode, el = svg._sel && svg.querySelector(`[data-key="${svg._sel}"]`);
       handle.hidden = !el;
       if (!el) return;
-      const r = el.getBoundingClientRect(), h = host.getBoundingClientRect();
+      const r = (el.querySelector(".cam-body") || el).getBoundingClientRect(), h = host.getBoundingClientRect(); // the camera: by its body, not its cone
       const x = Math.min(r.right + 6, h.right - 60) - h.left + host.scrollLeft;
       const y = Math.min(r.bottom + 6, h.bottom - 60) - h.top + host.scrollTop;
       handle.style.left = `${Math.max(4, x)}px`;
@@ -646,7 +655,7 @@
     const occ = prep.occ;
     const stats = raster(room, occ);
     // What the drag controller needs between renders.
-    svg._plan = { plan, config, layout, items: items.concat(prep.doors), room };
+    svg._plan = { plan, config, layout, items: items.concat(prep.doors, [{ key: "camera", mode: "camera" }]), room };
     if (svg._chip) {
       svg._chip.hidden = !Object.keys(layout).length;
       svg._chip.textContent = "Layout changed · Reset";
@@ -810,6 +819,19 @@
     el("text", { x: sbx, y: Y(sby) - 30, class: "label" }, g, "0");
     el("text", { x: sbx + 1000, y: Y(sby) - 30, class: "label", "text-anchor": "end" }, g, "1 m");
 
+    // The 3D view's spot: a camera and its field of view (100°), on top so it can always be grabbed.
+    // The outer group takes the drag transform, the inner one the spot, the cone the look sliders' turn.
+    const cp = camPlace(room, ownOf(layout, "camera"));
+    const cam = el("g", { "data-key": "camera", class: "movable cam" }, svg);
+    el("title", {}, cam, "3D view: drag to stand somewhere else in the room");
+    const at = el("g", { transform: `translate(${CAMERA.x + cp.dx} ${Y(CAMERA.y + cp.dy)})` }, cam);
+    const turned = el("g", { class: "cam-turn", transform: `rotate(${CAMERA.yaw + num(svg._look)})` }, at);
+    const R = 900, h = (50 * Math.PI) / 180; // pointing +x (east) before the turn
+    el("path", { class: "cam-cone", d: `M0,0 L${R * Math.cos(h)},${-R * Math.sin(h)} A${R},${R} 0 0 1 ${R * Math.cos(h)},${R * Math.sin(h)} Z` }, turned);
+    el("rect", { class: "cam-body", x: -130, y: -95, width: 190, height: 190, rx: 30 }, turned);
+    el("path", { class: "cam-body", d: "M60,-60 L150,-110 L150,110 L60,60 Z" }, turned);
+    el("circle", { class: "cam-dot", cx: -35, cy: 0, r: 42 }, turned);
+
     // Side panel: what's on the plan, measured.
     const pct = (v) => Math.round((v / stats.total) * 100);
     const rows = schedule.map((s) => `<tr><td class="n">${s.n}</td><td>${s.label}${s.model ? `<small>${s.model}</small>` : ""}</td><td>${s.size}</td><td>${s.z[0]}–${s.z[1]}</td></tr>`).join("");
@@ -832,11 +854,19 @@
         <li><i class="sw dash"></i>Overhead or drain (dashed)</li>
         <li><i class="sw clear"></i>Clearance, mm (dashed)</li>
         <li><i class="sw arc"></i>Door swing</li>
+        <li><i class="sw cam"></i>3D view (drag to move it)</li>
       </ul>
       <p class="foot">All dimensions in mm. Heights from the floor. Source: ${plan.source}, ${plan.generated.replace("T", " ")}.</p>`;
     if (svg._afterRender) svg._afterRender();
     return stats;
   }
 
-  window.InhabitPlan = { render, interact, moves3d, _test: { raster, cast, box, inside, prepare, frontClear, place, withOff, doorAt, moves3d } };
+  // The look sliders' turn (deg, as the "camera" message's yaw), shown on the camera's cone without a redraw.
+  function look(svg, yaw) {
+    svg._look = num(yaw);
+    const t = svg.querySelector(".cam-turn");
+    if (t) t.setAttribute("transform", `rotate(${CAMERA.yaw + svg._look})`);
+  }
+
+  window.InhabitPlan = { render, interact, moves3d, look, _test: { raster, cast, box, inside, prepare, frontClear, place, withOff, doorAt, moves3d } };
 })();
