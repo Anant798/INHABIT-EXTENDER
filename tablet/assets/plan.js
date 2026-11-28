@@ -260,8 +260,8 @@
     for (const w of ["S", "N", "W", "E"]) {
       const names = ["L", "R", "H"].map((k) => `SM_WallPiece_${w}_${k}`);
       const blocks = changed && (w === door.baseWall || w === door.wall);
-      out.push({ objects: [W.objects[w]], ...(blocks ? HIDE : IDENT) });
-      if (!blocks) { names.forEach((n) => out.push({ objects: [n], ...HIDE })); continue; }
+      out.push({ objects: [W.objects[w]], ...(blocks ? HIDE : (plan.wallXf && plan.wallXf[w]) || IDENT) });
+      if (!blocks) { names.forEach((n) => out.push({ objects: [n], ...((plan.fill && plan.fill[n]) || HIDE) })); continue; }
       const along = w === "S" || w === "N", lo = along ? -T : 0, hi = along ? room.w + T : room.d;
       const band = { S: [-T, 0], N: [room.d, room.d + T], W: [-T, 0], E: [room.w, room.w + T] }[w];
       const box = (a0, a1, z0, z1) => (along ? blockXf(a0, a1, band[0], band[1], z0, z1) : blockXf(band[0], band[1], a0, a1, z0, z1));
@@ -304,6 +304,110 @@
              tx: o[0] + fix.dx, ty: o[1] + fix.dy };
   }
   const IDENT = { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
+
+  // A room from an uploaded floor plan: the built room (plan.json) made size.w x size.d mm inside, with a
+  // size.h mm ceiling. Everything keeps to its side of the room: the shower and all in its corner go with
+  // that corner; anything else in the west / south third stays, in the east / north third goes with those
+  // walls, in between part-way. The floor and ceiling stretch. The walls slide with what's set into them
+  // (the door opening, the shower niche, the slatted niche) and spare tiled pieces fill the gaps; the plain
+  // east wall stretches. Items carry `pre` (their shift): the 3D room adds it to their plan moves.
+  // shortcut: one template room re-fitted, so a much smaller room can crowd its fittings (drawn as they are,
+  // to be dragged apart); a room unlike this one would need its own 3D model.
+  function resize(plan, size) {
+    const R = plan.room;
+    if (!size || !plan.shell) return plan;
+    const W = Math.round(num(size.w) || R.w), D = Math.round(num(size.d) || R.d), H = Math.round(num(size.h) || R.ceiling);
+    const SX = W - R.w, SY = D - R.d, DZ = H - R.ceiling, T = R.wall;
+    if (!SX && !SY && !DZ) return plan;
+    const sh = plan.items.find((i) => i.kind === "shower"), sb = sh && box(sh.poly);
+    const ramp = (c, len, grow) => grow * Math.max(0, Math.min(1, (c / len - 0.35) / 0.3));
+    const shiftOf = (x0, x1, y0, y1) => (sb && x0 >= sb.x0 - 20 && y0 >= sb.y0 - 20 ? { dx: SX, dy: SY }
+      : { dx: ramp((x0 + x1) / 2, R.w, SX), dy: ramp((y0 + y1) / 2, R.d, SY) });
+    const mv = (s) => ([x, y]) => [Math.round(x + s.dx), Math.round(y + s.dy)];
+    // Things that touch or overlap seen from above move as one (the vanity with its basin, taps and mirror; the
+    // ledge with the WC and the slatted wall), by where the group is; a group that would run into the shower is
+    // pushed clear of it (a smaller room), staying inside the room.
+    const isWall = new Set(Object.values(plan.walls.objects));
+    const things = [
+      ...plan.items.map((i) => { const b = box(i.poly); return { key: `i:${i.id}`, b, z: i.z }; }),
+      ...plan.shell.map(({ name, box: [x0, x1, y0, y1, z0, z1] }) => ({ key: `s:${name}`, b: { x0, x1, y0, y1 }, z: [z0, z1] })),
+    ].filter((t) => !isWall.has(t.key.slice(2)) && !(t.b.x1 - t.b.x0 > 0.6 * R.w && t.b.y1 - t.b.y0 > 0.6 * R.d) &&
+                    !(sb && t.b.x0 >= sb.x0 - 20 && t.b.y0 >= sb.y0 - 20) && t.z[1] > 50); // not walls, floor/ceiling, the shower corner, rugs
+    const up = things.map((_, k) => k), root = (k) => (up[k] === k ? k : (up[k] = root(up[k])));
+    const touch = (a, b) => a.x0 <= b.x1 + 10 && b.x0 <= a.x1 + 10 && a.y0 <= b.y1 + 10 && b.y0 <= a.y1 + 10;
+    for (let a = 0; a < things.length; a++) for (let c = a + 1; c < things.length; c++) if (touch(things[a].b, things[c].b)) up[root(a)] = root(c);
+    const groupShift = {}, byRoot = {};
+    things.forEach((t, k) => { const g = (byRoot[root(k)] ||= { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, keys: [] });
+      g.x0 = Math.min(g.x0, t.b.x0); g.x1 = Math.max(g.x1, t.b.x1); g.y0 = Math.min(g.y0, t.b.y0); g.y1 = Math.max(g.y1, t.b.y1); g.keys.push(t.key); });
+    for (const g of Object.values(byRoot)) {
+      const s = shiftOf(g.x0, g.x1, g.y0, g.y1);
+      if (sb) { // clear of the shower in its corner: back south, or west, whichever is less, not out of the room
+        const into = { y: g.y1 + s.dy - (sb.y0 + SY - 40), x: g.x1 + s.dx - (sb.x0 + SX - 40) }; // 40 mm short of its glass
+        const overlaps = into.y > 0 && into.x > 0 && g.x0 + s.dx < sb.x1 + SX && g.y0 + s.dy < sb.y1 + SY;
+        if (overlaps) {
+          if (into.y <= into.x && g.y0 + s.dy - into.y >= 0) s.dy -= into.y;
+          else if (g.x0 + s.dx - into.x >= 0) s.dx -= into.x;
+        }
+      }
+      for (const k of g.keys) groupShift[k] = s;
+    }
+    const shiftFor = (key, x0, x1, y0, y1) => groupShift[key] || shiftOf(x0, x1, y0, y1);
+    const items = plan.items.map((i) => { const b = box(i.poly), s = shiftFor(`i:${i.id}`, b.x0, b.x1, b.y0, b.y1); return { ...i, poly: i.poly.map(mv(s)), pre: s }; });
+    const doors = plan.doors.map((d) => {
+      // The room door keeps its distance from the west end (the south wall goes with it); the shower door its corner.
+      const s = d.hinge[1] < 0 ? { dx: 0, dy: 0 } : shiftOf(Math.min(d.hinge[0], d.closed[0]), Math.max(d.hinge[0], d.closed[0]), d.hinge[1], d.closed[1]);
+      return { ...d, hinge: mv(s)(d.hinge), closed: mv(s)(d.closed), open: mv(s)(d.open), pre: s };
+    });
+    const top = plan.walls.height, wallTop = top + Math.max(0, DZ);
+    // The 3D room's other objects: plan-mm placements with height (tz) and stretch up (sz).
+    const xf3d = {};
+    const ex = (e) => (e > R.w / 2 ? e + SX : e), ey = (e) => (e > R.d / 2 ? e + SY : e);
+    for (const { name, box: [x0, x1, y0, y1, z0] } of plan.shell) {
+      const tz = z0 >= 2700 ? DZ : 0;
+      if (x1 - x0 > 0.6 * R.w && y1 - y0 > 0.6 * R.d) { // floor and ceiling: stretched to the new walls
+        const a = (ex(x1) - ex(x0)) / (x1 - x0), d = (ey(y1) - ey(y0)) / (y1 - y0);
+        xf3d[name] = { a, b: 0, c: 0, d, tx: ex(x0) - a * x0, ty: ey(y0) - d * y0, tz, sz: 1 };
+      } else {
+        const s = shiftFor(`s:${name}`, x0, x1, y0, y1);
+        xf3d[name] = { ...IDENT, tx: s.dx, ty: s.dy, tz, sz: 1 };
+      }
+    }
+    // A light goes with the fitting it's in or on (the mirror's ring, the vanity, a niche, a downlight), so they stay
+    // together; one on its own (the coves) by where it is.
+    const near = (v, lo, hi) => v >= lo - 60 && v <= hi + 60;
+    for (const [name, [x, y, z]] of Object.entries(plan.lights || {})) {
+      const host = plan.shell.find(({ name: n, box: b }) => !isWall.has(n) && xf3d[n].a === 1 && xf3d[n].d === 1 && near(x, b[0], b[1]) && near(y, b[2], b[3]) && near(z, b[4], b[5]));
+      const item = !host && items.find((i) => { const b = box(i.poly); return near(x, b.x0 - i.pre.dx, b.x1 - i.pre.dx) && near(y, b.y0 - i.pre.dy, b.y1 - i.pre.dy) && near(z, i.z[0], i.z[1]); });
+      const s = host ? { dx: xf3d[host.name].tx, dy: xf3d[host.name].ty } : item ? item.pre : shiftOf(x, x, y, y);
+      xf3d[name] = { ...IDENT, tx: s.dx, ty: s.dy, tz: z >= 2700 ? DZ : 0, sz: 1 };
+    }
+    const wo = plan.walls.objects, at = (tx, ty, extra) => ({ ...IDENT, tx, ty, tz: 0, sz: 1, ...extra });
+    const wallXf = { S: at(0, 0), N: at(SX, SY), W: at(0, SY), E: at(SX, 0, { d: D / R.d }) };
+    for (const w of "SNWE") xf3d[wo[w]] = wallXf[w];
+    // Spare tiled pieces: where a sliding wall no longer reaches its corner, and above the walls for a taller room.
+    const fill = {};
+    const piece = (n, x0, x1, y0, y1, z0, z1) => { if (x1 - x0 > 1 && y1 - y0 > 1 && z1 - z0 > 1) fill[n] = blockXf(x0, x1, y0, y1, z0, z1); };
+    piece("SM_WallPiece_S_R", R.w + T, W + T, -T, 0, 0, top);
+    piece("SM_WallPiece_N_L", -T, -T + SX, D, D + T, 0, top);
+    piece("SM_WallPiece_W_L", -T, 0, 0, SY, 0, top);
+    piece("SM_WallPiece_S_H", -T, W + T, -T, 0, top, wallTop);
+    piece("SM_WallPiece_N_H", -T, W + T, D, D + T, top, wallTop);
+    piece("SM_WallPiece_W_H", -T, 0, 0, D, top, wallTop);
+    piece("SM_WallPiece_E_H", W, W + T, 0, D, top, wallTop);
+    return { ...plan, room: { ...R, w: W, d: D, ceiling: H }, items, doors,
+             openings: plan.openings.map((o) => ({ ...o })), // the door opening stays with the door (no shift)
+             walls: { ...plan.walls, height: wallTop }, xf3d, wallXf, fill, resized: { w: W, d: D, h: H } };
+  }
+  // The room door's layout offset ("door-0") that puts it where an uploaded plan has it: on wall S / N / W / E,
+  // centred `at` mm from that wall's west (S, N) or south (W, E) end.
+  function doorLayout(plan, door) {
+    const room = plan.room, op = plan.openings[0];
+    const base = FACES[WALL_LETTER[op.wall] || "S"](room).at((op.from + op.to) / 2);
+    const p = FACES[door.wall](room).at(door.at);
+    return { dx: Math.round(p[0] - base[0]), dy: Math.round(p[1] - base[1]) };
+  }
+  // A plan-mm move with a shift applied first (an item's place in the resized room): p -> M (p + s) + t.
+  const withPre = (xf, s) => (s ? { ...xf, tx: xf.tx + xf.a * s.dx + xf.b * s.dy, ty: xf.ty + xf.c * s.dx + xf.d * s.dy } : xf);
 
   // A door in its 2D state: r bit 1 hinges it on the other jamb, bit 2 swings it to the other side. The room
   // door goes in any wall (wallDoor); the shower door slides along the shower front, kept within it, and goes
@@ -418,13 +522,13 @@
       // The glass left of the door is drawn on the plan only (the 3D room has one return panel: right of it).
       if (dx0 - gap - (shower.box.x0 + 10) > 60) { // the spare front panel and frame fill this in 3D
         const l = seg(shower.box.x0 + 10, dx0 - gap, "glass_front_a"), k = (l.box.x1 - l.box.x0) / (ob.x1 - ob.x0);
-        frontA = { a: k, b: 0, c: 0, d: 1, tx: l.box.x0 - ob.x0 * k, ty: g.xf.ty };
+        frontA = withPre({ a: k, b: 0, c: 0, d: 1, tx: l.box.x0 - ob.x0 * k, ty: g.xf.ty }, g.pre);
         parts.push({ ...l, key: "glass_front_a", mode: null, objects: [] });
       }
       if (g.box.x1 - (dx1 + gap) > 60) {
         const r = seg(dx1 + gap, g.box.x1, "glass_return"), k = (r.box.x1 - r.box.x0) / (ob.x1 - ob.x0);
         parts.push({ ...r, xf: { a: k, b: 0, c: 0, d: 1, tx: r.box.x0 - ob.x0 * k, ty: g.xf.ty } });
-      } else gone = { objects: g.objects, xf: { a: 0.001, b: 0, c: 0, d: 1, tx: ob.x1 * 0.999, ty: g.xf.ty } };
+      } else gone = { objects: g.objects, xf: withPre({ a: 0.001, b: 0, c: 0, d: 1, tx: ob.x1 * 0.999, ty: g.xf.ty }, g.pre) };
       items.splice(gr, 1, ...parts);
     }
     // A moved item drawn red while it overlaps something it didn't overlap in the 3D room.
@@ -449,16 +553,20 @@
       if (o.length) out.push({ ...xf, objects: o });
     };
     const p = prepare(plan, config, layout);
-    for (const i of p.items) push(i.objects, i.xf);
-    for (const d of p.doors) push(d.objects, d.xf); // the room door moves with its frame; wallBlocks cut its new opening
+    for (const i of p.items) push(i.objects, withPre(i.xf, i.pre));
+    p.doors.forEach((d, k) => push(d.objects, withPre(d.xf, plan.doors[k].pre))); // the room door moves with its frame; wallBlocks cut its new opening
     for (const e of p.extra) push(e.objects, e);
     if (p.gone) push(p.gone.objects, p.gone.xf);
     for (const i of plan.items) {
       if (!i.category || seen.has((i.objects || [])[0])) continue;
       const q = prepare(plan, { ...config, [i.category]: i.option }, layout);
       const it = q.items.find((x) => x.category === i.category);
-      if (it) push(it.objects, it.xf);
+      if (it) push(it.objects, withPre(it.xf, it.pre));
     }
+    // The rest of the room (floor, ceiling, props, lights): where a resized room puts them, else as built.
+    const rest = { ...IDENT, tz: 0, sz: 1 };
+    for (const s of plan.shell || []) push([s.name], (plan.xf3d && plan.xf3d[s.name]) || rest);
+    for (const n of Object.keys(plan.lights || {})) push([n], (plan.xf3d && plan.xf3d[n]) || rest);
     return out;
   }
 
@@ -868,5 +976,5 @@
     if (t) t.setAttribute("transform", `rotate(${CAMERA.yaw + svg._look})`);
   }
 
-  window.InhabitPlan = { render, interact, moves3d, look, _test: { raster, cast, box, inside, prepare, frontClear, place, withOff, doorAt, moves3d } };
+  window.InhabitPlan = { render, interact, moves3d, look, resize, doorLayout, _test: { resize, doorLayout, raster, cast, box, inside, prepare, frontClear, place, withOff, doorAt, moves3d } };
 })();

@@ -27,7 +27,8 @@ Copy-Item "$root\control-server\src\catalogue.json", "$root\control-server\packa
 Move-Item "$app\control-server\src\package.json" "$app\control-server"
 Copy-Tree "$root\tablet" "$app\tablet"
 Copy-Tree "$root\tools\models" "$app\tools\models"
-Copy-Tree "$root\tools\bin" "$app\tools\bin" @('tv-browser')
+Copy-Tree "$root\tools\bin" "$app\tools\bin" @('tv-browser', '__pycache__')  # bin\python: the floor-plan reader's Python + torch
+Copy-Tree "$root\tools\floorplan" "$app\tools\floorplan" @('__pycache__')  # needs tools\models\xplor-best.pt
 Remove-Item "$app\tools\bin\*.log" -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force "$app\node", "$app\ffmpeg" | Out-Null
 Copy-Item $node "$app\node\node.exe"

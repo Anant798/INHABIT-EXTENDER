@@ -163,6 +163,7 @@
       <button type="button" class="pill" id="centre">Centre the view</button>
       <button type="button" class="pill" id="planHere">Floor plan here</button>
       <button type="button" class="pill" id="planView" aria-pressed="false">2D plan on the screen</button>
+      <button type="button" class="pill" id="upload">Upload floor plan</button>
     </div>
   </section>
 </main>
@@ -189,6 +190,7 @@
 
 <script src="/assets/intro.js"></script>
 <script src="/assets/plan.js"></script>
+<script src="/assets/upload.js"></script>
 <script>
 // Every tap on this page is one control-server message, the same shape voice sends.
 // The control server serves this page, so it lives at the same host (localhost, LAN or tunnel).
@@ -354,6 +356,10 @@ function connect() {
       for (const [category, value] of Object.entries({ ...DEFAULTS, ...msg.state })) markSelected(category, value);
       Object.assign(planConfig, msg.state);
       planLayout = msg.layout || {};
+      planRoom = msg.room || null;
+      drawPhonePlan();
+    } else if (msg.type === "room") {
+      planRoom = msg.room || null;
       drawPhonePlan();
     } else if (msg.type === "layout") {
       planLayout = msg.layout || {};
@@ -425,11 +431,12 @@ function setPlanButton(mode) {
 // The floor plan on this phone: the same drawing as the PC display, redrawn on every change.
 let CATALOGUE = null, planData = null;
 const planConfig = {}; // category -> chosen option; unset = the scene's default
-let planLayout = {}; // positions moved on the 2D plan only (shared with the PC display through the server)
+let planLayout = {}; // positions moved on the 2D plan (shared with the PC display through the server)
+let planRoom = null; // the room's size from an uploaded floor plan (null: as built)
 const sheet = document.getElementById("planSheet");
 function drawPhonePlan() {
   if (!sheet.hidden && planData && CATALOGUE)
-    InhabitPlan.render(sheet.querySelector("svg"), sheet.querySelector("aside"), planData, planConfig, CATALOGUE, `${HTTP_BASE}/assets/`, planLayout);
+    InhabitPlan.render(sheet.querySelector("svg"), sheet.querySelector("aside"), InhabitPlan.resize(planData, planRoom), planConfig, CATALOGUE, `${HTTP_BASE}/assets/`, planLayout);
 }
 document.getElementById("planHere").onclick = async () => {
   sheet.hidden = false;
@@ -437,6 +444,9 @@ document.getElementById("planHere").onclick = async () => {
   drawPhonePlan();
   document.getElementById("planClose").focus();
 };
+// Upload a floor plan (PDF): read by the server, checked here, then the room is rebuilt to its size everywhere.
+document.getElementById("upload").onclick = () => InhabitUpload.open({ base: HTTP_BASE, current: planRoom,
+  send: (room) => { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "room", room })); } });
 document.getElementById("planClose").onclick = () => { sheet.hidden = true; document.getElementById("planHere").focus(); };
 // Drag an item with a finger to move it (2D only); a finger on the floor still scrolls and zooms.
 const planCtl = InhabitPlan.interact(sheet.querySelector("svg"), {

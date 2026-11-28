@@ -392,6 +392,16 @@ for a in LIGHTS.values():
     lc.set_mobility(unreal.ComponentMobility.MOVABLE)
     lc.set_editor_property("intensity_units", unreal.LightUnits.LUMENS)
     lc.set_editor_property("attenuation_radius", 800)
+# Lights go with a room resized from an uploaded floor plan: tagged for CommandBusClient, and where each one is
+# (plan mm: x east, y north, z up) for the floor-plan code (tablet/assets/plan.js resize, via the control server).
+LIGHT_POS = {}
+for name, a in LIGHTS.items():
+    a.set_editor_property("tags", [unreal.Name(name)])
+    p = a.get_actor_location()
+    LIGHT_POS[name] = [round(p.x * 10), round(-p.y * 10), round(p.z * 10)]
+import json
+with open(os.path.join(ROOT, "tablet", "assets", "lights.json"), "w", encoding="utf8", newline="\n") as f:
+    json.dump(LIGHT_POS, f, separators=(",", ":"))
 
 
 def apply_lighting(state):

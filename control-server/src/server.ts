@@ -6,6 +6,9 @@ import * as http from "http";
 import * as fs from "fs";
 import * as path from "path";
 import * as vm from "vm";
+import * as os from "os";
+import { execFile } from "child_process";
+import { randomUUID } from "crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { handle, addressed, describe, optionName, NAMES, OPTIONS, Pending, Action } from "./intent";
 import { transcribe, speak, sttAvailable, ttsAvailable } from "./voice";
@@ -91,6 +94,25 @@ export function parseLayout(v: unknown): Record<string, { dx: number; dy: number
   return out;
 }
 
+// A room size from an uploaded floor plan (inside width and depth, ceiling height, mm) and where its door is,
+// or null (the room as built). Sizes beyond what the 3D room can be stretched to are refused (undefined).
+type Wall = "S" | "N" | "W" | "E";
+export type Room = { w: number; d: number; h: number; door?: { wall: Wall; at: number } };
+export function parseRoom(v: unknown): Room | null | undefined {
+  if (v === null) return null;
+  if (typeof v !== "object" || v === undefined || Array.isArray(v)) return undefined;
+  const { w, d, h, door } = v as Record<string, unknown>;
+  const ok = (x: unknown, lo: number, hi: number) => typeof x === "number" && Number.isFinite(x) && x >= lo && x <= hi;
+  if (!ok(w, 1800, 6000) || !ok(d, 1500, 5000) || !ok(h, 2100, 3600)) return undefined;
+  const out: Room = { w: Math.round(w as number), d: Math.round(d as number), h: Math.round(h as number) };
+  if (door !== undefined && door !== null) {
+    const { wall, at } = door as { wall?: unknown; at?: unknown };
+    if (!["S", "N", "W", "E"].includes(wall as string) || !ok(at, 0, 6000)) return undefined;
+    out.door = { wall: wall as Wall, at: Math.round(at as number) };
+  }
+  return out;
+}
+
 // Moves on the 2D plan, for the 3D room: the plan's own code (tablet/assets/plan.js) works out where every
 // object goes, from plan.json (the room as exported), the chosen models and the layout, so the plan and the
 // room can't disagree. Each move becomes an Unreal placement: cm, Y flipped (as build_level.py's ue()), a
@@ -98,17 +120,25 @@ export function parseLayout(v: unknown): Record<string, { dx: number; dy: number
 // origin with its shape in place, so this placement is its whole transform.
 type PlanMove = { objects: string[]; a: number; b: number; c: number; d: number; tx: number; ty: number; tz?: number; sz?: number };
 export type UnrealMove = { objects: string[]; x: number; y: number; yaw: number; sx: number; sy: number; z?: number; sz?: number };
-let planCode: { moves3d(plan: unknown, config: object, layout: object): PlanMove[] } | null = null;
-export function movesFor(config: Partial<Record<Category, string>>, layout: object): UnrealMove[] {
+type PlanCode = { moves3d(plan: unknown, config: object, layout: object): PlanMove[]; resize(plan: unknown, size: object | null): unknown;
+  doorLayout(plan: unknown, door: object): { dx: number; dy: number } };
+let planCode: PlanCode | null = null;
+function loadPlan(room: Room | null): { code: PlanCode | null; plan: unknown } {
+  if (!planCode) {
+    const sandbox: { window: { InhabitPlan?: PlanCode } } = { window: {} };
+    vm.runInNewContext(fs.readFileSync(path.join(ASSETS, "plan.js"), "utf8"), sandbox);
+    planCode = sandbox.window.InhabitPlan ?? null;
+  }
+  const plan = JSON.parse(fs.readFileSync(path.join(ASSETS, "plan.json"), "utf8")); // re-read: a new export shows at once
+  // Where the 3D room's lights are (unreal/Scripts/build_level.py writes it): they go with a resized room.
+  try { plan.lights = JSON.parse(fs.readFileSync(path.join(ASSETS, "lights.json"), "utf8")); } catch { /* none: lights stay */ }
+  return { code: planCode, plan: room && planCode ? planCode.resize(plan, room) : plan };
+}
+export function movesFor(config: Partial<Record<Category, string>>, layout: object, room: Room | null = null): UnrealMove[] {
   try {
-    if (!planCode) {
-      const sandbox: { window: { InhabitPlan?: typeof planCode } } = { window: {} };
-      vm.runInNewContext(fs.readFileSync(path.join(ASSETS, "plan.js"), "utf8"), sandbox);
-      planCode = sandbox.window.InhabitPlan ?? null;
-    }
-    const plan = JSON.parse(fs.readFileSync(path.join(ASSETS, "plan.json"), "utf8")); // re-read: a new export shows at once
+    const { code, plan } = loadPlan(room);
     const r2 = (v: number) => Math.round(v * 100) / 100;
-    return (planCode?.moves3d(plan, config, layout) ?? []).map((m) => ({
+    return (code?.moves3d(plan, config, layout) ?? []).map((m) => ({
       objects: m.objects.map((n) => n.split(".").join("_")), // Unreal names assets with _ for . (SM_TowelBar_Post_0.18)
       x: r2(m.tx / 10), y: r2(-m.ty / 10), // plan mm (y north) -> Unreal cm (y flipped)
       yaw: r2((Math.atan2(-m.c, m.a) * 180) / Math.PI), // a quarter turn clockwise on the plan = yaw +90
@@ -152,6 +182,24 @@ function readBody(req: http.IncomingMessage): Promise<Buffer> {
   });
 }
 
+// An uploaded floor plan (PDF or image) read by tools/floorplan/read_plan.py (XPLOR's segmenter): the room's
+// inside size and its door, plus a preview. Python with torch: INHABIT_PYTHON, else tools/bin/python.
+const TOOLS = process.env.INHABIT_TOOLS || path.join(__dirname, "..", "..", "tools");
+const PYTHON = process.env.INHABIT_PYTHON || path.join(TOOLS, "bin", "python", "python.exe");
+export function readFloorPlan(file: string): Promise<Record<string, unknown>> {
+  return new Promise((resolve) => {
+    execFile(PYTHON, ["-W", "ignore", path.join(TOOLS, "floorplan", "read_plan.py"), file],
+      { timeout: 120_000, maxBuffer: 20 * 1024 * 1024, windowsHide: true }, (err, stdout) => {
+        try {
+          resolve(JSON.parse(stdout.trim().split("\n").pop() || ""));
+        } catch {
+          resolve({ error: err ? `The plan reader didn't run (${err.message.split("\n")[0]})` : "The plan reader gave no answer." });
+        }
+      });
+  });
+}
+const PLAN_TYPES: Record<string, string> = { "application/pdf": ".pdf", "image/png": ".png", "image/jpeg": ".jpg" };
+
 function sendJson(res: http.ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { "Content-Type": "application/json" });
   res.end(JSON.stringify(body));
@@ -173,6 +221,8 @@ export function createServer() {
   // Positions moved on the 2D floor plan: { key: { dx, dy } } in mm. 2D only (Unreal ignores it), not a
   // design choice, so not undone here (the plan screens keep their own undo); cleared by end-session.
   let layout: Record<string, { dx: number; dy: number; r?: number }> = {};
+  // The room's size from an uploaded floor plan (null: as built). Not undone; cleared by end-session.
+  let room: Room | null = null;
 
   function broadcast(payload: unknown) {
     const out = JSON.stringify(payload);
@@ -205,7 +255,8 @@ export function createServer() {
 
   // Where every moved object now stands in the 3D room (Unreal applies it; the pages ignore it).
   const MOVING: Category[] = ["tap", "commode", "washbasin", "showerhead"];
-  const sendMoves = () => broadcast({ type: "moves", moves: movesFor(state, layout) });
+  const sendMoves = () => broadcast({ type: "moves", moves: movesFor(state, layout, room) });
+  const anyMoves = () => Object.keys(layout).length > 0 || room !== null;
 
   // Returns a note to add to the reply when the pairing rule changed a second item.
   function applySet(cmd: { category: Category; value: string }): string | null {
@@ -217,7 +268,7 @@ export function createServer() {
       state[c.category] = c.value;
       broadcast({ type: "set", category: c.category, value: c.value });
     }
-    if (Object.keys(layout).length && changes.some((c) => MOVING.includes(c.category))) sendMoves(); // a new model, same spot
+    if (anyMoves() && changes.some((c) => MOVING.includes(c.category))) sendMoves(); // a new model, same spot
     return pair?.note ?? null;
   }
 
@@ -230,10 +281,12 @@ export function createServer() {
     Object.assign(camera, { yaw: 0, pitch: 0 });
     view = "3d";
     layout = {};
+    room = null;
     for (const c of CATEGORIES) broadcast({ type: "set", category: c, value: OPTIONS[c][0] });
     broadcast({ type: "camera", ...camera });
     broadcast({ type: "view", mode: view });
     broadcast({ type: "layout", layout });
+    broadcast({ type: "room", room });
     sendMoves();
     broadcast({ type: "session-ended" });
   }
@@ -248,7 +301,7 @@ export function createServer() {
       // Back to "nothing chosen" = the scene's default, which is the first option.
       broadcast({ type: "set", category: c.category, value: c.previous ?? OPTIONS[c.category][0] });
     }
-    if (Object.keys(layout).length && changes.some((c) => MOVING.includes(c.category))) sendMoves();
+    if (anyMoves() && changes.some((c) => MOVING.includes(c.category))) sendMoves();
     const entry = changes[0];
     const verb = entry.category === "walltile" ? "are" : "is";
     return entry.previous === undefined
@@ -329,6 +382,30 @@ export function createServer() {
       return fs.createReadStream(TV_PAGE).pipe(res);
     }
     if (req.method === "GET" && req.url?.startsWith("/assets/")) return serveAsset(req, res);
+    if (req.method === "POST" && req.url === "/floorplan") {
+      (async () => {
+        const ext = PLAN_TYPES[String(req.headers["content-type"] || "").split(";")[0].trim()];
+        if (!ext) return sendJson(res, 415, { error: "Upload a PDF, PNG or JPEG floor plan." });
+        let body: Buffer;
+        try {
+          body = await readBody(req);
+        } catch {
+          return sendJson(res, 413, { error: "That file is over 10 MB." });
+        }
+        const file = path.join(os.tmpdir(), `inhabit-plan-${randomUUID()}${ext}`);
+        fs.writeFileSync(file, body);
+        try {
+          const out = await readFloorPlan(file);
+          sendJson(res, out.error ? 422 : 200, out);
+        } finally {
+          fs.rm(file, () => {});
+        }
+      })().catch((e) => {
+        console.error("[floorplan]", e);
+        if (!res.headersSent) sendJson(res, 500, { error: "internal" });
+      });
+      return;
+    }
     if (req.method === "POST" && req.url === "/voice") {
       onVoice(req, res).catch((e) => {
         console.error("[voice]", e);
@@ -342,7 +419,7 @@ export function createServer() {
   wss = new WebSocketServer({ server: httpServer });
 
   wss.on("connection", (ws) => {
-    ws.send(JSON.stringify({ type: "state", state, camera, view, layout, ...(Object.keys(layout).length ? { moves: movesFor(state, layout) } : {}) }));
+    ws.send(JSON.stringify({ type: "state", state, camera, view, layout, room, ...(anyMoves() ? { moves: movesFor(state, layout, room) } : {}) }));
 
     ws.on("message", (raw) => {
       let msg: unknown;
@@ -358,6 +435,19 @@ export function createServer() {
         const next = parseLayout((m as { layout?: unknown }).layout);
         if (!next) return ws.send(JSON.stringify({ type: "error", reason: "bad_command", received: msg }));
         layout = next;
+        broadcast({ type: "layout", layout });
+        sendMoves();
+        return;
+      }
+      // A new room from an uploaded plan (or null: back to the room as built). Earlier plan moves were for the
+      // old room, so they go; the door goes where the plan has it.
+      if (m && m.type === "room") {
+        const next = parseRoom((m as { room?: unknown }).room);
+        if (next === undefined) return ws.send(JSON.stringify({ type: "error", reason: "bad_command", received: msg }));
+        room = next;
+        const { code, plan } = loadPlan(room);
+        layout = room?.door && code ? { "door-0": code.doorLayout(plan, room.door) } : {};
+        broadcast({ type: "room", room });
         broadcast({ type: "layout", layout });
         sendMoves();
         return;

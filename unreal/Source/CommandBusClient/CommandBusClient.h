@@ -59,7 +59,8 @@ private:
 	// stands after moves on the 2D floor plan. Every mesh actor is built at the origin with its shape in place,
 	// so the placement is its whole transform; an unmoved object gets the identity back.
 	void ApplyMoves(const TArray<TSharedPtr<FJsonValue>>& Moves);
-	TMap<FString, TWeakObjectPtr<AActor>> ActorsByName; // by tag (build_level.py tags each mesh actor with its name)
+	TMap<FString, TWeakObjectPtr<AActor>> ActorsByName; // by tag (build_level.py tags each mesh actor and light with its name)
+	TMap<TWeakObjectPtr<AActor>, FTransform> BuiltPose; // each actor's place in the level as built (no scale)
 	void ApplyCommand(const FString& Category, const FString& Value);
 	void SyncInitialState();
 };

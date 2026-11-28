@@ -143,6 +143,12 @@ try:
         "walls": {"objects": WALL_OBJECTS, "height": mm(box("SM_Room_Wall_South")[1][2]),
                   "doorHead": mm(box("SM_Door_Head")[1][2])},
     }
+    # Everything else in the 3D room (walls, floor, ceiling, lights' fittings, props, the mirror), with its
+    # box [x0, x1, y0, y1, z0, z1] in mm: for a room resized from an uploaded floor plan (plan.js resize).
+    covered = {n for i in items for n in i["objects"]} | {n for ns in DOOR_OBJECTS.values() for n in ns}
+    plan["shell"] = [{"name": o.name, "box": [mm(lo[0]), mm(hi[0]), mm(lo[1]), mm(hi[1]), mm(lo[2]), mm(hi[2])]}
+                     for o in sorted(O, key=lambda o: o.name) if o.type == 'MESH' and o.name not in covered
+                     for lo, hi in [box(o.name)]]
     with open(PLAN, "w", encoding="utf8", newline="\n") as f:
         json.dump(plan, f, separators=(",", ":"))
     print(f"EXPORT_OK fbx={FBX} plan={PLAN} items={len(items)}")

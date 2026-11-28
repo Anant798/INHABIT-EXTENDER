@@ -6,7 +6,7 @@ Reference server: `control-server/`. Reference Unreal client: `unreal/Source/Com
 ## Endpoint
 
 - WebSocket: `ws://<server-host>:8787`
-- HTTP on the same port: `GET /state`, `GET /catalogue`, `POST /voice`
+- HTTP on the same port: `GET /state`, `GET /catalogue`, `POST /voice`, `POST /floorplan` (a floor plan PDF, PNG or JPEG as the body, its type as `Content-Type`, up to 10 MB: answers `{"w","d","door":{"wall","at","width"}|null,"scale","preview"}` or `{"error"}`; read by `tools/floorplan/read_plan.py`, XPLOR's model, about 15 s)
 
 Every client (Unreal, website, tablet) connects to the same WebSocket. The server is the
 only source of truth for what is selected.
@@ -18,6 +18,7 @@ only source of truth for what is selected.
 | `{"type":"set","category":"tap","value":"B"}` | Select option `B` for the tap |
 | `{"type":"undo"}` | Revert the last change |
 | `{"type":"end-session"}` | End the visitor's session (PC display): every choice and the view back to default, undo history and open questions forgotten |
+| `{"type":"room","room":{"w":3300,"d":2600,"h":2700,"door":{"wall":"N","at":1250}}}` | A room from an uploaded floor plan: inside width and depth, ceiling height (mm; 1800–6000, 1500–5000, 2100–3600), and the room door's wall and middle (mm from its west / south end). `"room":null` goes back to the room as built. Replaces the layout (it was for the old room) with the door's move. `end-session` clears it |
 | `{"type":"layout","layout":{"commode":{"dx":300,"dy":0}}}` | Positions moved on the 2D floor plan, mm offsets keyed by category (or plan item id; doors `door-0`, `door-1`), with an optional `r` of 0..3 quarter turns clockwise (a door: its swing). The key `camera` moves the 3D view's spot (same height; Unreal eases there); at most 40 keys, each within ±10 m. `end-session` clears it |
 | `{"type":"view","mode":"plan"}` | What the PC display shows: `"3d"` (the live room) or `"plan"` (the 2D floor plan). Not a choice, so not undone; `end-session` sets `"3d"` |
 | `{"type":"camera","yaw":-45,"pitch":10}` | Look around: turn (yaw -180 left .. 180 right) and tilt (pitch -30 down .. 30 up), degrees from the default view; either may be sent alone. Not a choice, so not undone |
@@ -45,6 +46,7 @@ messages and a `voice` caption saying why; one `undo` reverts both.
 | Message | When | What a client does |
 | --- | --- | --- |
 | `{"type":"state","state":{"tap":"B",...},"camera":{"yaw":0,"pitch":0},"view":"3d"}` | Once, right after connecting | Apply every entry, the camera and the display mode |
+| `{"type":"room","room":{...}\|null}` | After a `room` (and in `state`), then a `layout` and `moves` | Both plans redraw at the new size (`InhabitPlan.resize`); the 3D room's walls, floor, ceiling, fittings and lights come in the `moves` |
 | `{"type":"layout","layout":{...}}` | Whenever someone moves something on a 2D plan (and in `state`) | Both plans redraw with the moves; Unreal moves its camera by `layout.camera` (dx, dy mm; missing = its placed spot) |
 | `{"type":"moves","moves":[{"objects":["SM_Commode_A"],"x":30,"y":5,"yaw":90,"sx":1,"sy":1}]}` | After every layout change (and model swap while something is moved; in `state` when something is) | Unreal places each named object: cm, Unreal axes, yaw in degrees, stretch; every object of every model, identity when unmoved. Worked out by the control server from `tablet/assets/plan.js` + `plan.json` |
 | `{"type":"view","mode":"plan"}` | Whenever someone switches between the 3D room and the 2D floor plan | `/tv` shows that view; phones update their button (Unreal ignores it) |

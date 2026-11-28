@@ -105,6 +105,7 @@
 </script>
 <script src="/assets/intro.js"></script>
 <script src="/assets/plan.js"></script>
+<script src="/assets/upload.js"></script>
 <script>
   // Look around from the PC: drag with the mouse (or a finger), or arrow keys; Home re-centres.
   // Sends the same {"type":"camera"} message as the phone's sliders, so every screen stays in step.
@@ -118,7 +119,8 @@
       if (msg.type === "state" && msg.camera) Object.assign(view, msg.camera);
       if (msg.type === "camera" || msg.type === "state") InhabitPlan.look(planSvg, view.yaw); // the plan's camera faces the same way
       // The plan follows the design: the same messages Unreal gets.
-      if (msg.type === "state") { Object.assign(config, msg.state); planLayout = msg.layout || {}; showView(msg.view || "3d"); }
+      if (msg.type === "state") { Object.assign(config, msg.state); planLayout = msg.layout || {}; planRoom = msg.room || null; showView(msg.view || "3d"); }
+      if (msg.type === "room") { planRoom = msg.room || null; drawPlan(); }
       if (msg.type === "layout") { planLayout = msg.layout || {}; drawPlan(); }
       if (msg.type === "set") { config[msg.category] = msg.value; drawPlan(); }
       if (msg.type === "view") showView(msg.mode);
@@ -185,11 +187,12 @@
   // 2D floor plan. The geometry is re-read each time it opens, so a re-exported room shows straight away.
   const config = {}; // category -> chosen option; unset = the scene's default (first option)
   let mode = "3d", planData = null, catalogue = null;
-  let planLayout = {}; // positions moved on the 2D plan only (the 3D room never moves)
+  let planLayout = {}; // positions moved on the 2D plan (the 3D room follows them)
+  let planRoom = null; // the room's size from an uploaded floor plan (null: as built)
   const planSvg = document.querySelector("#plan svg"), planSide = document.querySelector("#plan aside");
   const viewBtn = document.getElementById("viewToggle");
   function drawPlan() {
-    if (mode === "plan" && planData && catalogue) InhabitPlan.render(planSvg, planSide, planData, config, catalogue, "/assets/", planLayout);
+    if (mode === "plan" && planData && catalogue) InhabitPlan.render(planSvg, planSide, InhabitPlan.resize(planData, planRoom), config, catalogue, "/assets/", planLayout);
   }
   async function showView(m) {
     mode = m;
@@ -211,6 +214,15 @@
     else showView(next);
   };
   viewBtn.onclick = toggleView;
+  // Upload a floor plan (PDF): read by the server, checked here, then the room is rebuilt to its size.
+  const uploadBtn = document.createElement("button");
+  uploadBtn.type = "button";
+  uploadBtn.className = "plan-upload";
+  uploadBtn.textContent = "Upload floor plan";
+  uploadBtn.title = "Rebuild the room from a floor plan PDF";
+  uploadBtn.onclick = () => InhabitUpload.open({ base: "", current: planRoom,
+    send: (room) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "room", room })); } });
+  document.getElementById("plan").appendChild(uploadBtn);
   // Drag to move on the plan; every screen gets the new layout through the server.
   const planCtl = InhabitPlan.interact(planSvg, {
     send(l) {
@@ -221,6 +233,7 @@
   });
 
   addEventListener("keydown", (e) => {
+    if (document.querySelector(".inhabit-upload")) return; // typing in the upload card
     if (!confirmEnd.hidden) { if (e.key === "Escape") confirmEnd.hidden = true; return; }
     if (e.key === "f" || e.key === "F") { e.preventDefault(); toggleFullscreen(); return; }
     if (e.key === "p" || e.key === "P") { e.preventDefault(); toggleView(); return; }

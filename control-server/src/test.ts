@@ -289,7 +289,7 @@ test("camera look-around: clamped, either axis alone, sent to everyone, in a new
   a.ws.send(JSON.stringify({ type: "camera", yaw: 10, pitch: "up" }));
   assert.equal(((await a.next()) as { type: string }).type, "error");
   const b = await openClient(port);
-  assert.deepEqual(await b.next(), { type: "state", state: {}, camera: { yaw: 45.3, pitch: -12 }, view: "3d", layout: {} });
+  assert.deepEqual(await b.next(), { type: "state", state: {}, camera: { yaw: 45.3, pitch: -12 }, view: "3d", layout: {}, room: null });
   a.ws.close();
   b.ws.close();
   server.close();
@@ -392,4 +392,25 @@ test("2D floor plan moves: kept, sent to every screen, given to new ones, bad la
   assert.ok(st.moves.length > 10); // Unreal starting late gets the moves too
   late.ws.close();
   assert.deepEqual(await (await fetch(`http://localhost:${port}/state`)).json(), {}); // the design choices unchanged
+});
+
+test("a room from an uploaded plan: checked, sent to every screen with the door's layout and the 3D moves; end-session clears it", async (t) => {
+  const server = createServer().listen(0);
+  const port = (server.address() as { port: number }).port;
+  const a = await openClient(port);
+  t.after(() => { a.ws.close(); server.close(); });
+  await a.next();
+  a.ws.send(JSON.stringify({ type: "room", room: { w: 900, d: 2400, h: 2700 } })); // too small: refused
+  assert.equal(((await a.next()) as { reason?: string }).reason, "bad_command");
+  a.ws.send(JSON.stringify({ type: "room", room: { w: 3300, d: 2600, h: 2700, door: { wall: "S", at: 1100 } } }));
+  assert.deepEqual(await a.next(), { type: "room", room: { w: 3300, d: 2600, h: 2700, door: { wall: "S", at: 1100 } } });
+  const lay = (await a.next()) as { type: string; layout: Record<string, { dx: number; dy: number }> };
+  assert.equal(lay.type, "layout");
+  assert.deepEqual(lay.layout["door-0"], { dx: 1100 - 1520, dy: 0 }); // the door's middle was 1520 mm along
+  const mv = (await a.next()) as { type: string; moves: Array<{ objects: string[]; x: number }> };
+  assert.equal(mv.type, "moves");
+  assert.equal(mv.moves.find((m) => m.objects.includes("SM_Room_Wall_East"))!.x, (3300 - 3048) / 10);
+  const b = await openClient(port);
+  t.after(() => b.ws.close());
+  assert.equal(((await b.next()) as { room: { w: number } }).room.w, 3300); // a new screen gets the room
 });

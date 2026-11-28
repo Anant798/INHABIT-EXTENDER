@@ -96,3 +96,44 @@
 .inhabit-plan .sw.cam { border: 0; background: #2B2927; border-radius: 3px; }
 .inhabit-plan .glass.selected { stroke: #B08D57; }
 .inhabit-plan .glass.clash { stroke: #c0392b; }
+
+/* Upload a floor plan (upload.js): a card over the page, on both screens. */
+.inhabit-upload { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px;
+  background: rgba(31, 29, 27, .55); font-family: Inter, "Helvetica Neue", Arial, sans-serif; color: #2B2927; }
+.inhabit-upload .up-card { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: #F7F4EF;
+  border-radius: 18px; padding: 22px 22px 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
+.inhabit-upload h2 { font: italic 28px Georgia, "Times New Roman", serif; margin: 0 0 6px; }
+.inhabit-upload .up-sub { color: #6B655C; margin: 0 0 14px; line-height: 1.45; font-size: 14px; }
+.inhabit-upload .up-error { color: #a33a2b; font-weight: 600; margin: 0 0 12px; min-height: 0; }
+.inhabit-upload .up-error:empty { display: none; }
+.inhabit-upload .up-file { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.inhabit-upload .up-drop { display: grid; gap: 4px; place-items: center; padding: 34px 16px; border: 2px dashed #B08D57;
+  border-radius: 14px; background: #fff; cursor: pointer; text-align: center; }
+.inhabit-upload .up-drop strong { font-size: 17px; }
+.inhabit-upload .up-drop span { color: #8C857B; font-size: 13px; }
+.inhabit-upload .up-drop.over, .inhabit-upload .up-file:focus-visible + .up-drop { background: #fff8ec; outline: 3px solid #B08D57; outline-offset: 2px; }
+.inhabit-upload .up-spin { width: 44px; height: 44px; margin: 18px auto 6px; border-radius: 50%; border: 4px solid #e6dccb;
+  border-top-color: #B08D57; animation: up-spin 0.9s linear infinite; }
+@keyframes up-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .inhabit-upload .up-spin { animation-duration: 3s; } }
+.inhabit-upload .up-preview { display: block; width: 100%; max-height: 260px; object-fit: contain; background: #fff;
+  border-radius: 10px; margin: 6px 0 10px; }
+.inhabit-upload .up-form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 12px; }
+.inhabit-upload .up-field { display: grid; gap: 4px; align-content: start; }
+.inhabit-upload .up-field label { font-weight: 600; font-size: 13px; }
+.inhabit-upload .up-field input { font: 600 17px Inter, sans-serif; padding: 9px 10px; border: 1px solid #cfc6b8; border-radius: 10px; background: #fff; width: 100%; box-sizing: border-box; }
+.inhabit-upload .up-field input:focus-visible { outline: 3px solid #B08D57; outline-offset: 1px; }
+.inhabit-upload .up-field small { color: #8C857B; font-size: 12px; line-height: 1.35; }
+.inhabit-upload .up-door { grid-column: 1 / -1; margin: 2px 0 0; font-size: 14px; color: #4d4740; }
+.inhabit-upload .up-form .up-error, .inhabit-upload .up-form .up-actions { grid-column: 1 / -1; }
+.inhabit-upload .up-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+.inhabit-upload button { font: 600 15px Inter, sans-serif; padding: 11px 18px; border-radius: 999px; cursor: pointer; min-height: 44px; }
+.inhabit-upload .up-ghost { background: transparent; border: 1px solid #B9AF9F; color: #2B2927; }
+.inhabit-upload .up-go { background: #2B2927; color: #F7F4EF; border: 0; }
+.inhabit-upload button:focus-visible { outline: 3px solid #B08D57; outline-offset: 2px; }
+@media (max-width: 520px) { .inhabit-upload .up-form { grid-template-columns: 1fr 1fr; } .inhabit-upload .up-field:nth-child(3) { grid-column: 1 / -1; } }
+/* The PC plan's upload button (bottom left, over the drawing). */
+.inhabit-plan .plan-upload { position: absolute; left: 24px; bottom: 24px; z-index: 2; padding: 10px 18px; border-radius: 999px;
+  border: 0; background: #B08D57; color: #fff; font: 600 15px Inter, "Helvetica Neue", Arial, sans-serif; cursor: pointer;
+  box-shadow: 0 2px 8px rgba(43, 41, 39, .25); }
+.inhabit-plan .plan-upload:focus-visible { outline: 3px solid #2B2927; outline-offset: 2px; }

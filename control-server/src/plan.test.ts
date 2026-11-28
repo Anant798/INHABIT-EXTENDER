@@ -144,3 +144,30 @@ test("3D view spot: the camera moves on the plan as layout.camera, stays inside 
   const moved = (layout: object) => JSON.stringify(P.moves3d(plan, {}, layout));
   assert.equal(moved({ camera: { dx: 600, dy: 0 } }), moved({}));
 });
+
+test("a room from an uploaded plan: walls, floor and ceiling fit the new size; fittings keep to their walls; the door goes where the plan has it", () => {
+  const plan = JSON.parse(fs.readFileSync(path.join(ASSETS, "plan.json"), "utf8"));
+  const R = (P as unknown as { resize(p: unknown, s: object): any }).resize(plan, { w: 3600, d: 2400, h: 3000 });
+  assert.deepEqual([R.room.w, R.room.d, R.room.ceiling], [3600, 2400, 3000]);
+  const SX = 3600 - plan.room.w, SY = 2400 - plan.room.d, DZ = 3000 - plan.room.ceiling;
+  const at = (id: string) => R.items.find((i: { id: string }) => i.id === id);
+  const was = (id: string) => P.box(plan.items.find((i: { id: string }) => i.id === id).poly);
+  assert.equal(P.box(at("shower").poly).x1, 3600); // the shower stays in its (north-east) corner
+  assert.equal(P.box(at("shower").poly).y1, 2400);
+  assert.equal(P.box(at("vanity").poly).x1, 3600); // the vanity stays on the east wall
+  assert.equal(P.box(at("towelbar").poly).x0, was("towelbar").x0); // west-wall things stay put
+  const moves = P.moves3d(R, {}, {});
+  const mv = (n: string) => moves.find((m) => m.objects.includes(n)) as unknown as Record<string, number>;
+  assert.ok(Math.abs(mv("SM_Room_Floor").a * plan.room.w - 3600) < 0.5); // the floor stretched to the new width
+  assert.equal(mv("SM_Room_Wall_East").tx, SX); // the east wall moved out, and stretched along
+  assert.ok(Math.abs(mv("SM_Room_Wall_East").d * plan.room.d - 2400) < 0.5);
+  assert.equal(mv("SM_FalseCeiling").tz, DZ); // the ceiling went up
+  assert.equal(mv("SM_Shower_Tray").tx, SX); // in 3D too: the shower meshes go with the corner
+  assert.equal(mv("SM_Shower_Tray").ty, SY);
+  assert.ok(mv("SM_WallPiece_S_R").a > 0.5); // a spare piece fills the south wall out to the new corner
+  // The door: on the west wall, 1300 mm from its south end.
+  const o = (P as unknown as { doorLayout(p: unknown, d: object): { dx: number; dy: number } }).doorLayout(R, { wall: "W", at: 1300 });
+  const door = P.prepare(R, {}, { "door-0": o }).doors[0] as unknown as { wall: string; opening: { from: number; to: number } };
+  assert.equal(door.wall, "W");
+  assert.equal((door.opening.from + door.opening.to) / 2, 1300);
+});

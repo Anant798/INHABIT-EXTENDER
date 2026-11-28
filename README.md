@@ -97,6 +97,22 @@ anyone who has it can use the tablet page while the demo runs. Phones need it be
 allow the microphone only on `https` or `localhost`. For a fixed link (e.g. a showroom QR code),
 set up a named Cloudflare tunnel on a Glyptika domain.
 
+## Upload a floor plan
+
+On the PC display's 2D plan (**Upload floor plan**, bottom left) or the phone (**View** card), choose a PDF of
+one room. The control server reads it with XPLOR's trained model (`tools/floorplan/read_plan.py`, weights
+`tools/models/xplor-best.pt`, Python + PyTorch CPU in `tools/bin/python`): the room's inside width and depth
+(scale from the PDF's "1:N" note, else its written dimensions) and where the door is. You check the sizes, type
+the ceiling height (no plan has it) and **Build this room**: both plans and the 3D room take the new size. The
+3D room is the built room re-fitted (`plan.js` `resize`): walls, floor and ceiling to the new size, fittings and
+lights kept to their walls and corners, the door moved to where the plan has it. Samples to try:
+`docs/sample-plans/*.pdf` (made by `tools/floorplan/make_samples.py`).
+
+Set up on a new PC: `uv python install 3.12`, copy that Python to `tools\bin\python`, then
+`uv pip install --python tools\bin\python\python.exe --break-system-packages torch --index-url https://download.pytorch.org/whl/cpu`
+and `... segmentation-models-pytorch==0.5.0 opencv-python-headless scikit-image pymupdf`; put XPLOR's `best.pt`
+(from the project lead) at `tools\models\xplor-best.pt`.
+
 ## Client package
 
 A zip for a client's PC with no source code in it: the room as a packaged Unreal game (cooked `.pak`),
