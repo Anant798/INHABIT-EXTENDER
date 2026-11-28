@@ -2,96 +2,128 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#2B2927" />
 <title>inhabit · Bathroom</title>
 <link rel="stylesheet" href="/assets/plan.css" />
 <style>
-  /* Brand card palette. --ink-soft replaces "Muted" #8C857B for small text: Muted is 3.3:1
-     on off-white, under the 4.5:1 readable minimum, so it is used for lines only. */
+  /* Brand palette. --ink-soft replaces "Muted" #8C857B for small text: Muted is 3.3:1 on off-white,
+     under the 4.5:1 readable minimum, so it is used for lines only. */
   :root {
     --charcoal: #2B2927; --offwhite: #F7F4EF; --stone: #E9E2D7; --brass: #B08D57;
-    --muted: #8C857B; --ink-soft: #6B655C;
+    --muted: #8C857B; --ink-soft: #6B655C; --card: #fff; --radius: 16px;
   }
-  body { margin: 0; font-family: Inter, "Helvetica Neue", Arial, sans-serif; background: var(--offwhite); color: var(--charcoal); }
-  header { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px 12px; }
-  header img { height: 44px; }
-  #status { font-size: 13px; color: var(--ink-soft); letter-spacing: .04em; }
-  #status::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 8px; vertical-align: 1px; }
-  #status.connected::before { background: var(--brass); }
-  section { padding: 12px 24px; }
-  h2 { font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .2em; color: var(--ink-soft); margin: 0 0 10px; }
-  .options { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-  button.option {
-    flex: 1; min-width: 140px; padding: 18px; font: inherit; font-size: 16px; border-radius: 12px;
-    border: 2px solid transparent; background: var(--stone); color: var(--charcoal); cursor: pointer;
-  }
-  button.option.selected { background: var(--charcoal); color: var(--offwhite); border-color: var(--brass); }
-  .finishes { display: flex; gap: 8px; flex-wrap: wrap; margin: -2px 0 14px; }
-  button.finish {
-    display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px 8px 8px; font: inherit; font-size: 14px;
-    border-radius: 999px; border: 2px solid var(--stone); background: #fff; color: var(--charcoal); cursor: pointer;
-  }
-  button.finish.selected { border-color: var(--charcoal); box-shadow: inset 0 0 0 1px var(--brass); }
-  button.option:active { transform: scale(0.98); }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Inter, "Helvetica Neue", Arial, sans-serif; background: var(--offwhite); color: var(--charcoal);
+         -webkit-tap-highlight-color: transparent; padding-bottom: env(safe-area-inset-bottom); }
+  button { font: inherit; color: inherit; }
   button:focus-visible, input:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
-  #voice { position: sticky; top: 0; z-index: 1; background: var(--offwhite); padding: 12px 24px 16px; border-bottom: 1px solid var(--stone); }
-  .voice-row { display: flex; gap: 12px; align-items: stretch; }
-  #mic {
-    display: inline-flex; align-items: center; gap: 10px; padding: 14px 18px; font: inherit; font-size: 15px;
-    border-radius: 12px; border: 2px solid var(--charcoal); background: var(--charcoal); color: var(--offwhite);
-    cursor: pointer; white-space: nowrap;
-  }
+
+  /* Top: brand + connection, then the voice bar, kept in reach while scrolling. */
+  header { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px 8px; }
+  header img { height: 34px; }
+  #status { font-size: 12px; color: var(--ink-soft); letter-spacing: .04em; padding: 6px 10px; border-radius: 999px; background: var(--stone); }
+  #status::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); margin-right: 7px; vertical-align: 1px; }
+  #status.connected::before { background: #3f8a5a; }
+  #voice { position: sticky; top: 0; z-index: 5; background: rgba(247, 244, 239, .96); backdrop-filter: blur(8px);
+           padding: 10px 18px 12px; border-bottom: 1px solid var(--stone); }
+  .voice-row { display: flex; gap: 10px; align-items: center; }
+  #mic { flex: 0 1 auto; max-width: 62%; overflow: hidden; text-overflow: ellipsis; display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 16px; font-size: 14px;
+         border-radius: 999px; border: 0; background: var(--charcoal); color: var(--offwhite); cursor: pointer; white-space: nowrap; }
   #mic::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
   #mic.listening::before { background: var(--brass); animation: breathe 2.4s ease-in-out infinite; }
   #mic.hearing::before, #mic.thinking::before { background: var(--brass); transform: scale(1.4); }
-  #mic.off { background: var(--offwhite); color: var(--charcoal); }
+  #mic.off { background: #fff; color: var(--charcoal); box-shadow: inset 0 0 0 2px var(--charcoal); }
   @keyframes breathe { 50% { opacity: .35; } }
   @media (prefers-reduced-motion: reduce) { #mic.listening::before { animation: none; } }
   #typeForm { flex: 1; display: flex; min-width: 0; }
-  #typed { min-width: 0; }
-  @media (max-width: 560px) { .voice-row { flex-direction: column; } }
-  button.option { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-  button.option .model { font-size: 12px; letter-spacing: .04em; opacity: .7; }
-  /* Product picture: rendered from the 3D model, on a light disc so it reads on the dark (selected) card too. */
-  button.option .thumb { width: 84px; height: 84px; object-fit: contain; border-radius: 50%; background: #F7F4EF; margin-bottom: 4px; }
-  button.option .dot, button.finish .dot { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(0,0,0,.15); flex: none; }
-  #typed { flex: 1; padding: 14px; font: inherit; font-size: 16px; border-radius: 12px; border: 2px solid var(--stone); background: #fff; color: var(--charcoal); }
-  .lookRow { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; color: var(--ink-soft); }
-  .lookRow span { width: 4.8em; white-space: nowrap; }
+  #typed { flex: 1; min-width: 0; height: 46px; padding: 0 14px; font: inherit; font-size: 16px; border-radius: 999px;
+           border: 1px solid var(--stone); background: #fff; color: var(--charcoal); }
+  #heard { font-size: 12px; color: var(--ink-soft); margin-top: 8px; }
+  #reply { font-size: 16px; margin-top: 2px; }
+  #heard:empty, #reply:empty { display: none; } /* no empty band until something has been said */
+  #typed { min-width: 120px; }
+
+  /* Cards. */
+  main { padding: 6px 14px 8px; display: grid; gap: 12px; }
+  .card { background: var(--card); border-radius: var(--radius); padding: 14px 14px 12px; box-shadow: 0 1px 2px rgba(43, 41, 39, .06); }
+  .card h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .18em; color: var(--ink-soft); margin: 0 0 10px; }
+  .card h2 small { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 6px; }
+
+  /* View card: look around, and the floor plan. */
+  .lookRow { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--ink-soft); min-height: 36px; }
+  .lookRow span { width: 3.6em; white-space: nowrap; }
   .lookRow span:last-of-type { text-align: right; }
-  #look, #tilt {
-    flex: 1; accent-color: var(--brass); height: 28px;
-    /* a mark in the middle of the line = facing the shower */
-    background: linear-gradient(var(--muted), var(--muted)) center / 2px 14px no-repeat;
-  }
-  #planView { width: 100%; margin-top: 4px; padding: 10px 14px; font: inherit; font-size: 14px; border-radius: 999px; border: 1px solid var(--charcoal); background: var(--charcoal); color: var(--offwhite); cursor: pointer; }
-  #planView[aria-pressed="true"] { background: #fff; color: var(--charcoal); }
-  .planRow { display: flex; gap: 8px; margin-top: 4px; }
-  .planRow button { flex: 1; margin-top: 0; }
-  #planHere { padding: 10px 14px; font: inherit; font-size: 14px; border-radius: 999px; border: 1px solid var(--charcoal); background: #fff; color: var(--charcoal); cursor: pointer; }
+  #look, #tilt { flex: 1; accent-color: var(--brass); height: 28px;
+    background: linear-gradient(var(--muted), var(--muted)) center / 2px 14px no-repeat; } /* the middle = facing the shower */
+  .viewBtns { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .pill { flex: 1 1 auto; white-space: nowrap; min-height: 44px; padding: 10px 14px; font-size: 14px; border-radius: 999px; border: 1px solid var(--charcoal);
+          background: #fff; color: var(--charcoal); cursor: pointer; }
+  .pill.dark, #planView[aria-pressed="true"] { background: var(--charcoal); color: var(--offwhite); }
+  #centre { flex: none; }
+
+  /* Fittings: compact rows, picture + name; the one in the room is ticked. */
+  .rows { display: grid; gap: 6px; }
+  button.row { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 12px; width: 100%; text-align: left;
+               padding: 8px 10px 8px 8px; min-height: 64px; border-radius: 12px; border: 1px solid var(--stone); background: #fff; cursor: pointer; }
+  button.row img { width: 52px; height: 52px; object-fit: contain; border-radius: 10px; background: #F3EFE8; }
+  button.row .t { display: grid; gap: 2px; min-width: 0; }
+  button.row .name { font-size: 15px; font-weight: 600; }
+  button.row .model { font-size: 12px; color: var(--ink-soft); }
+  button.row .go { font-size: 12px; color: var(--ink-soft); display: flex; align-items: center; gap: 6px; }
+  button.row .go::after { content: "›"; font-size: 22px; line-height: 1; color: var(--muted); }
+  button.row.selected { border-color: var(--charcoal); box-shadow: inset 0 0 0 1px var(--charcoal); }
+  button.row.selected .go::before { content: "✓ In the room"; color: #3f6f4f; font-weight: 600; }
+
+  /* Chips: finishes, tiles, lighting. */
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chips + .chips, .rows + .chips { margin-top: 10px; }
+  button.chip { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px 6px 6px; font-size: 13px;
+                border-radius: 999px; border: 1px solid var(--stone); background: #fff; cursor: pointer; }
+  button.chip.selected { border-color: var(--charcoal); box-shadow: inset 0 0 0 1px var(--charcoal); font-weight: 600; }
+  .dot { width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .15); flex: none; background-size: cover; }
+
+  footer { padding: 22px 18px 30px; font: italic 18px Georgia, "Times New Roman", serif; color: var(--ink-soft); text-align: center; }
+
+  /* 3D view of one fitting: drag to turn it, pick its finish, put it in the room. */
+  #viewer { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: var(--offwhite); }
+  #viewer[hidden] { display: none; }
+  #viewer .bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px;
+                 background: var(--charcoal); color: var(--offwhite); }
+  #viewer .bar strong { font-size: 16px; }
+  #viewer .bar button { min-height: 40px; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--offwhite); background: transparent; color: var(--offwhite); cursor: pointer; }
+  #spin { position: relative; flex: 1; min-height: 260px; margin: 12px; border-radius: var(--radius); background: #F3EFE8 center / auto 100% no-repeat;
+          touch-action: pan-y; cursor: grab; user-select: none; }
+  #spin:active { cursor: grabbing; }
+  #spin .hint { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font-size: 12px; color: var(--ink-soft); pointer-events: none; }
+  #spin .hint::before { content: "⟲  "; }
+  #spinFace { position: absolute; inset: 0; margin: auto; width: min(100%, 70vh); aspect-ratio: 1; background-repeat: no-repeat; background-size: 2400% 100%; }
+  #viewer .info { padding: 0 16px 6px; }
+  #viewer .info .model { font-size: 13px; color: var(--ink-soft); }
+  #viewer .chips { padding: 8px 16px 0; }
+  #viewer .actions { display: flex; gap: 8px; padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); }
+
   /* The floor plan on this phone: full screen, scrolls, pinch to zoom; follows every change live. */
   #planSheet { position: fixed; inset: 0; z-index: 40; background: #fff; overflow: auto; -webkit-overflow-scrolling: touch; }
   #planSheet[hidden] { display: none; }
   #planSheet .bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between;
                     padding: 10px 14px; background: var(--charcoal); color: var(--offwhite); }
   #planSheet .barBtns { display: flex; gap: 6px; }
-  #planSheet .bar button { padding: 8px 12px; border-radius: 999px; border: 1px solid var(--offwhite); background: transparent; color: var(--offwhite); font: inherit; cursor: pointer; }
+  #planSheet .bar button { min-height: 40px; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--offwhite); background: transparent; color: var(--offwhite); cursor: pointer; }
   #planSheet svg { display: block; width: 100%; height: auto; }
   #planSheet aside { padding: 8px 16px 28px; background: #F7F4EF; font-size: 14px; }
-  #centre { margin-left: auto; padding: 6px 12px; font: inherit; font-size: 13px; border-radius: 999px; border: 1px solid var(--muted); background: #fff; color: var(--charcoal); cursor: pointer; }
-  #heard { font-size: 13px; color: var(--ink-soft); margin-top: 10px; min-height: 1em; }
-  #reply { font-size: 18px; margin-top: 4px; min-height: 1.3em; }
-  footer { padding: 24px; border-top: 1px solid var(--stone); margin-top: 12px; font: italic 20px Georgia, "Times New Roman", serif; }
-  #ended { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: var(--charcoal); color: var(--offwhite); text-align: center; padding: 24px; }
+
+  #ended { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: var(--charcoal); color: var(--offwhite); text-align: center; padding: 24px; }
   #ended[hidden] { display: none; }
-  #ended h2 { font: italic 30px Georgia, "Times New Roman", serif; margin: 0 0 12px; text-transform: none; letter-spacing: 0; color: var(--offwhite); }
+  #ended h2 { font: italic 30px Georgia, "Times New Roman", serif; margin: 0 0 12px; }
   #ended p { margin: 0 0 28px; color: #d8d2c8; }
-  #ended button { padding: 16px 26px; font: inherit; font-size: 16px; border-radius: 999px; border: 0; background: var(--brass); color: var(--charcoal); cursor: pointer; }
-  #intro { position: fixed; inset: 0; z-index: 10; background: var(--charcoal); display: flex; align-items: center; justify-content: center; transition: opacity .6s; }
+  #ended button { padding: 16px 26px; font-size: 16px; border-radius: 999px; border: 0; background: var(--brass); color: var(--charcoal); cursor: pointer; }
+  #intro { position: fixed; inset: 0; z-index: 60; background: var(--charcoal); display: flex; align-items: center; justify-content: center; transition: opacity .6s; }
   #intro video { width: 100%; height: 100%; object-fit: contain; }
   #intro.gone { opacity: 0; pointer-events: none; }
-  #sound { position: absolute; left: 24px; bottom: 24px; padding: 10px 18px; font: inherit; font-size: 14px; letter-spacing: .1em; background: var(--brass); color: var(--charcoal); border: 0; border-radius: 999px; cursor: pointer; }
-  #skip { position: absolute; right: 24px; bottom: 24px; padding: 10px 18px; font: inherit; font-size: 14px; letter-spacing: .1em; background: transparent; color: var(--offwhite); border: 1px solid var(--muted); border-radius: 999px; cursor: pointer; }
+  #sound { position: absolute; left: 24px; bottom: 24px; padding: 10px 18px; font-size: 14px; letter-spacing: .1em; background: var(--brass); color: var(--charcoal); border: 0; border-radius: 999px; cursor: pointer; }
+  #skip { position: absolute; right: 24px; bottom: 24px; padding: 10px 18px; font-size: 14px; letter-spacing: .1em; background: transparent; color: var(--offwhite); border: 1px solid var(--muted); border-radius: 999px; cursor: pointer; }
+  @media (min-width: 760px) { main { grid-template-columns: 1fr 1fr; max-width: 1100px; margin: 0 auto; } #voice, header { max-width: 1100px; margin: 0 auto; } }
 </style>
 </head>
 <body>
@@ -108,29 +140,40 @@
   <div class="voice-row">
     <button type="button" id="mic" class="off" aria-live="polite">Turn on microphone</button>
     <form id="typeForm">
-      <input id="typed" type="text" placeholder="…or type: brass tap" aria-label="Type a command" autocomplete="off" />
+      <input id="typed" type="text" placeholder="Say it, or type: brass tap" aria-label="Type a request" autocomplete="off" enterkeyhint="send" />
     </form>
-  </div>
-  <div class="lookRow">
-    <span aria-hidden="true">◀ Left</span>
-    <input id="look" type="range" min="-180" max="180" step="1" value="0" aria-label="Turn the view left or right" />
-    <span aria-hidden="true">Right ▶</span>
-  </div>
-  <div class="lookRow">
-    <span aria-hidden="true">▼ Down</span>
-    <input id="tilt" type="range" min="-30" max="30" step="1" value="0" aria-label="Tilt the view down or up" />
-    <span aria-hidden="true">Up ▲</span>
-    <button type="button" id="centre">Centre</button>
-  </div>
-  <div class="planRow">
-    <button type="button" id="planHere">Floor plan on this phone</button>
-    <button type="button" id="planView" aria-pressed="false">Show 2D floor plan on the screen</button>
   </div>
   <div id="heard" aria-live="polite"></div>
   <div id="reply" aria-live="polite"></div>
 </div>
-<main id="panels"></main>
+<main id="panels">
+  <section class="card" aria-labelledby="viewTitle">
+    <h2 id="viewTitle">View</h2>
+    <div class="lookRow">
+      <span aria-hidden="true">◀ Left</span>
+      <input id="look" type="range" min="-180" max="180" step="1" value="0" aria-label="Turn the view left or right" />
+      <span aria-hidden="true">Right ▶</span>
+    </div>
+    <div class="lookRow">
+      <span aria-hidden="true">▼ Down</span>
+      <input id="tilt" type="range" min="-30" max="30" step="1" value="0" aria-label="Tilt the view down or up" />
+      <span aria-hidden="true">Up ▲</span>
+    </div>
+    <div class="viewBtns">
+      <button type="button" class="pill" id="centre">Centre the view</button>
+      <button type="button" class="pill" id="planHere">Floor plan here</button>
+      <button type="button" class="pill" id="planView" aria-pressed="false">2D plan on the screen</button>
+    </div>
+  </section>
+</main>
 <footer>Feel the Design come to Life.</footer>
+<div id="viewer" role="dialog" aria-modal="true" aria-labelledby="viewerName" hidden>
+  <div class="bar"><strong id="viewerTitle">Fitting</strong><button type="button" id="viewerClose">Close</button></div>
+  <div id="spin" role="img" aria-label="The fitting in 3D: drag to turn it"><div id="spinFace"></div><div class="hint">Drag to turn</div></div>
+  <div class="info"><div class="name" id="viewerName" style="font-size:20px;font-weight:600"></div><div class="model" id="viewerModel"></div></div>
+  <div class="chips" id="viewerFinishes" role="group" aria-label="Finish"></div>
+  <div class="actions"><button type="button" class="pill dark" id="viewerUse">Put this in the room</button></div>
+</div>
 <div id="planSheet" class="inhabit-plan" role="dialog" aria-modal="true" aria-label="2D floor plan" hidden>
   <div class="bar"><strong>Floor plan</strong><span class="barBtns"><button type="button" id="planUndo">Undo</button><button type="button" id="planReset">Reset</button><button type="button" id="planClose">Close</button></span></div>
   <svg role="img" aria-label="Floor plan drawing"></svg>
@@ -153,110 +196,151 @@ const HTTP_BASE = location.protocol.startsWith("http") ? location.origin : "http
 const BUS_URL = HTTP_BASE.replace(/^http/, "ws");
 
 // Names, model numbers and colours come from the server's catalogue (control-server/src/catalogue.json).
-const SECTIONS = [
+// Fittings are rows that open a 3D view; tiles, lighting and the shower frame are chips.
+const FITTINGS = [
   { key: "tap", label: "Tap", finish: "tapfinish" },
-  { key: "commode", label: "Commode", finish: "commodefinish" },
   { key: "washbasin", label: "Washbasin", finish: "washbasinfinish" },
-  { key: "showerhead", label: "Showerhead", finish: "showerheadfinish" },
-  { key: "walltile", label: "Wall Tile" },
+  { key: "commode", label: "Commode", finish: "commodefinish" },
+  { key: "showerhead", label: "Shower head", finish: "showerheadfinish" },
+];
+const CHIP_SECTIONS = [
+  { key: "walltile", label: "Wall tiles" },
   { key: "lighting", label: "Lighting" },
-  { label: "Shower Screen", finish: "screenfinish" }, // frame finish only, no models
+  { key: "screenfinish", label: "Shower screen frame" },
 ];
 
 const panels = document.getElementById("panels");
 const statusEl = document.getElementById("status");
 const buttonsByCategory = {};
 const DEFAULTS = {}; // first option = what the scene starts with
+const current = {}; // category -> chosen option, as every screen sees it
 
-function dot(swatch) {
+function dot(swatch, image) {
   const d = document.createElement("span");
   d.className = "dot";
-  d.style.background = swatch;
+  d.style.background = image ? `url(${image}) center / cover` : swatch;
   return d;
 }
 
-function build(catalogue) {
-  for (const sec of SECTIONS) {
-    const section = document.createElement("section");
-    const h2 = document.createElement("h2");
-    h2.textContent = sec.label;
-    section.appendChild(h2);
+function card(title, note) {
+  const section = document.createElement("section");
+  section.className = "card";
+  const h2 = document.createElement("h2");
+  h2.textContent = title;
+  if (note) { const s = document.createElement("small"); s.textContent = note; h2.appendChild(s); }
+  section.appendChild(h2);
+  panels.appendChild(section);
+  return section;
+}
 
-    const row = document.createElement("div");
-    row.className = "options";
-    if (sec.key) buttonsByCategory[sec.key] = {};
-    for (const opt of sec.key ? catalogue[sec.key] : []) {
-      const btn = document.createElement("button");
-      btn.className = "option";
-      if (opt.image) {
-        const img = document.createElement("img");
-        img.className = "thumb";
-        img.src = opt.image;
-        img.alt = "";
-        img.loading = "lazy";
-        btn.appendChild(img);
-      }
-      if (opt.swatch) btn.appendChild(dot(opt.swatch));
-      const name = document.createElement("span");
-      name.className = "name";
-      name.textContent = opt.name;
-      btn.appendChild(name);
-      if (opt.model) {
-        const model = document.createElement("span");
-        model.className = "model";
-        model.textContent = `${opt.brand} ${opt.model}`;
-        btn.appendChild(model);
-      }
-      btn.onclick = () => send(sec.key, opt.value);
-      row.appendChild(btn);
-      buttonsByCategory[sec.key][opt.value] = btn;
-    }
-    if (sec.key) {
-      section.appendChild(row);
-      DEFAULTS[sec.key] = catalogue[sec.key][0].value;
-    }
-
-    if (sec.finish) {
-      const frow = document.createElement("div");
-      frow.className = "finishes";
-      frow.setAttribute("role", "group");
-      frow.setAttribute("aria-label", `${sec.label} finish`);
-      buttonsByCategory[sec.finish] = {};
-      for (const f of catalogue[sec.finish]) {
-        const btn = document.createElement("button");
-        btn.className = "finish";
-        btn.title = `Kohler ${f.label} (${f.code})`;
-        btn.append(dot(f.swatch), f.name);
-        btn.onclick = () => send(sec.finish, f.value);
-        frow.appendChild(btn);
-        buttonsByCategory[sec.finish][f.value] = btn;
-      }
-      section.appendChild(frow);
-      DEFAULTS[sec.finish] = catalogue[sec.finish][0].value;
-    }
-    panels.appendChild(section);
+function chipRow(category, options, labelOf) {
+  const row = document.createElement("div");
+  row.className = "chips";
+  row.setAttribute("role", "group");
+  buttonsByCategory[category] = buttonsByCategory[category] || {};
+  for (const o of options) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip";
+    b.title = o.code ? `Kohler ${o.label} (${o.code})` : o.label || o.name;
+    b.append(dot(o.swatch, category === "walltile" ? `/assets/tile-${o.value}.jpg` : null), labelOf ? labelOf(o) : o.name);
+    b.onclick = () => send(category, o.value);
+    row.appendChild(b);
+    (buttonsByCategory[category][o.value] ||= []).push(b);
   }
+  DEFAULTS[category] = options[0].value;
+  return row;
+}
+
+function build(catalogue) {
+  for (const f of FITTINGS) {
+    const section = card(f.label, `${catalogue[f.key].length} models · tap one to see it in 3D`);
+    const rows = document.createElement("div");
+    rows.className = "rows";
+    buttonsByCategory[f.key] = {};
+    for (const opt of catalogue[f.key]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "row";
+      b.innerHTML = `<img alt="" loading="lazy"><span class="t"><span class="name"></span><span class="model"></span></span><span class="go"></span>`;
+      b.querySelector("img").src = opt.image;
+      b.querySelector(".name").textContent = opt.name;
+      b.querySelector(".model").textContent = `${opt.brand} ${opt.model} · ${opt.mount}`;
+      b.onclick = () => { send(f.key, opt.value); openViewer(f, opt); };
+      rows.appendChild(b);
+      (buttonsByCategory[f.key][opt.value] ||= []).push(b);
+    }
+    DEFAULTS[f.key] = catalogue[f.key][0].value;
+    section.appendChild(rows);
+    section.appendChild(chipRow(f.finish, catalogue[f.finish]));
+  }
+  for (const c of CHIP_SECTIONS) card(c.label).appendChild(chipRow(c.key, catalogue[c.key]));
 }
 
 function markSelected(category, value) {
+  current[category] = value;
   const buttons = buttonsByCategory[category];
-  if (!buttons) return;
-  for (const [opt, btn] of Object.entries(buttons)) {
+  if (buttons) for (const [opt, list] of Object.entries(buttons)) for (const btn of list) {
     btn.classList.toggle("selected", opt === value);
     btn.setAttribute("aria-pressed", String(opt === value));
   }
+  if (viewerItem && (category === viewerItem.f.key || category === viewerItem.f.finish)) refreshViewer();
 }
 
 function send(category, value) {
-  if (ws.readyState !== WebSocket.OPEN) return;
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
   ws.send(JSON.stringify({ type: "set", category, value }));
 }
+
+// ---- 3D view of one fitting: 24 studio renders round it (blender/render_turntables.py), turned by a drag ----
+const viewer = document.getElementById("viewer"), face = document.getElementById("spinFace"), spin = document.getElementById("spin");
+let viewerItem = null, frame = 0, autoTurn = null;
+function showFrame(k) { frame = ((k % 24) + 24) % 24; face.style.backgroundPosition = `${(frame / 23) * 100}% 0`; }
+function refreshViewer() {
+  const { f, opt } = viewerItem, fin = current[f.finish] || DEFAULTS[f.finish];
+  face.style.backgroundImage = `url(/assets/spin-${f.key}-${opt.value}-${fin}.jpg)`;
+  document.getElementById("viewerTitle").textContent = f.label;
+  document.getElementById("viewerName").textContent = opt.name;
+  document.getElementById("viewerModel").textContent = `${opt.brand} ${opt.model} · ${opt.label}`;
+  const inRoom = (current[f.key] || DEFAULTS[f.key]) === opt.value;
+  const use = document.getElementById("viewerUse");
+  use.textContent = inRoom ? "✓ In the room" : "Put this in the room";
+  use.disabled = inRoom;
+}
+function openViewer(f, opt) {
+  viewerItem = { f, opt };
+  const fins = document.getElementById("viewerFinishes");
+  fins.replaceChildren(...CATALOGUE[f.finish].map((o) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip" + ((current[f.finish] || DEFAULTS[f.finish]) === o.value ? " selected" : "");
+    b.append(dot(o.swatch), o.name);
+    b.onclick = () => { send(f.finish, o.value); current[f.finish] = o.value; fins.querySelectorAll(".chip").forEach((x) => x.classList.toggle("selected", x === b)); refreshViewer(); };
+    return b;
+  }));
+  refreshViewer();
+  showFrame(0);
+  viewer.hidden = false;
+  clearInterval(autoTurn);
+  autoTurn = matchMedia("(prefers-reduced-motion: reduce)").matches ? null : setInterval(() => showFrame(frame + 1), 140); // a slow turn until touched
+  document.getElementById("viewerClose").focus();
+}
+document.getElementById("viewerClose").onclick = () => { viewer.hidden = true; viewerItem = null; clearInterval(autoTurn); };
+document.getElementById("viewerUse").onclick = () => { if (viewerItem) send(viewerItem.f.key, viewerItem.opt.value); };
+let turnFrom = null;
+spin.addEventListener("pointerdown", (e) => { clearInterval(autoTurn); turnFrom = { x: e.clientX, k: frame }; spin.setPointerCapture(e.pointerId); });
+spin.addEventListener("pointermove", (e) => { if (turnFrom) showFrame(turnFrom.k - Math.round((e.clientX - turnFrom.x) / 14)); }); // ~14 px a frame
+["pointerup", "pointercancel"].forEach((t) => spin.addEventListener(t, () => { turnFrom = null; }));
+spin.tabIndex = 0;
+spin.addEventListener("keydown", (e) => { // keyboard: arrows turn it
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") { clearInterval(autoTurn); showFrame(frame + (e.key === "ArrowLeft" ? 1 : -1)); e.preventDefault(); }
+});
 
 let ws;
 function connect() {
   ws = new WebSocket(BUS_URL);
-  ws.onopen = () => { statusEl.textContent = "connected"; statusEl.className = "connected"; };
-  ws.onclose = () => { statusEl.textContent = "disconnected — retrying…"; statusEl.className = ""; setTimeout(connect, 1500); };
+  ws.onopen = () => { statusEl.textContent = "Connected"; statusEl.className = "connected"; };
+  ws.onclose = () => { statusEl.textContent = "Reconnecting…"; statusEl.className = ""; setTimeout(connect, 1500); };
   ws.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
     if (msg.type === "camera") {
@@ -266,14 +350,14 @@ function connect() {
     } else if (msg.type === "state") {
       if (msg.camera) setLook(msg.camera);
       setPlanButton(msg.view || "3d");
+      // Items nobody changed yet show the scene's default.
+      for (const [category, value] of Object.entries({ ...DEFAULTS, ...msg.state })) markSelected(category, value);
       Object.assign(planConfig, msg.state);
       planLayout = msg.layout || {};
       drawPhonePlan();
     } else if (msg.type === "layout") {
       planLayout = msg.layout || {};
       drawPhonePlan();
-      // Items nobody changed yet show the scene's default.
-      for (const [category, value] of Object.entries({ ...DEFAULTS, ...msg.state })) markSelected(category, value);
     } else if (msg.type === "set") {
       markSelected(msg.category, msg.value);
       planConfig[msg.category] = msg.value;
@@ -289,7 +373,7 @@ function connect() {
 fetch(HTTP_BASE + "/catalogue")
   .then((r) => r.json())
   .then((catalogue) => { CATALOGUE = catalogue; build(catalogue); connect(); })
-  .catch(() => { statusEl.textContent = "can't reach the control server"; });
+  .catch(() => { statusEl.textContent = "Can't reach the control server"; });
 
 // ---- Look around: the camera stays put; it turns (left/right) and tilts (down/up). ----
 // The sliders' middles are the room's default view. Every screen shows the same view.
@@ -335,7 +419,7 @@ document.getElementById("centre").onclick = () => { look.value = 0; tilt.value =
 const planBtn = document.getElementById("planView");
 function setPlanButton(mode) {
   planBtn.setAttribute("aria-pressed", String(mode === "plan"));
-  planBtn.textContent = mode === "plan" ? "Back to the 3D room" : "Show 2D floor plan on the screen";
+  planBtn.textContent = mode === "plan" ? "3D room on the screen" : "2D plan on the screen";
 }
 // The floor plan on this phone: the same drawing as the PC display, redrawn on every change.
 let CATALOGUE = null, planData = null;
@@ -431,7 +515,7 @@ let micStream = null;
 let listening = false;
 let wakeLock = null;
 
-function setMic(state, text) { micEl.className = state; micEl.textContent = text; }
+function setMic(state, text) { micEl.className = state; micEl.textContent = text; micEl.title = text; }
 
 async function keepAwake() {
   try { if ("wakeLock" in navigator && !wakeLock) wakeLock = await navigator.wakeLock.request("screen"); } catch {}

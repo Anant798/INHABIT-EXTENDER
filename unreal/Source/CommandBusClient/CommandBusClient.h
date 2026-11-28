@@ -50,7 +50,7 @@ private:
 
 	void Connect();
 	void OnMessage(const FString& Message);
-	// {"type":"moves","moves":[{"objects":[mesh names],"x","y" (cm),"yaw" (deg),"sx","sy"}]}: where each object
+	// {"type":"moves","moves":[{"objects":[mesh names],"x","y" (cm),"yaw" (deg),"sx","sy" (<0 = mirrored), "z","sz" (wall blocks)}]}: where each object
 	// stands after moves on the 2D floor plan. Every mesh actor is built at the origin with its shape in place,
 	// so the placement is its whole transform; an unmoved object gets the identity back.
 	void ApplyMoves(const TArray<TSharedPtr<FJsonValue>>& Moves);

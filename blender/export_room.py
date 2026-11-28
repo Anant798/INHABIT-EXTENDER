@@ -37,7 +37,10 @@ CARRY = {
     "glass_fixed": ["SM_Shower_Channel_Wall", "SM_Shower_Channel_Floor", "SM_Shower_Frame_Edge", "SM_Shower_Frame_Top", "SM_Shower_Post"],
     "glass_return": ["SM_Shower_Frame_Return"],
 }
-DOOR_OBJECTS = {"Shower door": ["SM_Shower_Glass_Door", "SM_Shower_Frame_Door", "SM_Shower_Frame_Pull"]}  # the room door: plan only
+DOOR_OBJECTS = {"Shower door": ["SM_Shower_Glass_Door", "SM_Shower_Frame_Door", "SM_Shower_Frame_Pull"],
+                "Door": ["SM_Door_Leaf", "SM_Door_Jamb_L", "SM_Door_Jamb_R", "SM_Door_Head", "SM_Door_Architrave_L",
+                         "SM_Door_Architrave_R", "SM_Door_Architrave_Top", "SM_Door_Lever", "SM_Door_Rose", "SM_Door_Spindle"]}
+WALL_OBJECTS = {"S": "SM_Room_Wall_South", "N": "SM_Room_Wall_North", "W": "SM_Room_Wall_West", "E": "SM_Room_Wall_East"}
 
 
 def carried(gid):
@@ -136,6 +139,9 @@ try:
         "doors": [door("SM_Door_Leaf", "SM_Door_Lever", "Door"),  # lever on the room side: opens into the room
                   door("SM_Shower_Glass_Door", "SM_Shower_Frame_Pull", "Shower door")],  # pull outside: opens out
         "items": items,
+        # The walls as built (for the room door moving to another wall in 3D): mesh names, height, door head.
+        "walls": {"objects": WALL_OBJECTS, "height": mm(box("SM_Room_Wall_South")[1][2]),
+                  "doorHead": mm(box("SM_Door_Head")[1][2])},
     }
     with open(PLAN, "w", encoding="utf8", newline="\n") as f:
         json.dump(plan, f, separators=(",", ":"))

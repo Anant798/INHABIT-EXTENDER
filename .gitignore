@@ -33,3 +33,5 @@ Thumbs.db
 # Unreal per-user folders
 unreal/Content/Developers/
 unreal/Content/Collections/
+
+unreal/Build/

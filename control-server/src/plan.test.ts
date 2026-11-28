@@ -126,5 +126,11 @@ test("shower walls: the side and front glass resize the shower, the door goes al
   assert.equal(JSON.stringify([c.a, c.b, c.c, c.d]), JSON.stringify([0, 1, -1, 0])); // a quarter turn clockwise
   const tray = m.find((x) => x.objects.includes("SM_Shower_Tray"))!;
   assert.ok(tray.a > 1 && tray.d < 1); // wider, shallower
-  assert.ok(!m.some((x) => x.objects.includes("SM_Door_Leaf"))); // the room door: plan only
+  // The room door moved along its wall: the door's parts move; the old wall gives way to blocks with the new opening.
+  const leaf = m.find((x) => x.objects.includes("SM_Door_Leaf"))!;
+  assert.equal(Math.round(leaf.tx), 300);
+  const south = m.find((x) => x.objects.includes("SM_Room_Wall_South"))!;
+  assert.ok(south.a < 0.01); // hidden
+  const left = m.find((x) => x.objects.includes("SM_WallPiece_S_L"))! as unknown as { a: number; tx: number };
+  assert.ok(left.a > 1); // a real block now: from the corner to the moved opening
 });

@@ -226,9 +226,50 @@
     const sw = o.r & 2 ? -1 : 1;
     const open = [hinge[0] + f.nIn[0] * w * sw, hinge[1] + f.nIn[1] * w * sw];
     const c = f.at(t), shift = { dx: c[0] - base[0], dy: c[1] - base[1] };
+    // In 3D the door, frame and handle move as one: from the old wall to the new, about the middle of the
+    // wall's thickness, mirrored along the wall (other jamb) or across it (other side) for the swing.
+    const T = room.wall, mid = (q, ff) => [q[0] - ff.nIn[0] * T / 2, q[1] - ff.nIn[1] * T / 2];
+    const o0 = mid(base, f0), o1 = mid(c, f);
+    const a1 = f.a.map((v) => v * (o.r & 1 ? -1 : 1)), n1 = f.nIn.map((v) => v * (o.r & 2 ? -1 : 1));
+    const A = a1[0] * f0.a[0] + n1[0] * f0.nIn[0], B = a1[0] * f0.a[1] + n1[0] * f0.nIn[1];
+    const C = a1[1] * f0.a[0] + n1[1] * f0.nIn[0], D = a1[1] * f0.a[1] + n1[1] * f0.nIn[1];
+    const xf = { a: A, b: B, c: C, d: D, tx: o1[0] - (A * o0[0] + B * o0[1]), ty: o1[1] - (C * o0[0] + D * o0[1]) };
     return { key, label: d.label, hinge, closed, open, width: w, s: shift, r: o.r, inWall: true, horiz: wall === "S" || wall === "N",
+             objects: d.objects || [], xf, baseWall: WALL_LETTER[op.wall] || "S",
              opening: { ...op, wall, from, to: from + ow }, mode: "wall", wall, moved: !!(shift.dx || shift.dy || o.r) };
   }
+
+  // 3D-only objects (not on the plan): the walls around a moved room door, as blocks with its opening, and the
+  // spare front glass for the shower. A block is the engine's 1 m cube placed and stretched (z too); a
+  // squashed-to-nothing placement hides an object. The original wall meshes are hidden where blocks stand in.
+  const HIDE = { a: 0.001, b: 0, c: 0, d: 0.001, tx: 0, ty: 0, tz: 0, sz: 0.001 };
+  const blockXf = (x0, x1, y0, y1, z0, z1) => ({ a: (x1 - x0) / 1000, b: 0, c: 0, d: (y1 - y0) / 1000,
+    tx: (x0 + x1) / 2, ty: (y0 + y1) / 2, tz: (z0 + z1) / 2, sz: (z1 - z0) / 1000 });
+  function wallBlocks(plan, door) {
+    const W = plan.walls, room = plan.room, T = room.wall, out = [];
+    if (!W) return out;
+    const changed = door && door.opening && (door.wall !== door.baseWall || Math.abs(door.s.dx) + Math.abs(door.s.dy) > 0.5);
+    for (const w of ["S", "N", "W", "E"]) {
+      const names = ["L", "R", "H"].map((k) => `SM_WallPiece_${w}_${k}`);
+      const blocks = changed && (w === door.baseWall || w === door.wall);
+      out.push({ objects: [W.objects[w]], ...(blocks ? HIDE : IDENT) });
+      if (!blocks) { names.forEach((n) => out.push({ objects: [n], ...HIDE })); continue; }
+      const along = w === "S" || w === "N", lo = along ? -T : 0, hi = along ? room.w + T : room.d;
+      const band = { S: [-T, 0], N: [room.d, room.d + T], W: [-T, 0], E: [room.w, room.w + T] }[w];
+      const box = (a0, a1, z0, z1) => (along ? blockXf(a0, a1, band[0], band[1], z0, z1) : blockXf(band[0], band[1], a0, a1, z0, z1));
+      if (w === door.wall) {
+        const o = door.opening;
+        out.push({ objects: [names[0]], ...box(lo, o.from, 0, W.height) });
+        out.push({ objects: [names[1]], ...box(o.to, hi, 0, W.height) });
+        out.push({ objects: [names[2]], ...box(o.from, o.to, W.doorHead, W.height) });
+      } else {
+        out.push({ objects: [names[0]], ...box(lo, hi, 0, W.height) });
+        out.push({ objects: [names[1]], ...HIDE }, { objects: [names[2]], ...HIDE });
+      }
+    }
+    return out;
+  }
+  const FRONT_A = ["SM_Shower_Glass_Front_A", "SM_Shower_Frame_Front_A"];
 
   // The shower cubicle's walls: the side glass slides across (dx), the front glass in and out (dy). The far
   // corner stays where it is (the shower sits in a corner of the room); the tray, drain and glass stretch to
@@ -360,13 +401,18 @@
     }
     const sd = doors.find((d) => !d.inWall), gr = items.findIndex((i) => i.id === "glass_return");
     let gone = null; // objects shrunk away in 3D (the return glass when the door slid over all of it)
+    let frontA = null; // where the spare front glass goes in 3D, when the door leaves a gap on its left
     if (sd && gr >= 0 && shower && Math.abs(sd.s.dx) > 0.5) {
       const g = items[gr], [y0, y1] = [g.box.y0, g.box.y1], gap = 40, ob = g.baseBox;
       const dx0 = Math.min(sd.hinge[0], sd.closed[0]), dx1 = Math.max(sd.hinge[0], sd.closed[0]);
       const seg = (a, b, id) => ({ ...g, id, poly: [[a, y0], [b, y0], [b, y1], [a, y1]], box: { x0: a, x1: b, y0, y1 } });
       const parts = [];
       // The glass left of the door is drawn on the plan only (the 3D room has one return panel: right of it).
-      if (dx0 - gap - (shower.box.x0 + 10) > 60) parts.push({ ...seg(shower.box.x0 + 10, dx0 - gap, "glass_front_a"), key: "glass_front_a", mode: null, objects: [] });
+      if (dx0 - gap - (shower.box.x0 + 10) > 60) { // the spare front panel and frame fill this in 3D
+        const l = seg(shower.box.x0 + 10, dx0 - gap, "glass_front_a"), k = (l.box.x1 - l.box.x0) / (ob.x1 - ob.x0);
+        frontA = { a: k, b: 0, c: 0, d: 1, tx: l.box.x0 - ob.x0 * k, ty: g.xf.ty };
+        parts.push({ ...l, key: "glass_front_a", mode: null, objects: [] });
+      }
       if (g.box.x1 - (dx1 + gap) > 60) {
         const r = seg(dx1 + gap, g.box.x1, "glass_return"), k = (r.box.x1 - r.box.x0) / (ob.x1 - ob.x0);
         parts.push({ ...r, xf: { a: k, b: 0, c: 0, d: 1, tx: r.box.x0 - ob.x0 * k, ty: g.xf.ty } });
@@ -380,7 +426,8 @@
       i.clash = occ.some((o) => o !== i && o.baseBox && overlaps(i.box, o.box) && !overlaps(i.baseBox, o.baseBox) &&
                                 !(i.category === "tap" && o.category === "washbasin"));
     }
-    return { room, items, occ, doors, openings, shower: SH, gone };
+    const extra = [{ objects: FRONT_A, ...(frontA || HIDE) }, ...wallBlocks(plan, doors.find((d) => d.opening))];
+    return { room, items, occ, doors, openings, shower: SH, gone, extra };
   }
 
   // Every object's move for the 3D room: the chosen models and, so a swap is instant, every other model of
@@ -391,11 +438,12 @@
     const push = (objects, xf) => {
       const o = (objects || []).filter((n) => !seen.has(n));
       o.forEach((n) => seen.add(n));
-      if (o.length) out.push({ objects: o, ...xf });
+      if (o.length) out.push({ ...xf, objects: o });
     };
     const p = prepare(plan, config, layout);
     for (const i of p.items) push(i.objects, i.xf);
-    for (const d of p.doors) push(d.objects, d.inWall ? IDENT : d.xf); // the room door: plan only (a hole in a wall)
+    for (const d of p.doors) push(d.objects, d.xf); // the room door moves with its frame; wallBlocks cut its new opening
+    for (const e of p.extra) push(e.objects, e);
     if (p.gone) push(p.gone.objects, p.gone.xf);
     for (const i of plan.items) {
       if (!i.category || seen.has((i.objects || [])[0])) continue;
@@ -558,7 +606,7 @@
     chip.type = "button";
     chip.className = "plan-chip";
     chip.textContent = "Layout changed · Reset";
-    chip.title = "Moves show on the plan and in the 3D room (the room door: on the plan only). Click to put everything back.";
+    chip.title = "Moves show on the plan and in the 3D room. Click to put everything back.";
     chip.hidden = true;
     svg.parentNode.appendChild(chip);
     svg._chip = chip;
@@ -601,7 +649,7 @@
     svg._plan = { plan, config, layout, items: items.concat(prep.doors), room };
     if (svg._chip) {
       svg._chip.hidden = !Object.keys(layout).length;
-      svg._chip.textContent = layout["door-0"] ? "Layout changed · room door: plan only · Reset" : "Layout changed · Reset";
+      svg._chip.textContent = "Layout changed · Reset";
     }
     if (svg._rot) svg._rot.hidden = !(svg._sel && (/^door-/.test(svg._sel) || items.some((i) => i.key === svg._sel && i.mode === "free")));
     const attrs = (i, cls) => {

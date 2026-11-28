@@ -105,12 +105,31 @@ def mul(mat, a, a_out, b, b_out, x, y):
 M = new_material("M_Inhabit")
 S = unreal.MaterialSamplerType
 tint = vector(M, "Tint", unreal.LinearColor(1, 1, 1, 1), -900, -300)
+# Texture coordinates: the mesh's own, or (UseWorldUV=1) the world position, 1 repeat per 1.2 m, along X or
+# (WorldUVAxis=1) Y and up: the wall blocks around a door moved on the floor plan are stretched cubes, and
+# keep the tiles their true size this way.
+wpos = expr(M, unreal.MaterialExpressionWorldPosition, -2100, 300)
+wx = expr(M, unreal.MaterialExpressionComponentMask, -1900, 200, r=True, g=False, b=False, a=False)
+wy = expr(M, unreal.MaterialExpressionComponentMask, -1900, 300, r=False, g=True, b=False, a=False)
+wz = expr(M, unreal.MaterialExpressionComponentMask, -1900, 400, r=False, g=False, b=True, a=False)
+for m_ in (wx, wy, wz):
+    MEL.connect_material_expressions(wpos, "", m_, "")
+horiz = lerp(M, wx, "", wy, "", scalar(M, "WorldUVAxis", 0, -1900, 500), -1700, 250)
+down = mul(M, wz, "", expr(M, unreal.MaterialExpressionConstant, -1900, 600, r=-1.0), "", -1700, 400)
+app = expr(M, unreal.MaterialExpressionAppendVector, -1500, 300)
+MEL.connect_material_expressions(horiz, "", app, "A")
+MEL.connect_material_expressions(down, "", app, "B")
+world_uv = mul(M, app, "", expr(M, unreal.MaterialExpressionConstant, -1500, 450, r=1.0 / 120), "", -1350, 300)
+uvs = lerp(M, expr(M, unreal.MaterialExpressionTextureCoordinate, -1350, 150), "", world_uv, "",
+           scalar(M, "UseWorldUV", 0, -1350, 500), -1150, 250)
 base = texparam(M, "BaseTex", TEX["T_Plaster_D"], S.SAMPLERTYPE_COLOR, -900, -150)
+MEL.connect_material_expressions(uvs, "", base, "UVs")
 use_base = scalar(M, "UseBaseTex", 0, -900, 50)
 base_col = lerp(M, tint, "", mul(M, base, "RGB", tint, "", -600, -150), "", use_base, -350, -250)
 MEL.connect_material_property(base_col, "", unreal.MaterialProperty.MP_BASE_COLOR)
 
 rough = texparam(M, "RoughTex", TEX["T_WallTile_R"], S.SAMPLERTYPE_MASKS, -900, 150)
+MEL.connect_material_expressions(uvs, "", rough, "UVs")
 rough_c = scalar(M, "Roughness", 0.5, -900, 350)
 use_rough = scalar(M, "UseRoughTex", 0, -900, 450)
 MEL.connect_material_property(lerp(M, rough_c, "", rough, "R", use_rough, -350, 200), "", unreal.MaterialProperty.MP_ROUGHNESS)
@@ -121,6 +140,7 @@ MEL.connect_material_property(lerp(M, scalar(M, "Metallic", 0, -600, 400), "", r
                               unreal.MaterialProperty.MP_METALLIC)
 
 nrm = texparam(M, "NormalTex", TEX["T_WallTile_N"], S.SAMPLERTYPE_NORMAL, -900, 600)
+MEL.connect_material_expressions(uvs, "", nrm, "UVs")
 flat = expr(M, unreal.MaterialExpressionConstant3Vector, -900, 800, constant=unreal.LinearColor(0, 0, 1, 1))
 use_nrm = scalar(M, "UseNormalTex", 0, -900, 900)
 MEL.connect_material_property(lerp(M, flat, "", nrm, "RGB", use_nrm, -350, 650), "", unreal.MaterialProperty.MP_NORMAL)
@@ -209,6 +229,10 @@ MATS.update({
 # Black tiles with a gold mosaic: metallic gold chips (G of its roughness map), glossy black chips.
 MATS["M_WallTile_BlackGold"] = (M, dict(UseBaseTex=1, UseRoughTex=1, UseNormalTex=1, UseMetalTex=1),
                                 dict(BaseTex="T_WallTile_BlackGold_D", RoughTex="T_WallTile_BlackGold_R", NormalTex="T_WallTile_BlackGold_N"), None)
+for c in ("Beige", "Grey", "Calacatta", "Emerald", "BlackGold"):
+    parent, scalars, texs, col = MATS["M_WallTile_" + c]
+    for ax, axis in (("X", 0), ("Y", 1)):
+        MATS[f"M_WallTile{ax}_{c}"] = (parent, {**scalars, "UseWorldUV": 1, "WorldUVAxis": axis}, texs, col)
 MI = {}
 for name, (parent, scalars, texs, col) in MATS.items():
     mi = tools.create_asset("MI" + name[1:], G + "/Materials", unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
@@ -262,6 +286,28 @@ for name, sm in MESH.items():
     c.set_mobility(unreal.ComponentMobility.MOVABLE)  # variants toggle visibility; floor-plan moves place it
     a.set_editor_property("tags", [unreal.Name(name)])  # CommandBusClient finds it by this (labels are editor-only)
     ACT[name] = a
+
+
+def hidden_actor(name, mesh):
+    """A movable mesh actor squashed to nothing at the origin: a floor-plan move ("moves") places it."""
+    a = spawn(unreal.StaticMeshActor, label=name)
+    c = a.static_mesh_component
+    c.set_static_mesh(mesh)
+    c.set_mobility(unreal.ComponentMobility.MOVABLE)
+    a.set_editor_property("tags", [unreal.Name(name)])
+    a.set_actor_scale3d(unreal.Vector(0.001, 0.001, 0.001))
+    ACT[name] = a
+
+
+# Wall blocks (left of / right of / above an opening) for when the room door moves on the floor plan: the
+# engine's 1 m cube, tiled from world position. And a second front glass panel + frame for the shower, to
+# fill the gap left of its door when the door slides.
+CUBE = unreal.load_asset("/Engine/BasicShapes/Cube.Cube")
+for w in "SNWE":
+    for k in "LRH":
+        hidden_actor(f"SM_WallPiece_{w}_{k}", CUBE)
+hidden_actor("SM_Shower_Glass_Front_A", MESH["SM_Shower_Glass_Return"])
+hidden_actor("SM_Shower_Frame_Front_A", MESH["SM_Shower_Frame_Return"])
 
 
 
@@ -468,7 +514,7 @@ FINISH_MESHES = {
     # The shower screen's frame is chosen on its own (client: not tied to the shower fittings).
     "screenfinish": ["SM_Shower_Channel_Wall", "SM_Shower_Channel_Floor", "SM_Shower_Post",
                      "SM_Shower_Frame_Top", "SM_Shower_Frame_Edge", "SM_Shower_Frame_Door", "SM_Shower_Frame_Return",
-                     "SM_Shower_Frame_Pull"],
+                     "SM_Shower_Frame_Pull", "SM_Shower_Frame_Front_A"],
     "commodefinish": ["SM_Commode_A", "SM_Commode_B", "SM_Commode_C"],
     "washbasinfinish": ["SM_Washbasin_A", "SM_Washbasin_B", "SM_Washbasin_C"],
 }
@@ -484,6 +530,7 @@ for cat, names in FINISH_MESHES.items():
 
 WALLS = {"SM_Room_Wall_South": "M_WallTile_", "SM_Room_Wall_North": "M_WallTile_", "SM_Room_Wall_East": "M_WallTile_",
          "SM_Room_Wall_West": "M_WallTile_", "SM_Room_Ledge": "M_WallTile_"}  # all marble now; the slats are the feature
+WALLS.update({f"SM_WallPiece_{w}_{k}": ("M_WallTileX_" if w in "SN" else "M_WallTileY_") for w in "SNWE" for k in "LRH"})
 
 
 def setup_tile(v):

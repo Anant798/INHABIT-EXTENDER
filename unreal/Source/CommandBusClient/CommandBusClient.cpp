@@ -183,13 +183,15 @@ void UCommandBusClient::ApplyMoves(const TArray<TSharedPtr<FJsonValue>>& Moves)
 		{
 			continue;
 		}
-		double X = 0, Y = 0, Yaw = 0, Sx = 1, Sy = 1;
+		double X = 0, Y = 0, Z = 0, Yaw = 0, Sx = 1, Sy = 1, Sz = 1; // z, sz: wall blocks only
+		(*Move)->TryGetNumberField(TEXT("z"), Z);
+		(*Move)->TryGetNumberField(TEXT("sz"), Sz);
 		(*Move)->TryGetNumberField(TEXT("x"), X);
 		(*Move)->TryGetNumberField(TEXT("y"), Y);
 		(*Move)->TryGetNumberField(TEXT("yaw"), Yaw);
 		(*Move)->TryGetNumberField(TEXT("sx"), Sx);
 		(*Move)->TryGetNumberField(TEXT("sy"), Sy);
-		const FTransform Placement(FRotator(0.f, Yaw, 0.f), FVector(X, Y, 0.f), FVector(Sx, Sy, 1.f));
+		const FTransform Placement(FRotator(0.f, Yaw, 0.f), FVector(X, Y, Z), FVector(Sx, Sy, Sz)); // sy < 0: mirrored
 		for (const TSharedPtr<FJsonValue>& Name : *Objects)
 		{
 			TWeakObjectPtr<AActor>* Actor = ActorsByName.Find(Name->AsString());

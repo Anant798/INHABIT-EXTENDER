@@ -96,8 +96,8 @@ export function parseLayout(v: unknown): Record<string, { dx: number; dy: number
 // room can't disagree. Each move becomes an Unreal placement: cm, Y flipped (as build_level.py's ue()), a
 // turn about the vertical (yaw) and a stretch (the shower glass and tray). Every mesh actor is built at the
 // origin with its shape in place, so this placement is its whole transform.
-type PlanMove = { objects: string[]; a: number; b: number; c: number; d: number; tx: number; ty: number };
-export type UnrealMove = { objects: string[]; x: number; y: number; yaw: number; sx: number; sy: number };
+type PlanMove = { objects: string[]; a: number; b: number; c: number; d: number; tx: number; ty: number; tz?: number; sz?: number };
+export type UnrealMove = { objects: string[]; x: number; y: number; yaw: number; sx: number; sy: number; z?: number; sz?: number };
 let planCode: { moves3d(plan: unknown, config: object, layout: object): PlanMove[] } | null = null;
 export function movesFor(config: Partial<Record<Category, string>>, layout: object): UnrealMove[] {
   try {
@@ -112,7 +112,11 @@ export function movesFor(config: Partial<Record<Category, string>>, layout: obje
       objects: m.objects.map((n) => n.split(".").join("_")), // Unreal names assets with _ for . (SM_TowelBar_Post_0.18)
       x: r2(m.tx / 10), y: r2(-m.ty / 10), // plan mm (y north) -> Unreal cm (y flipped)
       yaw: r2((Math.atan2(-m.c, m.a) * 180) / Math.PI), // a quarter turn clockwise on the plan = yaw +90
-      sx: Math.round(Math.hypot(m.a, m.c) * 1000) / 1000, sy: Math.round(Math.hypot(m.b, m.d) * 1000) / 1000,
+      sx: Math.round(Math.hypot(m.a, m.c) * 1000) / 1000,
+      // A mirror (a door hinged on its other side) is a negative stretch across.
+      sy: (Math.sign(m.a * m.d - m.b * m.c) || 1) * Math.round(Math.hypot(m.b, m.d) * 1000) / 1000,
+      // Wall blocks (the engine's 1 m cube) also sit and stretch in height.
+      ...(m.tz !== undefined ? { z: r2(m.tz / 10), sz: Math.round((m.sz ?? 1) * 1000) / 1000 } : {}),
     }));
   } catch (e) {
     console.warn("[moves] can't work out the 3D moves:", (e as Error).message); // the plan still works
