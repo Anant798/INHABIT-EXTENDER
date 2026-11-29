@@ -1,10 +1,12 @@
-"""Head tracking from the PC's webcam, for the 3D room's "look through a window" view.
-    python head_track.py            -> one JSON line per frame on stdout: {"x":..,"y":..,"z":..}
+"""Head tracking for the 3D room's "look through a window" view, from the camera of the device showing the room
+(the PC display's page sends its camera's frames; the control server pipes them in here).
+    python head_track.py    stdin: frames, each a 4-byte big-endian length + a JPEG
+                            stdout: one JSON line per frame: {"x":..,"y":..,"z":..}
 x: head to the viewer's right (+) / left, y: up (+) / down, z: nearer the screen (+) / farther, in cm of real
 head movement from where it was when tracking started (that pose is "centre"). {"lost":true} when no face is seen
 (e.g. standing up out of the picture): the room holds its last view.
 OpenCV's YuNet face detector (tools/models/face_detection_yunet_2023mar.onnx) finds the face and both eyes; the
-point between the eyes is the head, the distance between them says how near it is. Frames are never saved or sent.
+point between the eyes is the head, the distance between them says how near it is. Frames are never saved.
 The control server starts and stops this (POST-free: the {"type":"headtrack"} message) and passes positions on.
 """
 import json
@@ -18,14 +20,13 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL = os.path.join(HERE, "..", "models", "face_detection_yunet_2023mar.onnx")
-W, H = 640, 480
 CALIBRATE = 15  # frames averaged for the "centre" pose
 EYE_GAP_CM = 6.3  # an adult's distance between the eyes: the ruler that turns pixels into centimetres
-FOCAL_PX = 600.0  # a typical 640-pixel-wide webcam (about 56 degrees across); sets how far away the face is
+FOCAL_PX = 600.0  # a typical webcam (about 56 degrees across), per 640 pixels of width; sets how far the face is
 LIMIT_CM = 150
 
 
-def head_from(eyes_mid, face_w, centre):
+def head_from(eyes_mid, face_w, centre, focal=FOCAL_PX):
     """Eye midpoint (px) and face width (px) against the centre pose -> x, y, z in cm, whatever the distance. The
     eye gap measured at the centre pose is the ruler; how big the face is now (about 150 px, so it wobbles far less
     than the 60 px eye gap) says how that ruler has grown or shrunk. The webcam faces the viewer, so a step to
@@ -33,7 +34,7 @@ def head_from(eyes_mid, face_w, centre):
     (cx, cy), (x0, y0, gap0, w0) = eyes_mid, centre
     gap = gap0 * face_w / w0
     cm_per_px = EYE_GAP_CM / gap
-    return (-(cx - x0) * cm_per_px, -(cy - y0) * cm_per_px, FOCAL_PX * EYE_GAP_CM * (1 / gap0 - 1 / gap))
+    return (-(cx - x0) * cm_per_px, -(cy - y0) * cm_per_px, focal * EYE_GAP_CM * (1 / gap0 - 1 / gap))
 
 
 class OneEuro:
@@ -60,23 +61,26 @@ class OneEuro:
         return self.x
 
 
+def frames(stream):
+    """JPEG frames from the browser, as the control server passes them on; ends when it closes the pipe."""
+    while True:
+        head = stream.read(4)
+        if len(head) < 4:
+            return
+        data = stream.read(int.from_bytes(head, "big"))
+        img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+        if img is not None:
+            yield img
+
+
 def main():
-    cam = cv2.VideoCapture(0, cv2.CAP_DSHOW)  # DirectShow: Media Foundation doesn't open this camera
-    cam.set(cv2.CAP_PROP_FRAME_WIDTH, W)
-    cam.set(cv2.CAP_PROP_FRAME_HEIGHT, H)
-    if not cam.isOpened():
-        print(json.dumps({"error": "No webcam found (or another program is using it)."}), flush=True)
-        return 1
-    det = cv2.FaceDetectorYN.create(MODEL, "", (W, H), 0.7, 0.3, 50)
+    det, size = None, None
     # Nearer / farther comes from the face's size, the noisiest measure: smoothed harder than left-right and up-down.
     samples, centre, smooth, lost_at = [], None, OneEuro(min_cutoff=np.array([0.7, 0.7, 0.35])), None
-    while True:
-        ok, frame = cam.read()
-        if not ok:
-            time.sleep(0.02)
-            continue
-        if frame.shape[1] != W or frame.shape[0] != H:
-            frame = cv2.resize(frame, (W, H))
+    for frame in frames(sys.stdin.buffer):
+        if (frame.shape[1], frame.shape[0]) != size:  # the first frame (or the camera changed size)
+            size = (frame.shape[1], frame.shape[0])
+            det = cv2.FaceDetectorYN.create(MODEL, "", size, 0.7, 0.3, 50)
         _, faces = det.detect(frame)
         if faces is None or not len(faces):
             if lost_at is None:
@@ -94,7 +98,8 @@ def main():
             if len(samples) >= CALIBRATE:
                 centre = tuple(np.median(np.array(samples), axis=0))
             continue
-        out = smooth(np.clip(head_from(mid, float(f[2]), centre), -LIMIT_CM, LIMIT_CM), time.time())
+        head = head_from(mid, float(f[2]), centre, FOCAL_PX * size[0] / 640)
+        out = smooth(np.clip(head, -LIMIT_CM, LIMIT_CM), time.time())
         print(json.dumps({"x": round(float(out[0]), 1), "y": round(float(out[1]), 1), "z": round(float(out[2]), 1)}), flush=True)
 
 

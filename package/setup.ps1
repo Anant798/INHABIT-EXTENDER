@@ -66,9 +66,28 @@ if ($vc -and $vc.Installed -eq 1 -and [int]$vc.Major -ge 14 -and [int]$vc.Minor 
 }
 
 # ---- 3. Install, icon, start ------------------------------------------------------------------------
-$running = Join-Path $dest 'app\stop-inhabit.ps1'
-if (Test-Path $running) { & powershell -NoProfile -ExecutionPolicy Bypass -File $running -Quiet }  # an older copy may be open
-Say "  Installing to  $dest ..."
+# An earlier Inhabit here: close it and remove it whole (program, shortcuts), then install this one fresh.
+# Kept: logs and the room display's browser settings (its camera permission), which are not part of the program.
+$old = Join-Path $dest 'app'
+$newVersion = (Get-Content (Join-Path $src 'version.txt') -ErrorAction SilentlyContinue | Select-Object -First 1)
+if (Test-Path $old) {
+    $oldVersion = (Get-Content (Join-Path $old 'version.txt') -ErrorAction SilentlyContinue | Select-Object -First 1)
+    if (-not $oldVersion) { $oldVersion = 'an earlier version' }
+    Say "  Found Inhabit  $oldVersion : removing it" 'Yellow'
+    $running = Join-Path $old 'stop-inhabit.ps1'
+    if (Test-Path $running) { & powershell -NoProfile -ExecutionPolicy Bypass -File $running -Quiet }
+    Get-Process 'Inhabit*' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    for ($i = 0; $i -lt 10 -and (Test-Path $old); $i++) {  # files can stay locked a moment after the programs close
+        Remove-Item $old -Recurse -Force -ErrorAction SilentlyContinue
+        if (Test-Path $old) { Start-Sleep 1 }
+    }
+    if (Test-Path $old) { Fail "The old Inhabit at $old could not be removed (a file is still in use). Restart the PC and run this again." }
+    foreach ($dir in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))) {
+        Remove-Item (Join-Path $dir 'Inhabit.lnk') -ErrorAction SilentlyContinue
+    }
+    Say '  Old version    removed  OK' 'Green'
+}
+Say "  Installing     $newVersion to $dest ..."
 New-Item -ItemType Directory -Force $dest | Out-Null
 robocopy $src (Join-Path $dest 'app') /MIR /NFL /NDL /NJH /NJS /NP /R:2 /W:1 | Out-Null
 if ($LASTEXITCODE -ge 8) { Fail "Copying the files failed (robocopy code $LASTEXITCODE)." }

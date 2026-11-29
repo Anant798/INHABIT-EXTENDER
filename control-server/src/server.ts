@@ -12,7 +12,7 @@ import { execFile, spawn, ChildProcess } from "child_process";
 import { randomUUID } from "crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { handle, addressed, describe, optionName, NAMES, OPTIONS, Pending, Action } from "./intent";
-import { transcribe, speak, sttAvailable, ttsAvailable } from "./voice";
+import { transcribe, speak, sttAvailable, ttsAvailable, warmUp, sttModel } from "./voice";
 
 export const CATEGORIES = [
   "tap", "commode", "washbasin", "showerhead", "walltile", "lighting",
@@ -256,13 +256,28 @@ export function createServer() {
   let layout: Record<string, { dx: number; dy: number; r?: number }> = {};
   // The room's size from an uploaded floor plan (null: as built). Not undone; cleared by end-session.
   let room: Room | null = null;
-  // Head tracking from the PC's webcam (tools/headtrack/head_track.py): while on, every head position goes to
-  // every client as {"type":"head","x","y","z"}; Unreal moves its camera with it. Off after end-session.
+  // Head tracking (tools/headtrack/head_track.py) from the camera of the device showing the room: the screen that
+  // turns it on sends its camera's frames (binary WebSocket messages, JPEG) and is the only one whose frames count.
+  // Every head position goes to every client as {"type":"head","x","y","z"}; Unreal moves its camera with it.
+  // Off when that screen leaves, and after end-session.
   let tracker: ChildProcess | null = null;
-  function setHeadtrack(on: boolean) {
+  let cameraOwner: WebSocket | null = null;
+  let trackerBusy = false; // the tracker still has frames to read: drop new ones rather than queue them (no lag)
+  function headFrame(from: WebSocket, jpeg: Buffer) {
+    if (!tracker || from !== cameraOwner || trackerBusy || jpeg.length > 2_000_000) return;
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(jpeg.length);
+    trackerBusy = !tracker.stdin!.write(Buffer.concat([len, jpeg]));
+  }
+  function setHeadtrack(on: boolean, owner: WebSocket | null = null) {
+    if (on && tracker && owner) cameraOwner = owner; // another screen takes over the camera
     if (on && !tracker) {
+      cameraOwner = owner;
       const p = spawn(PYTHON, ["-W", "ignore", "-u", path.join(TOOLS, "headtrack", "head_track.py")], { windowsHide: true });
       tracker = p;
+      trackerBusy = false;
+      p.stdin.on("drain", () => { trackerBusy = false; });
+      p.stdin.on("error", () => {}); // the tracker closed: its exit handler resets everyone
       let buf = "";
       p.stdout.on("data", (d: Buffer) => {
         buf += d.toString();
@@ -279,6 +294,7 @@ export function createServer() {
       p.on("exit", () => {
         if (tracker !== p) return;
         tracker = null;
+        cameraOwner = null;
         broadcast({ type: "head", x: 0, y: 0, z: 0 }); // back to the still view
         broadcast({ type: "headtrack", on: false });
       });
@@ -493,7 +509,9 @@ export function createServer() {
   wss.on("connection", (ws) => {
     ws.send(JSON.stringify({ type: "state", state, camera, view, layout, room, headtrack: tracker !== null, ...(anyMoves() ? { moves: movesFor(state, layout, room) } : {}) }));
 
-    ws.on("message", (raw) => {
+    ws.on("close", () => { if (ws === cameraOwner) setHeadtrack(false); }); // its camera went with it
+    ws.on("message", (raw, isBinary) => {
+      if (isBinary) return headFrame(ws, raw as Buffer); // a camera frame for head tracking
       let msg: unknown;
       try {
         msg = JSON.parse(raw.toString());
@@ -514,7 +532,7 @@ export function createServer() {
       // A new room from an uploaded plan (or null: back to the room as built). Earlier plan moves were for the
       // old room, so they go; the door goes where the plan has it.
       if (m && m.type === "headtrack" && typeof (m as { on?: unknown }).on === "boolean") {
-        setHeadtrack((m as { on: boolean }).on);
+        setHeadtrack((m as { on: boolean }).on, ws);
         return;
       }
       if (m && m.type === "room") {
@@ -562,7 +580,8 @@ if (require.main === module) {
   const PORT = Number(process.env.PORT) || 8787;
   createServer().listen(PORT, () => {
     console.log(`Control server on http://localhost:${PORT} (ws + /voice)`);
-    console.log(`  speech-to-text: ${sttAvailable() ? "ready" : "missing, run tools/setup.ps1"}`);
+    console.log(`  speech-to-text: ${sttAvailable() ? `ready (${sttModel()})` : "missing, run tools/setup.ps1"}`);
+    warmUp();
     console.log(`  text-to-speech: ${ttsAvailable() ? "ready" : "missing, run tools/setup.ps1"}`);
   });
 }

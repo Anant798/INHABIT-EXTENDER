@@ -83,7 +83,7 @@
   </svg>
 </button>
 <button id="viewToggle" type="button" title="Switch between the 3D room and the 2D floor plan (P)">2D Floor Plan</button>
-<button id="headTrack" type="button" aria-pressed="false" title="The room moves with your head, seen by this PC's webcam (H). Sit still when turning it on: that is the centre.">Head tracking</button>
+<button id="headTrack" type="button" aria-pressed="false" title="The room moves with your head, seen by this screen's own camera (H). Sit still when turning it on: that is the centre.">Head tracking</button>
 <button id="endSession" type="button">End session</button>
 <div id="plan" class="inhabit-plan" aria-label="2D floor plan of the room"><svg role="img" aria-label="Floor plan drawing"></svg><aside></aside></div>
 <div class="panel" id="confirmEnd" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" hidden>
@@ -224,14 +224,43 @@
     else showView(next);
   };
   viewBtn.onclick = toggleView;
-  // Head tracking: the server runs the webcam tracker; everyone gets its on/off.
+  // Head tracking with THIS device's camera (the TV, laptop or PC showing the room, wherever it is): small frames
+  // go to the control server, whose tracker finds the face; everyone gets its on/off and the room follows.
   const headBtn = document.getElementById("headTrack");
+  let camStream = null, camTimer = null;
+  function stopCamera() {
+    clearInterval(camTimer);
+    camTimer = null;
+    if (camStream) camStream.getTracks().forEach((t) => t.stop());
+    camStream = null;
+  }
   function setHeadButton(on, error) {
     headBtn.setAttribute("aria-pressed", String(on));
-    headBtn.textContent = on ? "Head tracking on" : error ? "Head tracking: no webcam" : "Head tracking";
+    headBtn.textContent = on ? "Head tracking on" : error ? `Head tracking: ${error}` : "Head tracking";
+    if (!on) stopCamera(); // off here or anywhere else: the camera light goes out
   }
-  const toggleHead = () => {
-    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "headtrack", on: headBtn.getAttribute("aria-pressed") !== "true" }));
+  async function startCamera() {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { width: 480, height: 360, facingMode: "user" }, audio: false });
+    const video = Object.assign(document.createElement("video"), { srcObject: camStream, muted: true, playsInline: true });
+    await video.play();
+    const canvas = Object.assign(document.createElement("canvas"), { width: 480, height: 360 });
+    const g = canvas.getContext("2d");
+    camTimer = setInterval(() => { // ~15 a second; skipped while the link is still sending the last ones
+      if (ws.readyState !== WebSocket.OPEN || ws.bufferedAmount > 100_000) return;
+      g.drawImage(video, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((b) => { if (b && camTimer) ws.send(b); }, "image/jpeg", 0.7);
+    }, 66);
+  }
+  const toggleHead = async () => {
+    if (ws.readyState !== WebSocket.OPEN) return;
+    if (headBtn.getAttribute("aria-pressed") === "true") return ws.send(JSON.stringify({ type: "headtrack", on: false }));
+    try {
+      await startCamera();
+    } catch {
+      stopCamera();
+      return setHeadButton(false, "no camera allowed");
+    }
+    ws.send(JSON.stringify({ type: "headtrack", on: true }));
   };
   headBtn.onclick = toggleHead;
   // Upload a floor plan (PDF): read by the server, checked here, then the room is rebuilt to its size.

@@ -37,6 +37,8 @@ Copy-Item $node "$app\node\node.exe"
 Copy-Item $ffmpeg "$app\ffmpeg\ffmpeg.exe"
 Copy-Item "$root\package\start-inhabit.ps1", "$root\package\stop-inhabit.ps1", "$root\package\inhabit.ico" -Destination $app
 Copy-Item "$root\package\setup.ps1" $stage
+# Which build this is: setup shows it, and the next setup names it when it removes it.
+Set-Content "$app\version.txt" -Encoding ascii -Value ("{0} ({1})" -f (Get-Date -Format 'yyyy-MM-dd HH:mm'), (git -C $root rev-parse --short HEAD))
 Set-Content "$stage\Setup and start Inhabit.cmd" -Encoding ascii -Value @'
 @echo off
 rem Double-click: checks this PC, installs what is missing, adds the Inhabit desktop icon and starts it.
