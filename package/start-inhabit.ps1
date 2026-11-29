@@ -6,6 +6,13 @@ $app = $PSScriptRoot
 $data = Join-Path $env:LOCALAPPDATA 'Inhabit'
 $logs = Join-Path $data 'logs'
 New-Item -ItemType Directory -Force $logs | Out-Null
+# Any error: say it, keep it in logs\start-errors.log, and keep this window open (it would otherwise just vanish).
+trap {
+    "$(Get-Date -Format s)  $_`n$($_.InvocationInfo.PositionMessage)" | Out-File (Join-Path $logs 'start-errors.log') -Append
+    Write-Host "`n  Inhabit could not start: $_" -ForegroundColor Red
+    Read-Host '  Press Enter to close'
+    exit 1
+}
 $host.UI.RawUI.WindowTitle = 'Inhabit'
 Write-Host ''
 Write-Host '  inhabit' -ForegroundColor White
@@ -47,8 +54,10 @@ Write-Host ''
 Write-Host '  inhabit is running' -ForegroundColor White
 Write-Host ''
 if ($url) {
-    Set-Clipboard $url
-    Write-Host '  Open this on the phone or tablet (copied to the clipboard):' -ForegroundColor Gray
+    # Best effort: Windows refuses while another program holds the clipboard, and that mustn't stop Inhabit.
+    $copied = $true
+    try { Set-Clipboard $url } catch { $copied = $false }
+    Write-Host ('  Open this on the phone or tablet' + $(if ($copied) { ' (copied to the clipboard):' } else { ':' })) -ForegroundColor Gray
     Write-Host "    $url" -ForegroundColor Yellow
     Write-Host '  The room on a TV or laptop anywhere (Chrome or Edge):' -ForegroundColor Gray
     Write-Host "    $url/tv" -ForegroundColor Yellow

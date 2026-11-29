@@ -40,8 +40,8 @@ Write-Host 'Starting (Unreal takes ~30 s).'
 Write-Host '  Room (TV):        http://localhost:8787/tv  (intro, then the room; raw stream: http://localhost:8080)'
 Write-Host '  Tablet, this PC:  http://localhost:8787'
 if ($url) {
-    Set-Clipboard $url
-    Write-Host "  Phone (with mic): $url   (copied to clipboard)"
+    try { Set-Clipboard $url } catch { }  # best effort: another program may be holding the clipboard
+    Write-Host "  Phone (with mic): $url"
     Write-Host "  TV anywhere:      $url/tv   (a TV or laptop in another city: Chrome or Edge)"
 } else {
     Write-Warning "No tunnel link yet; check $log"
