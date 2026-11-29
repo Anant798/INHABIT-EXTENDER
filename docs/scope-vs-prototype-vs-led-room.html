@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inhabit · Asked · Built · Next</title>
+<style>
+  @page { size: A3 landscape; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 420mm; height: 297mm; }
+  body { background: #F7F4EF; color: #2B2927; font: 400 10.6pt/1.32 "Segoe UI", Inter, Arial, sans-serif;
+    padding: 14mm 16mm 11mm; display: flex; flex-direction: column; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  header { display: flex; align-items: flex-end; justify-content: space-between; border-bottom: 1.5pt solid #2B2927; padding-bottom: 4mm; }
+  h1 { font: italic 400 30pt/1 Georgia, "Times New Roman", serif; }
+  h1 b { font-style: normal; font-weight: 400; color: #B08D57; }
+  .meta { text-align: right; font-size: 9.5pt; color: #6B655C; }
+  .meta strong { color: #2B2927; font-weight: 600; letter-spacing: .14em; font-size: 12pt; }
+  .grid { flex: 1; display: grid; grid-template-columns: 30mm 1fr 1.25fr 1.25fr; margin-top: 4mm; }
+  .head { font: 600 10pt/1.2 "Segoe UI", Arial, sans-serif; letter-spacing: .14em; text-transform: uppercase;
+    padding: 3mm 4mm; color: #F7F4EF; background: #2B2927; }
+  .head small { display: block; font-weight: 400; letter-spacing: 0; text-transform: none; opacity: .75; margin-top: 1mm; font-size: 8.5pt; }
+  .head.built { background: #B08D57; }
+  .head.next { background: #4d4740; }
+  .topic { font: italic 400 12pt/1.2 Georgia, serif; padding: 2.2mm 3mm 2.2mm 0; border-bottom: .6pt solid #d8d2c8; }
+  .cell { padding: 2.2mm 4mm; border-bottom: .6pt solid #d8d2c8; }
+  .cell.built { background: #fff8ec; }
+  ul { list-style: none; }
+  li { position: relative; padding-left: 3.6mm; }
+  li + li { margin-top: .6mm; }
+  li::before { content: ""; position: absolute; left: 0; top: 1.95mm; width: 1.5mm; height: 1.5mm; border-radius: 50%; background: #B08D57; }
+  .asked li::before { background: #8C857B; }
+  .next li::before { background: #2B2927; }
+  .no { color: #a33a2b; }
+  .plus { color: #6b4f2a; font-weight: 600; }
+  footer { display: flex; justify-content: space-between; margin-top: 3mm; font-size: 8.5pt; color: #6B655C; }
+</style>
+</head>
+<body>
+<header>
+  <h1>What was asked, what we built, <b>what comes next</b></h1>
+  <div class="meta"><strong>INHABIT</strong><br>Glyptika Studios · 29 Nov 2026</div>
+</header>
+
+<div class="grid">
+  <div></div>
+  <div class="head">Asked<small>Client proposal · 8 deliverables · ₹1.25 L + GST</small></div>
+  <div class="head built">Built in the prototype<small>Ready 29 Nov · due first week of Jan 2027</small></div>
+  <div class="head next">Final product: the LED room<small>6 LED surfaces · cameras track the viewer</small></div>
+
+  <div class="topic">Room</div>
+  <div class="cell asked"><ul><li>One bathroom, 10 × 8 ft</li><li>Walls, floor, designer false ceiling</li></ul></div>
+  <div class="cell built"><ul><li>10 × 8 ft room, false ceiling with cove</li><li class="plus">Resizes to any uploaded plan</li></ul></div>
+  <div class="cell next"><ul><li>Life-size on 4 walls, ceiling and floor</li><li>"Glass box" shows bigger bathrooms beyond the walls</li></ul></div>
+
+  <div class="topic">Fittings</div>
+  <div class="cell asked"><ul><li>8 models, 2 of each</li><li>Commode, basin, shower head, tap</li></ul></div>
+  <div class="cell built"><ul><li class="plus">13 Kohler models</li><li class="plus">4 finishes / glazes each</li><li class="plus">Basin–tap pairing rules</li></ul></div>
+  <div class="cell next"><ul><li>Close-up quality for 1 m viewing</li><li>Makers' CAD or scans; brand permission</li></ul></div>
+
+  <div class="topic">Tiles</div>
+  <div class="cell asked"><ul><li>2 wall tiles</li><li>1 common floor tile</li></ul></div>
+  <div class="cell built"><ul><li class="plus">5 wall tiles at true size</li><li>1 floor tile</li></ul></div>
+  <div class="cell next"><ul><li>Floor tile choices underfoot</li><li>Grout colour and laying pattern</li></ul></div>
+
+  <div class="topic">Lighting</div>
+  <div class="cell asked"><ul><li>2 lighting options</li></ul></div>
+  <div class="cell built"><ul><li class="plus">4 moods: warm, daylight, evening, night</li></ul></div>
+  <div class="cell next"><ul><li>LED panels calibrated so light reads real</li></ul></div>
+
+  <div class="topic">Camera</div>
+  <div class="cell asked"><ul><li>Fixed spot, turns left / right</li><li class="no">No up / down</li></ul></div>
+  <div class="cell built"><ul><li class="plus">Turns and tilts up / down</li><li class="plus">Viewpoint moved on the 2D plan</li></ul></div>
+  <div class="cell next"><ul><li>Cameras track the main viewer's head</li><li>View shifts as they walk; picked from the tablet</li></ul></div>
+
+  <div class="topic">Voice</div>
+  <div class="cell asked"><ul><li>Change fittings, tiles, lights</li><li>Clarify and confirm by voice</li></ul></div>
+  <div class="cell built"><ul><li>Offline, spoken replies, "did you mean…?"</li><li class="plus">Always-on; ignores people chatting</li></ul></div>
+  <div class="cell next"><ul><li>Room mic array for 3+ people</li><li>"Top view", "follow her" commands</li></ul></div>
+
+  <div class="topic">Controller</div>
+  <div class="cell asked"><ul><li>Tablet catalogue for the salesperson</li></ul></div>
+  <div class="cell built"><ul><li class="plus">Any phone or tablet, no install</li><li class="plus">Fittings in real 3D: turn and zoom</li></ul></div>
+  <div class="cell next"><ul><li>Pick main viewer, switch views, load plans</li></ul></div>
+
+  <div class="topic">Floor plan</div>
+  <div class="cell asked"><ul><li class="no">Not in scope</li></ul></div>
+  <div class="cell built"><ul><li class="plus">Measured 2D plan with clearances</li><li class="plus">Drag / rotate fittings, doors, shower walls; 3D follows</li></ul></div>
+  <div class="cell next"><ul><li>LED floor shows the plan at 1:1</li><li>Walk between real-size footprints</li></ul></div>
+
+  <div class="topic">2D to 3D</div>
+  <div class="cell asked"><ul><li class="no">Not in scope</li></ul></div>
+  <div class="cell built"><ul><li class="plus">Upload a plan PDF → room rebuilt (XPLOR AI)</li><li class="plus">Ceiling height asked after upload</li></ul></div>
+  <div class="cell next"><ul><li>Any layout generated, not one template</li></ul></div>
+
+  <div class="topic">System</div>
+  <div class="cell asked"><ul><li>Unreal app, tested build</li><li>RTX 4070-class PC</li></ul></div>
+  <div class="cell built"><ul><li class="plus">One-click installer zip, desktop icon</li><li class="plus">46 automated tests, team brief, GitHub</li></ul></div>
+  <div class="cell next"><ul><li>Render cluster, one GPU per surface, synced</li><li>~44 m² fine-pitch LED, walkable floor</li><li>Room build, power, cooling; rented pilot first</li></ul></div>
+</div>
+
+<footer>
+  <span><span class="plus">Bold gold</span> = beyond the agreed scope · <span class="no">Red</span> = excluded in the proposal</span>
+  <span>Still not built (excluded): floor tile choice, saving / sharing designs, quotes and ordering</span>
+</footer>
+</body>
+</html>
