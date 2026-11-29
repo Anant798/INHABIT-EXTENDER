@@ -57,7 +57,7 @@ private:
 	// far ones; standing up raises it and it looks down. {"lost":true} (out of the picture) keeps the last view.
 	FVector TargetHead = FVector::ZeroVector; // cm: right, up, forward
 	FVector CurrentHead = FVector::ZeroVector;
-	static constexpr float HeadGain = 2.f; // 1 = a true window; more = a stronger effect
+	static constexpr float HeadGain = 1.6f; // 1 = a true window; more = a stronger effect
 	static constexpr float HeadLimit = 140.f; // cm the camera may move from its spot, each way
 	static constexpr float EyeLowest = 40.f; // cm above the floor
 	static constexpr float EyeHighest = 260.f; // cm: under the ceiling

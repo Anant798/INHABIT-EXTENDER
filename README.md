@@ -110,7 +110,7 @@ bundled into `tablet/assets/model3d.js` by `node tools/viewer3d/build.js` (sourc
 then move your head and the room moves with it, as if seen through a window. `tools/headtrack/head_track.py`
 (run by the control server) finds your face and eyes in the PC's webcam with OpenCV's YuNet model
 (`tools/models/face_detection_yunet_2023mar.onnx`, from github.com/opencv/opencv_zoo) and streams the head's
-position in real centimetres (the eye gap, about 6.3 cm, is the ruler); Unreal moves its camera twice as far
+position in real centimetres (the eye gap, about 6.3 cm, is the ruler); Unreal moves its camera 1.6 times as far
 (`CommandBusClient`: `HeadGain`, `FocusDistance`), so standing up raises the view and it looks down. Out of
 the picture (standing up): the view holds. Nothing is recorded. End session turns it off.
 
