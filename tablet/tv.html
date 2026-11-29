@@ -106,8 +106,11 @@
   <button id="skip" type="button">Skip</button>
 </div>
 <script>
+  // The stream through the control server (/stream/, its live connection /stream-ws): the same link works on this
+  // PC and from anywhere, e.g. a TV in another city opening the tunnel's https link.
+  const streamWs = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/stream-ws`;
   document.getElementById("room").src =
-    `${location.protocol}//${location.hostname}:8080/?AutoConnect=true&AutoPlayVideo=true&StartVideoMuted=true&HideUI=true&MatchViewportRes=true`;
+    `/stream/?ss=${encodeURIComponent(streamWs)}&AutoConnect=true&AutoPlayVideo=true&StartVideoMuted=true&HideUI=true&MatchViewportRes=true`;
 </script>
 <script src="/assets/intro.js"></script>
 <script src="/assets/plan.js"></script>

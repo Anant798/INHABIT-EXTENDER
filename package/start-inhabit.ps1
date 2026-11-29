@@ -18,7 +18,7 @@ $env:INHABIT_TOOLS = Join-Path $app 'tools'
 $env:FFMPEG_BIN = Join-Path $app 'ffmpeg\ffmpeg.exe'
 Start-Process $node -ArgumentList 'dist/server.js' -WorkingDirectory (Join-Path $app 'control-server') -WindowStyle Hidden `
     -RedirectStandardOutput (Join-Path $logs 'server.log') -RedirectStandardError (Join-Path $logs 'server-errors.log')
-Start-Process $node -ArgumentList 'dist/index.js --serve --http_root www --player_port 8080 --streamer_port 8888' `
+Start-Process $node -ArgumentList "dist/index.js --serve --http_root www --player_port 8080 --streamer_port 8888 --peer_options_file `"$app\tools\stream-peer-options.json`"" `
     -WorkingDirectory (Join-Path $app 'tools\bin\ps-web\SignallingWebServer') -WindowStyle Hidden `
     -RedirectStandardOutput (Join-Path $logs 'stream.log') -RedirectStandardError (Join-Path $logs 'stream-errors.log')
 Start-Process (Join-Path $app 'unreal\Inhabit.exe') -ArgumentList @(
@@ -50,6 +50,8 @@ if ($url) {
     Set-Clipboard $url
     Write-Host '  Open this on the phone or tablet (copied to the clipboard):' -ForegroundColor Gray
     Write-Host "    $url" -ForegroundColor Yellow
+    Write-Host '  The room on a TV or laptop anywhere (Chrome or Edge):' -ForegroundColor Gray
+    Write-Host "    $url/tv" -ForegroundColor Yellow
 } else {
     Write-Host '  No internet link for the phone yet (is the PC online?). On this PC: http://localhost:8787' -ForegroundColor Yellow
 }

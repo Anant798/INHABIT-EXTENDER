@@ -7,6 +7,7 @@ import * as fs from "fs";
 import * as path from "path";
 import * as vm from "vm";
 import * as os from "os";
+import * as net from "net";
 import { execFile, spawn, ChildProcess } from "child_process";
 import { randomUUID } from "crypto";
 import { WebSocketServer, WebSocket } from "ws";
@@ -200,6 +201,37 @@ export function readFloorPlan(file: string): Promise<Record<string, unknown>> {
   });
 }
 const PLAN_TYPES: Record<string, string> = { "application/pdf": ".pdf", "image/png": ".png", "image/jpeg": ".jpg" };
+
+// The 3D room's picture (Pixel Streaming's player page and its live connection, on this PC's port 8080) passed
+// through this server, so the one link that reaches the phone page also reaches the room from anywhere:
+// /stream/... is the player page, /stream-ws its signalling WebSocket. The video itself goes peer to peer (WebRTC,
+// public STUN relays set in tools/stream-peer-options.json).
+const STREAM_PORT = Number(process.env.STREAM_PORT) || 8080;
+function proxyStream(req: http.IncomingMessage, res: http.ServerResponse) {
+  const up = http.request({ host: "127.0.0.1", port: STREAM_PORT, method: "GET", path: (req.url || "/").slice("/stream".length) || "/",
+    headers: { ...req.headers, host: `127.0.0.1:${STREAM_PORT}` } }, (r) => {
+    res.writeHead(r.statusCode || 502, r.headers);
+    r.pipe(res);
+  });
+  up.on("error", () => { if (!res.headersSent) res.writeHead(502).end("The 3D room isn't streaming yet."); });
+  up.end();
+}
+function proxyStreamSocket(req: http.IncomingMessage, socket: import("stream").Duplex, head: Buffer) {
+  const up = net.connect(STREAM_PORT, "127.0.0.1", () => {
+    // The same upgrade request, at the stream server's root: from here on both sides just pass bytes.
+    const lines = ["GET / HTTP/1.1"];
+    for (let i = 0; i < req.rawHeaders.length; i += 2) {
+      const k = req.rawHeaders[i];
+      lines.push(`${k}: ${k.toLowerCase() === "host" ? `127.0.0.1:${STREAM_PORT}` : req.rawHeaders[i + 1]}`);
+    }
+    up.write(lines.join("\r\n") + "\r\n\r\n");
+    if (head.length) up.write(head);
+    socket.pipe(up).pipe(socket);
+  });
+  const close = () => { up.destroy(); socket.destroy(); };
+  up.on("error", close);
+  socket.on("error", close);
+}
 
 function sendJson(res: http.ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { "Content-Type": "application/json" });
@@ -417,6 +449,7 @@ export function createServer() {
       return fs.createReadStream(TV_PAGE).pipe(res);
     }
     if (req.method === "GET" && req.url?.startsWith("/assets/")) return serveAsset(req, res);
+    if (req.method === "GET" && req.url?.startsWith("/stream/")) return proxyStream(req, res);
     if (req.method === "POST" && req.url === "/floorplan") {
       (async () => {
         const ext = PLAN_TYPES[String(req.headers["content-type"] || "").split(";")[0].trim()];
@@ -451,7 +484,11 @@ export function createServer() {
     res.writeHead(404).end();
   });
 
-  wss = new WebSocketServer({ server: httpServer });
+  wss = new WebSocketServer({ noServer: true });
+  httpServer.on("upgrade", (req, socket, head) => {
+    if ((req.url || "").startsWith("/stream-ws")) return proxyStreamSocket(req, socket, head); // the room's picture
+    wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req));
+  });
 
   wss.on("connection", (ws) => {
     ws.send(JSON.stringify({ type: "state", state, camera, view, layout, room, headtrack: tracker !== null, ...(anyMoves() ? { moves: movesFor(state, layout, room) } : {}) }));

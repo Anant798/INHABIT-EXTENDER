@@ -16,7 +16,7 @@ foreach ($need in @("$root\control-server\dist\server.js", "$web\dist\index.js",
 }
 
 Start-Process node -ArgumentList 'dist/server.js' -WorkingDirectory "$root\control-server" -WindowStyle Minimized
-Start-Process node -ArgumentList 'dist/index.js --serve --http_root www --player_port 8080 --streamer_port 8888' `
+Start-Process node -ArgumentList "dist/index.js --serve --http_root www --player_port 8080 --streamer_port 8888 --peer_options_file `"$PSScriptRoot\stream-peer-options.json`"" `
     -WorkingDirectory $web -WindowStyle Minimized
 $started = Get-Date
 Start-Process "$ue\Engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList @(
@@ -42,6 +42,7 @@ Write-Host '  Tablet, this PC:  http://localhost:8787'
 if ($url) {
     Set-Clipboard $url
     Write-Host "  Phone (with mic): $url   (copied to clipboard)"
+    Write-Host "  TV anywhere:      $url/tv   (a TV or laptop in another city: Chrome or Edge)"
 } else {
     Write-Warning "No tunnel link yet; check $log"
 }

@@ -97,6 +97,12 @@ anyone who has it can use the tablet page while the demo runs. Phones need it be
 allow the microphone only on `https` or `localhost`. For a fixed link (e.g. a showroom QR code),
 set up a named Cloudflare tunnel on a Glyptika domain.
 
+**The room from anywhere:** the same link + `/tv` shows the live room on any TV or laptop with Chrome or Edge,
+in another city too, while this PC runs it (the start window prints it). The control server passes the stream
+through (`/stream/` page, `/stream-ws` connection); the video goes peer to peer over WebRTC, finding its way
+with the public STUN relays in `tools/stream-peer-options.json`. Needs about 10–20 Mbps upload here. Very strict
+networks (some offices, hotels) also need a TURN relay: add one to that file (e.g. Cloudflare's TURN service).
+
 ## Fittings in 3D (phone catalogue)
 
 Tapping a fitting on the phone opens its real 3D model: drag to turn, pinch to zoom, with the chosen finish.
