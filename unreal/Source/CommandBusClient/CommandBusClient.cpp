@@ -99,12 +99,16 @@ void UCommandBusClient::OnMessage(const FString& Message)
 	}
 	else if (Type == TEXT("head"))
 	{
-		double X = 0, Y = 0, Z = 0; // a "lost" message has none: back to the still view
+		double X = 0, Y = 0, Z = 0;
+		if (Json->HasField(TEXT("lost")))
+		{
+			return; // out of the picture (standing up, say): keep the last view
+		}
 		Json->TryGetNumberField(TEXT("x"), X);
 		Json->TryGetNumberField(TEXT("y"), Y);
 		Json->TryGetNumberField(TEXT("z"), Z);
-		auto Clamp = [](double V) { return FMath::Clamp(static_cast<float>(V), -1.5f, 1.5f); };
-		TargetHead = FVector(Clamp(X) * HeadReach[0], Clamp(Y) * HeadReach[1], Clamp(Z) * HeadReach[2]);
+		auto Scale = [](double V) { return FMath::Clamp(static_cast<float>(V) * HeadGain, -HeadLimit, HeadLimit); };
+		TargetHead = FVector(Scale(X), Scale(Y), Scale(Z));
 	}
 	else if (Type == TEXT("layout"))
 	{
@@ -290,7 +294,9 @@ void UCommandBusClient::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		M.GetUnitAxis(EAxis::X).GetSafeNormal2D() * CurrentHead.Z;
 	const float Focus = FMath::Max(FocusDistance - CurrentHead.Z, 50.f);
 	const FRotator Back(-FMath::RadiansToDegrees(FMath::Atan2(CurrentHead.Y, Focus)), -FMath::RadiansToDegrees(FMath::Atan2(CurrentHead.X, Focus)), 0.f);
-	Camera->SetActorLocationAndRotation(BaseLocation.GetValue() + CurrentOffset + Head, Look + Back);
+	FVector Eye = BaseLocation.GetValue() + CurrentOffset + Head;
+	Eye.Z = FMath::Clamp(Eye.Z, EyeLowest, EyeHighest); // standing up or crouching: still inside the room
+	Camera->SetActorLocationAndRotation(Eye, Look + Back);
 }
 
 // The 2D plan's layout; only its "camera" entry ({dx,dy}, plan mm, y north) is the camera's. Missing = back home.
