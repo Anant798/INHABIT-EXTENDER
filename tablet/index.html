@@ -97,7 +97,11 @@
   #spin:active { cursor: grabbing; }
   #spin .hint { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font-size: 12px; color: var(--ink-soft); pointer-events: none; }
   #spin .hint::before { content: "⟲  "; }
-  #spinFace { position: absolute; inset: 0; margin: auto; width: min(100%, 70vh); aspect-ratio: 1; background-repeat: no-repeat; background-size: 2400% 100%; }
+  #spin canvas { border-radius: var(--radius); }
+  #spin.loading::after { content: ""; position: absolute; inset: 0; margin: auto; width: 40px; height: 40px; border-radius: 50%;
+    border: 4px solid #e6dccb; border-top-color: #B08D57; animation: spin3d 0.9s linear infinite; }
+  @keyframes spin3d { to { transform: rotate(360deg); } }
+  #spin .hint { z-index: 1; }
   #viewer .info { padding: 0 16px 6px; }
   #viewer .info .model { font-size: 13px; color: var(--ink-soft); }
   #viewer .chips { padding: 8px 16px 0; }
@@ -170,7 +174,7 @@
 <footer>Feel the Design come to Life.</footer>
 <div id="viewer" role="dialog" aria-modal="true" aria-labelledby="viewerName" hidden>
   <div class="bar"><strong id="viewerTitle">Fitting</strong><button type="button" id="viewerClose">Close</button></div>
-  <div id="spin" role="img" aria-label="The fitting in 3D: drag to turn it"><div id="spinFace"></div><div class="hint">Drag to turn</div></div>
+  <div id="spin" role="img" aria-label="The fitting in 3D: drag to turn it, pinch to zoom, arrow keys turn it"><div class="hint">Drag to turn · pinch to zoom</div></div>
   <div class="info"><div class="name" id="viewerName" style="font-size:20px;font-weight:600"></div><div class="model" id="viewerModel"></div></div>
   <div class="chips" id="viewerFinishes" role="group" aria-label="Finish"></div>
   <div class="actions"><button type="button" class="pill dark" id="viewerUse">Put this in the room</button></div>
@@ -294,13 +298,19 @@ function send(category, value) {
   ws.send(JSON.stringify({ type: "set", category, value }));
 }
 
-// ---- 3D view of one fitting: 24 studio renders round it (blender/render_turntables.py), turned by a drag ----
-const viewer = document.getElementById("viewer"), face = document.getElementById("spinFace"), spin = document.getElementById("spin");
-let viewerItem = null, frame = 0, autoTurn = null;
-function showFrame(k) { frame = ((k % 24) + 24) % 24; face.style.backgroundPosition = `${(frame / 23) * 100}% 0`; }
-function refreshViewer() {
+// ---- 3D view of one fitting: its real model (blender/export_models.py), turned and zoomed by a finger ----
+// The viewer (three.js, tablet/assets/model3d.js) loads the first time it's opened.
+const viewer = document.getElementById("viewer"), spin = document.getElementById("spin");
+let viewerItem = null, view3d = null, viewerLib = null;
+const loadViewer = () => viewerLib ||= new Promise((ok, fail) => {
+  const s = document.createElement("script");
+  s.src = `${HTTP_BASE}/assets/model3d.js`;
+  s.onload = ok;
+  s.onerror = fail;
+  document.head.appendChild(s);
+});
+async function refreshViewer() {
   const { f, opt } = viewerItem, fin = current[f.finish] || DEFAULTS[f.finish];
-  face.style.backgroundImage = `url(/assets/spin-${f.key}-${opt.value}-${fin}.jpg)`;
   document.getElementById("viewerTitle").textContent = f.label;
   document.getElementById("viewerName").textContent = opt.name;
   document.getElementById("viewerModel").textContent = `${opt.brand} ${opt.model} · ${opt.label}`;
@@ -308,6 +318,18 @@ function refreshViewer() {
   const use = document.getElementById("viewerUse");
   use.textContent = inRoom ? "✓ In the room" : "Put this in the room";
   use.disabled = inRoom;
+  const url = `${HTTP_BASE}/assets/model-${f.key}-${opt.value}.glb`;
+  if (view3d && view3d.url === url) return view3d.finish(fin); // same model: just the finish
+  spin.classList.add("loading");
+  try { await loadViewer(); } catch { spin.classList.remove("loading"); return; }
+  if (!viewerItem || viewerItem.f !== f || viewerItem.opt !== opt) return; // closed or changed while loading
+  // Checked again after the wait: a second refresh (the server echoing the choice) may have made it already.
+  if (view3d && view3d.url === url) return view3d.finish(current[f.finish] || DEFAULTS[f.finish]);
+  if (view3d) view3d.dispose();
+  // Which way each fitting faces in the room (its 3D model keeps that): WC east, basin and taps west, shower head south.
+  const front = { commode: Math.PI / 2, washbasin: -Math.PI / 2, tap: -Math.PI / 2, showerhead: 0 }[f.key];
+  view3d = Object.assign(InhabitModel.show(spin, url, fin, { ceramic: f.key === "commode" || f.key === "washbasin", front, below: f.key === "showerhead" }), { url });
+  view3d.ready.finally(() => spin.classList.remove("loading"));
 }
 function openViewer(f, opt) {
   viewerItem = { f, opt };
@@ -320,22 +342,15 @@ function openViewer(f, opt) {
     b.onclick = () => { send(f.finish, o.value); current[f.finish] = o.value; fins.querySelectorAll(".chip").forEach((x) => x.classList.toggle("selected", x === b)); refreshViewer(); };
     return b;
   }));
-  refreshViewer();
-  showFrame(0);
   viewer.hidden = false;
-  clearInterval(autoTurn);
-  autoTurn = matchMedia("(prefers-reduced-motion: reduce)").matches ? null : setInterval(() => showFrame(frame + 1), 140); // a slow turn until touched
+  refreshViewer();
   document.getElementById("viewerClose").focus();
 }
-document.getElementById("viewerClose").onclick = () => { viewer.hidden = true; viewerItem = null; clearInterval(autoTurn); };
+document.getElementById("viewerClose").onclick = () => { viewer.hidden = true; viewerItem = null; if (view3d) { view3d.dispose(); view3d = null; } };
 document.getElementById("viewerUse").onclick = () => { if (viewerItem) send(viewerItem.f.key, viewerItem.opt.value); };
-let turnFrom = null;
-spin.addEventListener("pointerdown", (e) => { clearInterval(autoTurn); turnFrom = { x: e.clientX, k: frame }; spin.setPointerCapture(e.pointerId); });
-spin.addEventListener("pointermove", (e) => { if (turnFrom) showFrame(turnFrom.k - Math.round((e.clientX - turnFrom.x) / 14)); }); // ~14 px a frame
-["pointerup", "pointercancel"].forEach((t) => spin.addEventListener(t, () => { turnFrom = null; }));
 spin.tabIndex = 0;
 spin.addEventListener("keydown", (e) => { // keyboard: arrows turn it
-  if (e.key === "ArrowLeft" || e.key === "ArrowRight") { clearInterval(autoTurn); showFrame(frame + (e.key === "ArrowLeft" ? 1 : -1)); e.preventDefault(); }
+  if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && view3d) { view3d.turn(e.key === "ArrowLeft" ? -15 : 15); e.preventDefault(); }
 });
 
 let ws;

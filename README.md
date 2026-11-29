@@ -97,6 +97,13 @@ anyone who has it can use the tablet page while the demo runs. Phones need it be
 allow the microphone only on `https` or `localhost`. For a fixed link (e.g. a showroom QR code),
 set up a named Cloudflare tunnel on a Glyptika domain.
 
+## Fittings in 3D (phone catalogue)
+
+Tapping a fitting on the phone opens its real 3D model: drag to turn, pinch to zoom, with the chosen finish.
+The models are `tablet/assets/model-<item>-<model>.glb`, exported from the room by
+`blender -b room/room_shell.blend --python export_models.py` (in `blender/`); the viewer is three.js,
+bundled into `tablet/assets/model3d.js` by `node tools/viewer3d/build.js` (source `tools/viewer3d/model3d.src.js`).
+
 ## Upload a floor plan
 
 On the PC display's 2D plan (**Upload floor plan**, bottom left) or the phone (**View** card), choose a PDF of

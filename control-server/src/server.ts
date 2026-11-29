@@ -35,6 +35,7 @@ const ASSET_TYPES: Record<string, string> = {
   ".svg": "image/svg+xml", ".mp4": "video/mp4", ".png": "image/png", ".js": "text/javascript; charset=utf-8",
   ".json": "application/json", // plan.json: the floor plan geometry (blender/export_room.py)
   ".css": "text/css; charset=utf-8", ".jpg": "image/jpeg",
+  ".glb": "model/gltf-binary", // the fittings in 3D (blender/export_models.py)
 };
 
 // Flat folder, known extensions only, so "/assets/../src/x" can't escape. Supports Range,
