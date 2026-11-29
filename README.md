@@ -104,6 +104,15 @@ The models are `tablet/assets/model-<item>-<model>.glb`, exported from the room 
 `blender -b room/room_shell.blend --python export_models.py` (in `blender/`); the viewer is three.js,
 bundled into `tablet/assets/model3d.js` by `node tools/viewer3d/build.js` (source `tools/viewer3d/model3d.src.js`).
 
+## Head tracking (PC webcam)
+
+**Head tracking** on the PC display (or **H**) turns it on: sit still for a moment (that pose is the centre),
+then move your head and the room moves with it, as if seen through a window. `tools/headtrack/head_track.py`
+(run by the control server) finds your face and eyes in the PC's webcam with OpenCV's YuNet model
+(`tools/models/face_detection_yunet_2023mar.onnx`, from github.com/opencv/opencv_zoo) and streams the head's
+position; Unreal moves its camera with it (`CommandBusClient`: `HeadReach`, `FocusDistance`). Nothing is
+recorded. End session turns it off.
+
 ## Upload a floor plan
 
 On the PC display's 2D plan (**Upload floor plan**, bottom left) or the phone (**View** card), choose a PDF of

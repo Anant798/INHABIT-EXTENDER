@@ -18,6 +18,7 @@ only source of truth for what is selected.
 | `{"type":"set","category":"tap","value":"B"}` | Select option `B` for the tap |
 | `{"type":"undo"}` | Revert the last change |
 | `{"type":"end-session"}` | End the visitor's session (PC display): every choice and the view back to default, undo history and open questions forgotten |
+| `{"type":"headtrack","on":true}` | Head tracking from the PC's webcam on / off (the server runs `tools/headtrack/head_track.py`). `end-session` turns it off |
 | `{"type":"room","room":{"w":3300,"d":2600,"h":2700,"door":{"wall":"N","at":1250}}}` | A room from an uploaded floor plan: inside width and depth, ceiling height (mm; 1800–6000, 1500–5000, 2100–3600), and the room door's wall and middle (mm from its west / south end). `"room":null` goes back to the room as built. Replaces the layout (it was for the old room) with the door's move. `end-session` clears it |
 | `{"type":"layout","layout":{"commode":{"dx":300,"dy":0}}}` | Positions moved on the 2D floor plan, mm offsets keyed by category (or plan item id; doors `door-0`, `door-1`), with an optional `r` of 0..3 quarter turns clockwise (a door: its swing). The key `camera` moves the 3D view's spot (same height; Unreal eases there); at most 40 keys, each within ±10 m. `end-session` clears it |
 | `{"type":"view","mode":"plan"}` | What the PC display shows: `"3d"` (the live room) or `"plan"` (the 2D floor plan). Not a choice, so not undone; `end-session` sets `"3d"` |
@@ -46,6 +47,7 @@ messages and a `voice` caption saying why; one `undo` reverts both.
 | Message | When | What a client does |
 | --- | --- | --- |
 | `{"type":"state","state":{"tap":"B",...},"camera":{"yaw":0,"pitch":0},"view":"3d"}` | Once, right after connecting | Apply every entry, the camera and the display mode |
+| `{"type":"head","x":0.2,"y":-0.1,"z":0.05}` and `{"type":"headtrack","on":true}` | ~25 a second while head tracking is on (x right, y up, z nearer, about -1..1 from the starting pose; `{"lost":true}` = no face); on/off when it changes (and `headtrack` in `state`) | Unreal moves its camera with the head; the PC display shows the button on |
 | `{"type":"room","room":{...}\|null}` | After a `room` (and in `state`), then a `layout` and `moves` | Both plans redraw at the new size (`InhabitPlan.resize`); the 3D room's walls, floor, ceiling, fittings and lights come in the `moves` |
 | `{"type":"layout","layout":{...}}` | Whenever someone moves something on a 2D plan (and in `state`) | Both plans redraw with the moves; Unreal moves its camera by `layout.camera` (dx, dy mm; missing = its placed spot) |
 | `{"type":"moves","moves":[{"objects":["SM_Commode_A"],"x":30,"y":5,"yaw":90,"sx":1,"sy":1}]}` | After every layout change (and model swap while something is moved; in `state` when something is) | Unreal places each named object: cm, Unreal axes, yaw in degrees, stretch; every object of every model, identity when unmoved. Worked out by the control server from `tablet/assets/plan.js` + `plan.json` |

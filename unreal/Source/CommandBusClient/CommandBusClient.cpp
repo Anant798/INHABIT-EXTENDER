@@ -97,6 +97,15 @@ void UCommandBusClient::OnMessage(const FString& Message)
 	{
 		ReadCamera(Json);
 	}
+	else if (Type == TEXT("head"))
+	{
+		double X = 0, Y = 0, Z = 0; // a "lost" message has none: back to the still view
+		Json->TryGetNumberField(TEXT("x"), X);
+		Json->TryGetNumberField(TEXT("y"), Y);
+		Json->TryGetNumberField(TEXT("z"), Z);
+		auto Clamp = [](double V) { return FMath::Clamp(static_cast<float>(V), -1.5f, 1.5f); };
+		TargetHead = FVector(Clamp(X) * HeadReach[0], Clamp(Y) * HeadReach[1], Clamp(Z) * HeadReach[2]);
+	}
 	else if (Type == TEXT("layout"))
 	{
 		const TSharedPtr<FJsonObject>* Layout;
@@ -264,18 +273,24 @@ void UCommandBusClient::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		BaseRotation = Camera->GetActorRotation();
 		BaseLocation = Camera->GetActorLocation();
 	}
-	if (!CurrentOffset.Equals(TargetOffset, 0.1f))
-	{
-		CurrentOffset = FMath::VInterpTo(CurrentOffset, TargetOffset, DeltaTime, CameraTurnSpeed);
-		Camera->SetActorLocation(BaseLocation.GetValue() + CurrentOffset);
-	}
-	if (FMath::IsNearlyEqual(CurrentYaw, TargetYaw, 0.01f) && FMath::IsNearlyEqual(CurrentPitch, TargetPitch, 0.01f))
+	if (CurrentOffset.Equals(TargetOffset, 0.1f) && CurrentHead.Equals(TargetHead, 0.05f) &&
+		FMath::IsNearlyEqual(CurrentYaw, TargetYaw, 0.01f) && FMath::IsNearlyEqual(CurrentPitch, TargetPitch, 0.01f))
 	{
 		return;
 	}
+	CurrentOffset = FMath::VInterpTo(CurrentOffset, TargetOffset, DeltaTime, CameraTurnSpeed);
+	CurrentHead = FMath::VInterpTo(CurrentHead, TargetHead, DeltaTime, 14.f); // quick: a head view that lags feels wrong
 	CurrentYaw = FMath::FInterpTo(CurrentYaw, TargetYaw, DeltaTime, CameraTurnSpeed);
 	CurrentPitch = FMath::FInterpTo(CurrentPitch, TargetPitch, DeltaTime, CameraTurnSpeed);
-	Camera->SetActorRotation(BaseRotation.GetValue() + FRotator(CurrentPitch, CurrentYaw, 0.f));
+	// The head moves the camera along the view's own right / up / (level) forward, and the camera turns back to
+	// the point it was looking at: the room seems to stay put behind the screen as the viewer moves.
+	const FRotator Look = BaseRotation.GetValue() + FRotator(CurrentPitch, CurrentYaw, 0.f);
+	const FRotationMatrix M(Look);
+	const FVector Head = M.GetUnitAxis(EAxis::Y) * CurrentHead.X + FVector::UpVector * CurrentHead.Y +
+		M.GetUnitAxis(EAxis::X).GetSafeNormal2D() * CurrentHead.Z;
+	const float Focus = FMath::Max(FocusDistance - CurrentHead.Z, 50.f);
+	const FRotator Back(-FMath::RadiansToDegrees(FMath::Atan2(CurrentHead.Y, Focus)), -FMath::RadiansToDegrees(FMath::Atan2(CurrentHead.X, Focus)), 0.f);
+	Camera->SetActorLocationAndRotation(BaseLocation.GetValue() + CurrentOffset + Head, Look + Back);
 }
 
 // The 2D plan's layout; only its "camera" entry ({dx,dy}, plan mm, y north) is the camera's. Missing = back home.

@@ -7,7 +7,7 @@ import * as fs from "fs";
 import * as path from "path";
 import * as vm from "vm";
 import * as os from "os";
-import { execFile } from "child_process";
+import { execFile, spawn, ChildProcess } from "child_process";
 import { randomUUID } from "crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { handle, addressed, describe, optionName, NAMES, OPTIONS, Pending, Action } from "./intent";
@@ -224,6 +224,39 @@ export function createServer() {
   let layout: Record<string, { dx: number; dy: number; r?: number }> = {};
   // The room's size from an uploaded floor plan (null: as built). Not undone; cleared by end-session.
   let room: Room | null = null;
+  // Head tracking from the PC's webcam (tools/headtrack/head_track.py): while on, every head position goes to
+  // every client as {"type":"head","x","y","z"}; Unreal moves its camera with it. Off after end-session.
+  let tracker: ChildProcess | null = null;
+  function setHeadtrack(on: boolean) {
+    if (on && !tracker) {
+      const p = spawn(PYTHON, ["-W", "ignore", "-u", path.join(TOOLS, "headtrack", "head_track.py")], { windowsHide: true });
+      tracker = p;
+      let buf = "";
+      p.stdout.on("data", (d: Buffer) => {
+        buf += d.toString();
+        const lines = buf.split("\n");
+        buf = lines.pop() || "";
+        for (const l of lines) {
+          try {
+            const h = JSON.parse(l);
+            if (h.error) console.warn("[headtrack]", h.error);
+            broadcast(h.error ? { type: "headtrack", on: false, error: h.error } : { type: "head", ...h });
+          } catch { /* a partial or stray line */ }
+        }
+      });
+      p.on("exit", () => {
+        if (tracker !== p) return;
+        tracker = null;
+        broadcast({ type: "head", x: 0, y: 0, z: 0 }); // back to the still view
+        broadcast({ type: "headtrack", on: false });
+      });
+      p.on("error", (e) => console.warn("[headtrack] can't start:", e.message));
+    } else if (!on && tracker) {
+      tracker.kill(); // its exit handler resets everyone
+      return;
+    }
+    broadcast({ type: "headtrack", on: tracker !== null });
+  }
 
   function broadcast(payload: unknown) {
     const out = JSON.stringify(payload);
@@ -283,6 +316,7 @@ export function createServer() {
     view = "3d";
     layout = {};
     room = null;
+    setHeadtrack(false);
     for (const c of CATEGORIES) broadcast({ type: "set", category: c, value: OPTIONS[c][0] });
     broadcast({ type: "camera", ...camera });
     broadcast({ type: "view", mode: view });
@@ -420,7 +454,7 @@ export function createServer() {
   wss = new WebSocketServer({ server: httpServer });
 
   wss.on("connection", (ws) => {
-    ws.send(JSON.stringify({ type: "state", state, camera, view, layout, room, ...(anyMoves() ? { moves: movesFor(state, layout, room) } : {}) }));
+    ws.send(JSON.stringify({ type: "state", state, camera, view, layout, room, headtrack: tracker !== null, ...(anyMoves() ? { moves: movesFor(state, layout, room) } : {}) }));
 
     ws.on("message", (raw) => {
       let msg: unknown;
@@ -442,6 +476,10 @@ export function createServer() {
       }
       // A new room from an uploaded plan (or null: back to the room as built). Earlier plan moves were for the
       // old room, so they go; the door goes where the plan has it.
+      if (m && m.type === "headtrack" && typeof (m as { on?: unknown }).on === "boolean") {
+        setHeadtrack((m as { on: boolean }).on);
+        return;
+      }
       if (m && m.type === "room") {
         const next = parseRoom((m as { room?: unknown }).room);
         if (next === undefined) return ws.send(JSON.stringify({ type: "error", reason: "bad_command", received: msg }));

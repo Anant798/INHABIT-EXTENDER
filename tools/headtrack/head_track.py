@@ -1,0 +1,76 @@
+"""Head tracking from the PC's webcam, for the 3D room's "look through a window" view.
+    python head_track.py            -> one JSON line per frame on stdout: {"x":..,"y":..,"z":..}
+x: head to the viewer's right (+) / left, y: up (+) / down, z: nearer the screen (+) / farther, each about
+-1..1 from where the head was when tracking started (that pose is "centre"). {"lost":true} when no face is seen.
+OpenCV's YuNet face detector (tools/models/face_detection_yunet_2023mar.onnx) finds the face and both eyes; the
+point between the eyes is the head, the distance between them says how near it is. Frames are never saved or sent.
+The control server starts and stops this (POST-free: the {"type":"headtrack"} message) and passes positions on.
+"""
+import json
+import os
+import sys
+import time
+
+import cv2
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+MODEL = os.path.join(HERE, "..", "models", "face_detection_yunet_2023mar.onnx")
+W, H = 640, 480
+CALIBRATE = 15  # frames averaged for the "centre" pose
+SMOOTH = 0.45  # share of each new reading (the rest is the last value): steadier, slightly later
+
+
+def head_from(eyes_mid, eye_gap, centre):
+    """Eye midpoint (px) and eye gap (px) against the centre pose -> x, y, z. The webcam faces the viewer, so
+    a step to their right moves their face left in the picture."""
+    (cx, cy), (x0, y0, gap0) = eyes_mid, centre
+    return (-(cx - x0) / (W * 0.35), -(cy - y0) / (H * 0.35), eye_gap / gap0 - 1)
+
+
+def main():
+    cam = cv2.VideoCapture(0, cv2.CAP_DSHOW)  # DirectShow: Media Foundation doesn't open this camera
+    cam.set(cv2.CAP_PROP_FRAME_WIDTH, W)
+    cam.set(cv2.CAP_PROP_FRAME_HEIGHT, H)
+    if not cam.isOpened():
+        print(json.dumps({"error": "No webcam found (or another program is using it)."}), flush=True)
+        return 1
+    det = cv2.FaceDetectorYN.create(MODEL, "", (W, H), 0.7, 0.3, 50)
+    samples, centre, out, lost_at = [], None, np.zeros(3), None
+    while True:
+        ok, frame = cam.read()
+        if not ok:
+            time.sleep(0.02)
+            continue
+        if frame.shape[1] != W or frame.shape[0] != H:
+            frame = cv2.resize(frame, (W, H))
+        _, faces = det.detect(frame)
+        if faces is None or not len(faces):
+            if lost_at is None:
+                lost_at = time.time()
+            elif time.time() - lost_at > 0.6 and lost_at > 0:  # say so once, after a short grace
+                print(json.dumps({"lost": True}), flush=True)
+                lost_at = -1.0
+            continue
+        lost_at = None
+        f = max(faces, key=lambda r: r[2] * r[3])  # the nearest (largest) face is the viewer
+        right_eye, left_eye = f[4:6], f[6:8]
+        mid, gap = (right_eye + left_eye) / 2, float(np.linalg.norm(right_eye - left_eye))
+        if centre is None:
+            samples.append((mid[0], mid[1], gap))
+            if len(samples) >= CALIBRATE:
+                centre = tuple(np.median(np.array(samples), axis=0))
+            continue
+        out = out * (1 - SMOOTH) + np.clip(head_from(mid, gap, centre), -1.5, 1.5) * SMOOTH
+        print(json.dumps({"x": round(float(out[0]), 3), "y": round(float(out[1]), 3), "z": round(float(out[2]), 3)}), flush=True)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        c = (320, 240, 60)
+        assert head_from((320, 240), 60, c) == (0, 0, 0)
+        x, y, z = head_from((320 - W * 0.35, 240 - H * 0.35), 75, c)  # face left and up in the picture, nearer
+        assert (round(x, 6), round(y, 6), round(z, 6)) == (1, 1, 0.25), (x, y, z)
+        print("ok")
+    else:
+        sys.exit(main())

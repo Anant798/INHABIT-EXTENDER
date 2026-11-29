@@ -49,14 +49,19 @@
   #sound { left: 32px; background: #B08D57; color: #2B2927; border: 0; }
   #skip { right: 32px; background: transparent; color: #F7F4EF; border: 1px solid #8C857B; }
   /* 2D floor plan: replaces the room on screen; the stream keeps running underneath, nothing is reset. */
-  #viewToggle {
+  #viewToggle, #headTrack {
     position: fixed; top: 20px; right: 190px; z-index: 5; padding: 12px 20px; border: 0; border-radius: 999px;
     font: 15px Inter, "Helvetica Neue", Arial, sans-serif; letter-spacing: .06em;
     background: rgba(43, 41, 39, .6); color: #F7F4EF; cursor: pointer; transition: opacity .4s;
   }
-  #viewToggle:hover, #viewToggle:focus-visible { background: rgba(43, 41, 39, .85); }
-  #viewToggle:focus-visible { outline: 3px solid #B08D57; outline-offset: 2px; }
-  body.idle:not(.planview) #viewToggle:not(:focus-visible) { opacity: 0; }
+  #viewToggle:hover, #viewToggle:focus-visible, #headTrack:hover, #headTrack:focus-visible { background: rgba(43, 41, 39, .85); }
+  #viewToggle:focus-visible, #headTrack:focus-visible { outline: 3px solid #B08D57; outline-offset: 2px; }
+  body.idle:not(.planview) #viewToggle:not(:focus-visible), body.idle #headTrack:not(:focus-visible):not([aria-pressed="true"]) { opacity: 0; }
+  /* Head tracking (the PC's webcam): left of the view switch; gold while on. 3D view only. */
+  #headTrack { right: 370px; }
+  #headTrack[aria-pressed="true"] { background: #B08D57; color: #2B2927; }
+  body.idle #headTrack[aria-pressed="true"]:not(:focus-visible) { opacity: .35; }
+  body.planview #headTrack { display: none; }
   body.planview #lookpad { display: none; }
   body.planview #endSession, body.planview #fullscreen { opacity: 1; }
   #plan { position: fixed; inset: 0; z-index: 4; display: none; background: #fff; color: #2B2927;
@@ -78,6 +83,7 @@
   </svg>
 </button>
 <button id="viewToggle" type="button" title="Switch between the 3D room and the 2D floor plan (P)">2D Floor Plan</button>
+<button id="headTrack" type="button" aria-pressed="false" title="The room moves with your head, seen by this PC's webcam (H). Sit still when turning it on: that is the centre.">Head tracking</button>
 <button id="endSession" type="button">End session</button>
 <div id="plan" class="inhabit-plan" aria-label="2D floor plan of the room"><svg role="img" aria-label="Floor plan drawing"></svg><aside></aside></div>
 <div class="panel" id="confirmEnd" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" hidden>
@@ -124,6 +130,7 @@
       if (msg.type === "layout") { planLayout = msg.layout || {}; drawPlan(); }
       if (msg.type === "set") { config[msg.category] = msg.value; drawPlan(); }
       if (msg.type === "view") showView(msg.mode);
+      if (msg.type === "headtrack" || msg.type === "state") setHeadButton(!!(msg.type === "state" ? msg.headtrack : msg.on), msg.error);
       if (msg.type === "session-ended") {
         const ended = document.getElementById("ended");
         ended.hidden = false;
@@ -214,6 +221,16 @@
     else showView(next);
   };
   viewBtn.onclick = toggleView;
+  // Head tracking: the server runs the webcam tracker; everyone gets its on/off.
+  const headBtn = document.getElementById("headTrack");
+  function setHeadButton(on, error) {
+    headBtn.setAttribute("aria-pressed", String(on));
+    headBtn.textContent = on ? "Head tracking on" : error ? "Head tracking: no webcam" : "Head tracking";
+  }
+  const toggleHead = () => {
+    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "headtrack", on: headBtn.getAttribute("aria-pressed") !== "true" }));
+  };
+  headBtn.onclick = toggleHead;
   // Upload a floor plan (PDF): read by the server, checked here, then the room is rebuilt to its size.
   const uploadBtn = document.createElement("button");
   uploadBtn.type = "button";
@@ -237,6 +254,7 @@
     if (!confirmEnd.hidden) { if (e.key === "Escape") confirmEnd.hidden = true; return; }
     if (e.key === "f" || e.key === "F") { e.preventDefault(); toggleFullscreen(); return; }
     if (e.key === "p" || e.key === "P") { e.preventDefault(); toggleView(); return; }
+    if ((e.key === "h" || e.key === "H") && mode !== "plan") { e.preventDefault(); toggleHead(); return; }
     if (mode === "plan") { // arrows nudge the selected item 50 mm (Shift: 500), R turns it, Esc deselects, Ctrl+Z / Ctrl+Y
       const k = e.key.toLowerCase();
       if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); e.shiftKey ? planCtl.redo() : planCtl.undo(); return; }

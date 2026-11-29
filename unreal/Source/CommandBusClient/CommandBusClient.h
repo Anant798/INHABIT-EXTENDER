@@ -52,6 +52,12 @@ private:
 	FVector CurrentOffset = FVector::ZeroVector;
 	TOptional<FVector> BaseLocation;
 	void ReadLayout(const TSharedPtr<FJsonObject>& Layout);
+	// Head tracking (the PC's webcam, {"type":"head","x","y","z"} about -1..1): the camera moves with the viewer's
+	// head and turns to keep looking at a point FocusDistance ahead, so near things slide past far ones.
+	FVector TargetHead = FVector::ZeroVector; // cm: right, up, forward
+	FVector CurrentHead = FVector::ZeroVector;
+	static constexpr float HeadReach[3] = {30.f, 20.f, 40.f}; // cm per unit of head movement: right, up, forward
+	static constexpr float FocusDistance = 250.f; // cm: about the far side of the room
 
 	void Connect();
 	void OnMessage(const FString& Message);
