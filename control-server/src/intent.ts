@@ -120,6 +120,12 @@ export const NAMES: Record<Category, string> = {
   screenfinish: "shower screen frame",
 };
 
+// The numbered models, as the phone shows them ("Tap 2 (Purist Wall-Mount Tap)"): the number is the catalogue order.
+const NUMBERED = "taps?|commodes?|toilets?|wc|washbasins?|basins?|sinks?|shower ?heads?|showers?|heads?";
+export function modelNumber(category: Category, value: string): number {
+  return OPTIONS[category].indexOf(value) + 1;
+}
+
 const YES = ["yes", "yeah", "yep", "yup", "sure", "correct", "right", "ok", "okay", "go ahead", "do it"];
 const NO = ["no", "nope", "cancel", "wrong", "never mind", "nevermind", "don't", "dont"];
 const UNDO = ["undo", "go back", "revert", "change it back", "put it back", "previous one"];
@@ -197,11 +203,14 @@ function findValue(norm: string): string | null {
   for (const [value, list] of Object.entries(VALUE_WORDS)) {
     if (hasPhrase(norm, list)) return value;
   }
-  if (/(^| )(option|model|version|number|design) (a|1|one)( |$)/.test(norm) || hasPhrase(norm, ["first", "original"]))
-    return "A";
-  if (/(^| )(option|model|version|number|design) (b|2|two)( |$)/.test(norm) || hasPhrase(norm, ["second"])) return "B";
-  if (/(^| )(option|model|version|number|design) (c|3|three)( |$)/.test(norm) || hasPhrase(norm, ["third"])) return "C";
-  if (/(^| )(option|model|version|number|design) (d|4|four)( |$)/.test(norm) || hasPhrase(norm, ["fourth"])) return "D";
+  // "option 2", "model two", and the models' own numbers as the catalogue shows them: "tap 2", "commode three",
+  // "shower head 1", "basin number 3" (no "to"/"for": "change the tap to vive" isn't tap 2).
+  const num = (n: string) => new RegExp(`(^| )(option|model|version|number|design|no|${NUMBERED})( number)? (${n})( |$)`).test(norm);
+  if (num("a|1|one") || hasPhrase(norm, ["first", "original"])) return "A";
+  if (num("b|2|two") || hasPhrase(norm, ["second"])) return "B";
+  if (num("c|3|three") || hasPhrase(norm, ["third"])) return "C";
+  if (num("d|4|four") || hasPhrase(norm, ["fourth"])) return "D";
+  if (num("[5-9]|five|six|seven|eight|nine") || hasPhrase(norm, ["fifth"])) return "E"; // more than any item has: says so
   const tail = / (a|b|c|d)$/.exec(norm); // "tap b", "show me commode a", "basin c"
   if (tail) return tail[1].toUpperCase();
   if (hasPhrase(norm, ["other", "another", "different", "next", "change", "switch", "swap"])) return "toggle";
@@ -233,7 +242,8 @@ export function describe(category: Category, value: string): string {
   const name = optionName(category, value);
   if (category === "walltile") return `The wall tiles are now ${name.toLowerCase()}.`;
   if (category === "screenfinish") return `The shower screen frame is now ${name.toLowerCase()}.`;
-  if (ITEMS.includes(category) && category !== "lighting") return `The ${NAMES[category]} is now the ${name}.`;
+  if (ITEMS.includes(category) && category !== "lighting")
+    return `The ${NAMES[category]} is now ${NAMES[category]} ${modelNumber(category, value)}, the ${name}.`;
   return `The ${NAMES[category]} is now ${name.toLowerCase()}.`;
 }
 
@@ -247,16 +257,16 @@ function resolve(category: Category, value: string | null, state: State): { valu
   }
   if (value === "A") return { value: first };
   if (value === "B") return { value: second };
-  const letter = "CD".indexOf(value) + 2; // option C or D
+  const letter = "CDE".indexOf(value) + 2; // option C, D, or past the last ("tap 5")
   if (letter >= 2 && value.length === 1)
-    return opts[letter] ? { value: opts[letter] } : { reply: `The ${NAMES[category]} only has ${["", "", "two", "three"][opts.length]} options.` };
+    return opts[letter] ? { value: opts[letter] } : { reply: `The ${NAMES[category]} only has ${["", "", "two", "three", "four"][opts.length]} options.` };
   if (OPTIONS[category].includes(value)) return { value };
   return { reply: `The ${NAMES[category]} doesn't come in ${value.toLowerCase()}.` };
 }
 
 // Items a colour or mood belongs to ("grey" -> wall tiles, "black" -> four finishes); A/B: none.
 function ownersOf(value: string | null): Category[] {
-  if (!value || value === "A" || value === "B" || value === "C" || value === "toggle") return [];
+  if (!value || value === "A" || value === "B" || value === "C" || value === "D" || value === "E" || value === "toggle") return [];
   return ALL.filter((c) => OPTIONS[c].includes(value));
 }
 

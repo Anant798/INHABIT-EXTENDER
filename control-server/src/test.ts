@@ -119,7 +119,7 @@ test("POST /voice: a clarifying question, then the answer changes the room for e
 
   // A spoken command sends two messages: the change, then the caption.
   const a = await say(port, "the tap");
-  assert.equal(a.reply, "Done. The tap is now the Purist Wall-Mount Tap.");
+  assert.equal(a.reply, "Done. The tap is now tap 2, the Purist Wall-Mount Tap.");
   assert.deepEqual(await unreal.next(), { type: "set", category: "tap", value: "B" });
   assert.equal(((await unreal.next()) as { type: string }).type, "voice");
 
@@ -133,7 +133,7 @@ test("POST /voice: sessions don't answer each other's questions", async () => {
   const port = (server.address() as { port: number }).port;
   await say(port, "show me option b", "tablet-1");
   const other = await say(port, "the tap", "tablet-2");
-  assert.equal(other.reply, "Done. The tap is now the Purist Wall-Mount Tap."); // plain toggle, not tablet-1's pending "B"
+  assert.equal(other.reply, "Done. The tap is now tap 2, the Purist Wall-Mount Tap."); // plain toggle, not tablet-1's pending "B"
   server.close();
 });
 
@@ -207,7 +207,7 @@ test("Vox basin with the Vive deck tap: the Vive wall tap follows, says why, and
   await unreal.next(); // caption
 
   const r = await say(port, "show washbasin c");
-  assert.equal(r.reply, "Done. The washbasin is now the Vox Rectangle Vessel. The Vox basin needs a wall-mounted tap, so the tap is now the Vive Wall-Mount Tap too.");
+  assert.equal(r.reply, "Done. The washbasin is now washbasin 3, the Vox Rectangle Vessel. The Vox basin needs a wall-mounted tap, so the tap is now the Vive Wall-Mount Tap too.");
   assert.deepEqual(await unreal.next(), { type: "set", category: "washbasin", value: "C" });
   assert.deepEqual(await unreal.next(), { type: "set", category: "tap", value: "D" });
   await unreal.next(); // caption
@@ -225,8 +225,8 @@ test("Vox basin with the Vive deck tap: the Vive wall tap follows, says why, and
 test("the round basin fits the deck taps: no pairing", async () => {
   const server = createServer().listen(0);
   const port = (server.address() as { port: number }).port;
-  assert.equal((await say(port, "the round basin")).reply, "Done. The washbasin is now the Vox Round Vessel.");
-  assert.equal((await say(port, "vive deck tap")).reply, "Done. The tap is now the Vive Tall Deck Tap.");
+  assert.equal((await say(port, "the round basin")).reply, "Done. The washbasin is now washbasin 2, the Vox Round Vessel.");
+  assert.equal((await say(port, "vive deck tap")).reply, "Done. The tap is now tap 3, the Vive Tall Deck Tap.");
   server.close();
 });
 
@@ -273,15 +273,19 @@ test("always-on mic: conversation is ignored silently, requests act", async (t) 
   assert.deepEqual(await unreal.next(), { type: "set", category: "tapfinish", value: "Brass" });
 });
 
-test("camera look-around: clamped, either axis alone, sent to everyone, in a new client's state", async () => {
+test("camera look-around: turns all the way round (wraps), tilt limited, either axis alone, sent to everyone, in a new client's state", async () => {
   const server = createServer().listen(0);
   const port = (server.address() as { port: number }).port;
   const a = await openClient(port);
   await a.next();
   a.ws.send(JSON.stringify({ type: "camera", yaw: -400 }));
-  assert.deepEqual(await a.next(), { type: "camera", yaw: -180, pitch: 0 });
-  a.ws.send(JSON.stringify({ type: "camera", pitch: 75 }));
-  assert.deepEqual(await a.next(), { type: "camera", yaw: -180, pitch: 30 });
+  assert.deepEqual(await a.next(), { type: "camera", yaw: -40, pitch: 0 }); // -400 = 40 left after a full turn
+  a.ws.send(JSON.stringify({ type: "camera", yaw: 190 }));
+  assert.deepEqual(await a.next(), { type: "camera", yaw: -170, pitch: 0 });
+  a.ws.send(JSON.stringify({ type: "camera", pitch: 150 })); // past straight up: kept to the limit
+  assert.deepEqual(await a.next(), { type: "camera", yaw: -170, pitch: 100 });
+  a.ws.send(JSON.stringify({ type: "camera", pitch: -90 }));
+  assert.deepEqual(await a.next(), { type: "camera", yaw: -170, pitch: -75 });
   a.ws.send(JSON.stringify({ type: "camera", yaw: 45.25, pitch: -12 }));
   assert.deepEqual(await a.next(), { type: "camera", yaw: 45.3, pitch: -12 });
   a.ws.send(JSON.stringify({ type: "camera", yaw: "left" }));

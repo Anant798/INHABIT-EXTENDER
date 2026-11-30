@@ -22,7 +22,7 @@ only source of truth for what is selected.
 | `{"type":"room","room":{"w":3300,"d":2600,"h":2700,"door":{"wall":"N","at":1250}}}` | A room from an uploaded floor plan: inside width and depth, ceiling height (mm; 1800–6000, 1500–5000, 2100–3600), and the room door's wall and middle (mm from its west / south end). `"room":null` goes back to the room as built. Replaces the layout (it was for the old room) with the door's move. `end-session` clears it |
 | `{"type":"layout","layout":{"commode":{"dx":300,"dy":0}}}` | Positions moved on the 2D floor plan, mm offsets keyed by category (or plan item id; doors `door-0`, `door-1`), with an optional `r` of 0..3 quarter turns clockwise (a door: its swing). The key `camera` moves the 3D view's spot (same height; Unreal eases there); at most 40 keys, each within ±10 m. `end-session` clears it |
 | `{"type":"view","mode":"plan"}` | What the PC display shows: `"3d"` (the live room) or `"plan"` (the 2D floor plan). Not a choice, so not undone; `end-session` sets `"3d"` |
-| `{"type":"camera","yaw":-45,"pitch":10}` | Look around: turn (yaw -180 left .. 180 right) and tilt (pitch -30 down .. 30 up), degrees from the default view; either may be sent alone. Not a choice, so not undone |
+| `{"type":"camera","yaw":-45,"pitch":10}` | Look around: turn all the way round (yaw -180 left .. 180 right; any angle is wrapped into that, so 190 = -170) and tilt (pitch -75 down .. 100 up, so straight up is in reach; Unreal stops just short of vertical), degrees from the default view; either may be sent alone. Not a choice, so not undone |
 
 `category` and `value` (case-sensitive; the first value is what the scene starts with). The
 server rejects any other pair with an `error`:

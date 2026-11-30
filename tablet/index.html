@@ -51,11 +51,17 @@
   .card h2 small { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 6px; }
 
   /* View card: look around, and the floor plan. */
-  .lookRow { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--ink-soft); min-height: 36px; }
-  .lookRow span { width: 3.6em; white-space: nowrap; }
-  .lookRow span:last-of-type { text-align: right; }
-  #look, #tilt { flex: 1; accent-color: var(--brass); height: 28px;
-    background: linear-gradient(var(--muted), var(--muted)) center / 2px 14px no-repeat; } /* the middle = facing the shower */
+  /* Turning: a round dial (drag round as far as you like); tilting: a straight vertical slider beside it. */
+  .look { display: flex; align-items: center; justify-content: center; gap: 22px; }
+  .dialBox { text-align: center; font-size: 12px; color: var(--ink-soft); }
+  #dial { width: 220px; height: 214px; touch-action: none; cursor: grab; display: block; }
+  #dial:active { cursor: grabbing; }
+  #dial:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; border-radius: 50%; }
+  #dial text { font: 11px Inter, "Helvetica Neue", Arial, sans-serif; fill: var(--ink-soft); }
+  #dial #dialDeg { font-size: 15px; font-weight: 600; fill: var(--charcoal); }
+  .tiltCol { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--ink-soft); }
+  #tilt { writing-mode: vertical-lr; direction: rtl; height: 150px; width: 28px; accent-color: var(--brass); }
+  #tiltOut { font-size: 13px; font-weight: 600; color: var(--charcoal); margin-top: 2px; }
   .viewBtns { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
   .pill { flex: 1 1 auto; white-space: nowrap; min-height: 44px; padding: 10px 14px; font-size: 14px; border-radius: 999px; border: 1px solid var(--charcoal);
           background: #fff; color: var(--charcoal); cursor: pointer; }
@@ -69,6 +75,7 @@
   button.row img { width: 52px; height: 52px; object-fit: contain; border-radius: 10px; background: #F3EFE8; }
   button.row .t { display: grid; gap: 2px; min-width: 0; }
   button.row .name { font-size: 15px; font-weight: 600; }
+  button.row .name .real { font-weight: 400; color: var(--ink-soft); } /* the real name, after the number */
   button.row .model { font-size: 12px; color: var(--ink-soft); }
   button.row .go { font-size: 12px; color: var(--ink-soft); display: flex; align-items: center; gap: 6px; }
   button.row .go::after { content: "›"; font-size: 22px; line-height: 1; color: var(--muted); }
@@ -153,15 +160,28 @@
 <main id="panels">
   <section class="card" aria-labelledby="viewTitle">
     <h2 id="viewTitle">View</h2>
-    <div class="lookRow">
-      <span aria-hidden="true">◀ Left</span>
-      <input id="look" type="range" min="-180" max="180" step="1" value="0" aria-label="Turn the view left or right" />
-      <span aria-hidden="true">Right ▶</span>
-    </div>
-    <div class="lookRow">
-      <span aria-hidden="true">▼ Down</span>
-      <input id="tilt" type="range" min="-30" max="30" step="1" value="0" aria-label="Tilt the view down or up" />
-      <span aria-hidden="true">Up ▲</span>
+    <div class="look">
+      <div class="dialBox">
+        <svg id="dial" viewBox="-30 -16 250 244" role="slider" tabindex="0" aria-label="Turn the view, all the way round (arrow keys turn it)"
+             aria-valuemin="-180" aria-valuemax="180" aria-valuenow="0">
+          <circle cx="95" cy="95" r="80" fill="none" stroke="var(--stone)" stroke-width="14" />
+          <g id="dialTicks"></g>
+          <text x="95" y="-4" text-anchor="middle">ahead</text>
+          <text x="186" y="99">right</text>
+          <text x="4" y="99" text-anchor="end">left</text>
+          <text x="95" y="198" text-anchor="middle">behind</text>
+          <g id="dialKnob"><line x1="95" y1="95" x2="95" y2="26" stroke="var(--charcoal)" stroke-width="2" /><circle cx="95" cy="15" r="11" fill="var(--brass)" /></g>
+          <circle cx="95" cy="95" r="34" fill="var(--card)" stroke="var(--stone)" />
+          <text id="dialDeg" x="95" y="100" text-anchor="middle">0°</text>
+        </svg>
+        <div>Drag round to turn</div>
+      </div>
+      <div class="tiltCol">
+        <span aria-hidden="true">Up</span>
+        <input id="tilt" type="range" min="-75" max="100" step="1" value="0" aria-label="Tilt the view down or up" />
+        <span aria-hidden="true">Down</span>
+        <span id="tiltOut" aria-hidden="true">level</span>
+      </div>
     </div>
     <div class="viewBtns">
       <button type="button" class="pill" id="centre">Centre the view</button>
@@ -209,6 +229,8 @@ const FITTINGS = [
   { key: "commode", label: "Commode", finish: "commodefinish" },
   { key: "showerhead", label: "Shower head", finish: "showerheadfinish" },
 ];
+// "Tap 2": the item and its place in the catalogue (what voice understands as "tap 2").
+const numbered = (f, opt) => `${f.label} ${CATALOGUE[f.key].indexOf(opt) + 1}`;
 const CHIP_SECTIONS = [
   { key: "walltile", label: "Wall tiles" },
   { key: "lighting", label: "Lighting" },
@@ -270,7 +292,9 @@ function build(catalogue) {
       b.className = "row";
       b.innerHTML = `<img alt="" loading="lazy"><span class="t"><span class="name"></span><span class="model"></span></span><span class="go"></span>`;
       b.querySelector("img").src = opt.image;
-      b.querySelector(".name").textContent = opt.name;
+      // "Tap 2 (Purist Wall-Mount Tap)": the number is easy to say; voice takes either (control-server intent.ts).
+      const nm = b.querySelector(".name");
+      nm.append(`${numbered(f, opt)} `, Object.assign(document.createElement("span"), { className: "real", textContent: `(${opt.name})` }));
       b.querySelector(".model").textContent = `${opt.brand} ${opt.model} · ${opt.mount}`;
       b.onclick = () => { send(f.key, opt.value); openViewer(f, opt); };
       rows.appendChild(b);
@@ -312,7 +336,7 @@ const loadViewer = () => viewerLib ||= new Promise((ok, fail) => {
 async function refreshViewer() {
   const { f, opt } = viewerItem, fin = current[f.finish] || DEFAULTS[f.finish];
   document.getElementById("viewerTitle").textContent = f.label;
-  document.getElementById("viewerName").textContent = opt.name;
+  document.getElementById("viewerName").textContent = `${numbered(f, opt)} (${opt.name})`;
   document.getElementById("viewerModel").textContent = `${opt.brand} ${opt.model} · ${opt.label}`;
   const inRoom = (current[f.key] || DEFAULTS[f.key]) === opt.value;
   const use = document.getElementById("viewerUse");
@@ -396,47 +420,80 @@ fetch(HTTP_BASE + "/catalogue")
   .then((catalogue) => { CATALOGUE = catalogue; build(catalogue); connect(); })
   .catch(() => { statusEl.textContent = "Can't reach the control server"; });
 
-// ---- Look around: the camera stays put; it turns (left/right) and tilts (down/up). ----
-// The sliders' middles are the room's default view. Every screen shows the same view.
-const look = document.getElementById("look");
-const tilt = document.getElementById("tilt");
+// ---- Look around: the camera turns all the way round (the dial) and tilts (the slider). ----
+// The dial's top and the slider's 0 are the room's default view. Every screen shows the same view.
+const dial = document.getElementById("dial");
+const dialKnob = document.getElementById("dialKnob"), dialDeg = document.getElementById("dialDeg");
+const tilt = document.getElementById("tilt"), tiltOut = document.getElementById("tiltOut");
+let yaw = 0; // degrees, -180..180 (0 = ahead, + = right)
+for (let i = 0; i < 36; i++) { // a tick every 10 degrees, longer every 90
+  const a = (i * 10 * Math.PI) / 180, r1 = i % 9 === 0 ? 66 : 72;
+  const l = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  Object.entries({ x1: 95 + r1 * Math.sin(a), y1: 95 - r1 * Math.cos(a), x2: 95 + 80 * Math.sin(a), y2: 95 - 80 * Math.cos(a),
+    stroke: "var(--muted)", "stroke-width": i % 9 === 0 ? 2 : 1 }).forEach(([k, v]) => l.setAttribute(k, v));
+  document.getElementById("dialTicks").appendChild(l);
+}
+const wrap = (d) => ((((d + 180) % 360) + 360) % 360) - 180;
 let looking = false; // while dragging, don't let other screens move the handle under the finger
 let lastLookSent = 0;
 let lookTimer = null;
 
-function setLook({ yaw, pitch }) {
-  if (typeof yaw === "number") {
-    look.value = yaw;
+function setLook({ yaw: turn, pitch }) {
+  if (typeof turn === "number") {
+    yaw = wrap(turn); // the dial's own angle (the outer yaw)
+    dialKnob.setAttribute("transform", `rotate(${yaw} 95 95)`);
     InhabitPlan.look(document.querySelector("#planSheet svg"), yaw); // the plan's camera faces the same way
     const d = Math.round(Math.abs(yaw));
-    look.setAttribute("aria-valuetext", d === 0 ? "facing the room" : `turned ${d} degrees ${yaw < 0 ? "left" : "right"}`);
+    dialDeg.textContent = d === 0 ? "0°" : `${d}° ${yaw < 0 ? "L" : "R"}`;
+    dial.setAttribute("aria-valuenow", String(Math.round(yaw)));
+    dial.setAttribute("aria-valuetext", d === 0 ? "facing ahead" : `turned ${d} degrees ${yaw < 0 ? "left" : "right"}`);
   }
   if (typeof pitch === "number") {
     tilt.value = pitch;
     const d = Math.round(Math.abs(pitch));
+    tiltOut.textContent = d === 0 ? "level" : `${d}° ${pitch < 0 ? "down" : "up"}`;
     tilt.setAttribute("aria-valuetext", d === 0 ? "level" : `tilted ${d} degrees ${pitch < 0 ? "down" : "up"}`);
   }
 }
 
 function sendLook() {
-  const view = { yaw: Number(look.value), pitch: Number(tilt.value) };
+  const view = { yaw: Math.round(yaw), pitch: Number(tilt.value) };
   setLook(view);
   if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "camera", ...view }));
 }
 
 // At most ~15 updates a second while dragging, and always the final position.
-for (const slider of [look, tilt]) {
-  slider.addEventListener("input", () => {
-    clearTimeout(lookTimer);
-    const now = performance.now();
-    if (now - lastLookSent > 66) { lastLookSent = now; sendLook(); }
-    else lookTimer = setTimeout(sendLook, 70);
-  });
-  slider.addEventListener("change", sendLook);
-  slider.addEventListener("pointerdown", () => { looking = true; });
-  ["pointerup", "pointercancel"].forEach((ev) => slider.addEventListener(ev, () => { looking = false; }));
+function lookChanged() {
+  clearTimeout(lookTimer);
+  const now = performance.now();
+  if (now - lastLookSent > 66) { lastLookSent = now; sendLook(); }
+  else lookTimer = setTimeout(sendLook, 70);
 }
-document.getElementById("centre").onclick = () => { look.value = 0; tilt.value = 0; sendLook(); };
+tilt.addEventListener("input", lookChanged);
+tilt.addEventListener("change", sendLook);
+// The dial: the finger's angle round its centre; each move adds how far it went (across the top too).
+let dialFrom = null;
+const dialAngle = (e) => { const r = dial.getBoundingClientRect(); return (Math.atan2(e.clientX - r.left - r.width / 2, -(e.clientY - r.top - r.height / 2)) * 180) / Math.PI; };
+dial.addEventListener("pointerdown", (e) => { dialFrom = dialAngle(e); try { dial.setPointerCapture(e.pointerId); } catch { /* gone already */ } });
+dial.addEventListener("pointermove", (e) => {
+  if (dialFrom === null) return;
+  const a = dialAngle(e);
+  yaw = wrap(yaw + wrap(a - dialFrom));
+  dialFrom = a;
+  setLook({ yaw });
+  lookChanged();
+});
+["pointerup", "pointercancel"].forEach((ev) => dial.addEventListener(ev, () => { if (dialFrom !== null) { dialFrom = null; sendLook(); } }));
+dial.addEventListener("keydown", (e) => { // keyboard: arrows turn it 10 degrees, Home faces ahead
+  const step = { ArrowRight: 10, ArrowUp: 10, ArrowLeft: -10, ArrowDown: -10 }[e.key];
+  if (step) { e.preventDefault(); setLook({ yaw: yaw + step }); sendLook(); }
+  if (e.key === "Home") { e.preventDefault(); setLook({ yaw: 0 }); sendLook(); }
+});
+for (const el of [dial, tilt]) {
+  el.addEventListener("pointerdown", () => { looking = true; });
+  ["pointerup", "pointercancel"].forEach((ev) => el.addEventListener(ev, () => { looking = false; }));
+}
+document.getElementById("centre").onclick = () => { setLook({ yaw: 0, pitch: 0 }); sendLook(); };
 // The PC display switches between the live 3D room and the 2D floor plan; the design is untouched.
 const planBtn = document.getElementById("planView");
 function setPlanButton(mode) {

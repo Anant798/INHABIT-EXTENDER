@@ -41,7 +41,7 @@ test("asking for what is already shown says so and does nothing", () => {
   assert.equal(handle("I want beige walls", none, {}).reply, "The wall tiles are already beige marble."); // the default
   const t = handle("show tap b", none, { tap: "B" });
   assert.equal(t.action, undefined);
-  assert.equal(t.reply, "The tap is already the Purist Wall-Mount Tap.");
+  assert.equal(t.reply, "The tap is already tap 2, the Purist Wall-Mount Tap.");
 });
 
 test("value without an item asks which item, then the answer completes it", () => {
@@ -178,7 +178,7 @@ test("the names on the buttons work by voice", () => {
   }
   // "wall mounted" is the tap, not the wall tiles.
   assert.equal(handle("wall mounted tap", none, {}).action?.type, "set");
-  assert.equal(handle("the oval basin", none, {}).reply, "The washbasin is already the Veil Oval Vessel.");
+  assert.equal(handle("the oval basin", none, {}).reply, "The washbasin is already washbasin 1, the Veil Oval Vessel.");
 });
 
 test("the wake word alone asks what to change, and the answer completes it", () => {
@@ -213,7 +213,7 @@ test("always-on mic: requests are for the system, conversation is not", () => {
     "what time do we need to leave",
     "that's a really nice shower",
     "the tiles in our house are much darker than these ones honestly I don't know",
-    "Done. The tap is now the Purist Wall-Mount Tap.", // our own reply heard back through the speaker
+    "Done. The tap is now tap 2, the Purist Wall-Mount Tap.", // our own reply heard back through the speaker
     "Thank you.",
   ];
   for (const s of forSystem) assert.equal(addressed(s, null), true, s);
@@ -243,7 +243,7 @@ test("third model: option C by letter, by name, and changing steps through all t
   assert.deepEqual(handle("change the commode", none, { commode: "C" }).action, { type: "set", category: "commode", value: "A" });
   assert.match(handle("commode d", none, {}).reply, /only has three options/);
   assert.deepEqual(handle("change the tap", none, { tap: "D" }).action, { type: "set", category: "tap", value: "A" });
-  assert.equal(handle("vox basin", none, {}).reply, "Done. The washbasin is now the Vox Rectangle Vessel.");
+  assert.equal(handle("vox basin", none, {}).reply, "Done. The washbasin is now washbasin 3, the Vox Rectangle Vessel.");
 });
 
 test("four lighting moods", () => {
@@ -266,4 +266,17 @@ test("five wall tiles, including black and gold mosaic", () => {
   assert.deepEqual(handle("white lights", none, {}).action, { type: "set", category: "lighting", value: "Daylight" });
   assert.deepEqual(handle("gold tap", none, {}).action, { type: "set", category: "tapfinish", value: "Brass" });
   assert.match(handle("make it black", none, {}).reply, /^Did you mean/);
+});
+
+test("numbered models: 'tap 2', 'commode three', 'basin number 3' work as the real names do; past the last says so", () => {
+  const set = (t: string) => handle(t, none, {}).action;
+  assert.deepEqual(set("tap 2"), { type: "set", category: "tap", value: "B" });
+  assert.deepEqual(set("make it tap four"), { type: "set", category: "tap", value: "D" });
+  assert.deepEqual(set("commode three please"), { type: "set", category: "commode", value: "C" });
+  assert.deepEqual(set("basin number 3"), { type: "set", category: "washbasin", value: "C" });
+  assert.deepEqual(set("shower head 3"), { type: "set", category: "showerhead", value: "C" });
+  assert.deepEqual(set("change the tap to vive"), { type: "set", category: "tap", value: "C" }); // "to" isn't "2"
+  assert.equal(handle("tap 2", none, {}).reply, "Done. The tap is now tap 2, the Purist Wall-Mount Tap.");
+  assert.equal(handle("tap 5", none, {}).reply, "The tap only has four options.");
+  assert.equal(handle("commode 4", none, {}).reply, "The commode only has three options.");
 });

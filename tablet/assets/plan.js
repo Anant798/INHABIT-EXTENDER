@@ -759,7 +759,11 @@
 
     const name = (cat, v) => (catalogue[cat] || []).find((o) => o.value === v) || {};
     const prep = prepare(plan, config, layout);
-    const items = prep.items.map((i) => Object.assign(i, { label: i.label || name(i.category, i.option).name }));
+    // A model as the phone and voice name it: "Tap 2 (Purist Wall-Mount Tap)".
+    const ITEM = { tap: "Tap", washbasin: "Washbasin", commode: "Commode", showerhead: "Shower head" };
+    const numbered = (cat, v) => { const list = catalogue[cat] || [], o = name(cat, v);
+      return ITEM[cat] && o.name ? `${ITEM[cat]} ${list.indexOf(o) + 1} (${o.name})` : o.name; };
+    const items = prep.items.map((i) => Object.assign(i, { label: i.label || numbered(i.category, i.option) }));
     const occ = prep.occ;
     const stats = raster(room, occ);
     // What the drag controller needs between renders.

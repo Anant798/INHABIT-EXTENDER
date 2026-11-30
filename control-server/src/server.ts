@@ -76,6 +76,8 @@ function serveAsset(req: http.IncomingMessage, res: http.ServerResponse) {
   fs.createReadStream(file).pipe(res);
 }
 const MAX_BODY = 10 * 1024 * 1024; // 10 MB: a minute of compressed audio is far less
+// How far the view tilts from the camera's placed view (degrees, up +): Unreal stops it just short of straight up/down.
+export const PITCH_MIN = -75, PITCH_MAX = 100;
 const PENDING_TTL_MS = 60_000; // an unanswered "which one?" is forgotten after a minute
 
 // A 2D plan layout from a client: at most 40 short keys, each a finite offset within ±10 m and an optional
@@ -246,8 +248,8 @@ export function createServer() {
   // shortcut: dialogue state keyed by a client-sent session id; fine for one showroom, add auth for multi-tenant.
   const dialogues = new Map<string, { pending: Pending; at: number }>();
   let wss: WebSocketServer;
-  // Look-around: the camera stays put and turns (yaw -180 left .. 180 right) and tilts
-  // (pitch -30 down .. 30 up), in degrees from its placed view. Not a choice, so not undone.
+  // Look-around: the camera turns all the way round (yaw -180 .. 180, wrapping) and tilts (pitch PITCH_MIN down ..
+  // PITCH_MAX up), in degrees from its placed view. Not a choice, so not undone.
   const camera = { yaw: 0, pitch: 0 };
   // What the PC display shows: the live 3D room or the 2D floor plan. Not a design choice, so not undone.
   let view: "3d" | "plan" = "3d";
@@ -554,9 +556,11 @@ export function createServer() {
       const num = (v: unknown) => typeof v === "number" && Number.isFinite(v);
       // Either axis may come alone (one slider moved); anything else is a bad command.
       if (m && m.type === "camera" && (num(m.yaw) || num(m.pitch)) && [m.yaw, m.pitch].every((v) => v === undefined || num(v))) {
-        const clamp = (v: number, lim: number) => Math.round(Math.max(-lim, Math.min(lim, v)) * 10) / 10;
-        if (num(m.yaw)) camera.yaw = clamp(m.yaw as number, 180);
-        if (num(m.pitch)) camera.pitch = clamp(m.pitch as number, 30);
+        const r1 = (v: number) => Math.round(v * 10) / 10;
+        // Turning goes all the way round: any angle, kept as -180..180 (181 is -179).
+        if (num(m.yaw)) camera.yaw = r1(((((m.yaw as number) + 180) % 360) + 360) % 360 - 180);
+        // Tilt from the camera's placed view (12 degrees down): 75 down .. 100 up, so straight up is in reach.
+        if (num(m.pitch)) camera.pitch = r1(Math.max(PITCH_MIN, Math.min(PITCH_MAX, m.pitch as number)));
         broadcast({ type: "camera", ...camera });
         return;
       }

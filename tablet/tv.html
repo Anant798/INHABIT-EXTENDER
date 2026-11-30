@@ -152,8 +152,8 @@
     }, 60); // ~15 updates a second
   }
   function move(dYaw, dPitch) {
-    view.yaw = Math.max(-180, Math.min(180, view.yaw + dYaw));
-    view.pitch = Math.max(-30, Math.min(30, view.pitch + dPitch));
+    view.yaw = ((((view.yaw + dYaw + 180) % 360) + 360) % 360) - 180; // all the way round
+    view.pitch = Math.max(-75, Math.min(100, view.pitch + dPitch)); // as the server: straight up is in reach
     send();
   }
 
@@ -163,7 +163,7 @@
   pad.addEventListener("pointermove", (e) => {
     if (!last) return;
     // Drag right to look right, drag up to look up; a full screen width is about 180 degrees.
-    move(((e.clientX - last.clientX) / innerWidth) * 180, ((last.clientY - e.clientY) / innerHeight) * 60);
+    move(((e.clientX - last.clientX) / innerWidth) * 180, ((last.clientY - e.clientY) / innerHeight) * 120);
     last = e;
   });
   ["pointerup", "pointercancel"].forEach((t) => pad.addEventListener(t, () => { last = null; pad.classList.remove("dragging"); }));

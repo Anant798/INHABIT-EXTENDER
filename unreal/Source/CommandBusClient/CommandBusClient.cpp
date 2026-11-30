@@ -288,7 +288,8 @@ void UCommandBusClient::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	CurrentPitch = FMath::FInterpTo(CurrentPitch, TargetPitch, DeltaTime, CameraTurnSpeed);
 	// The head moves the camera along the view's own right / up / (level) forward, and the camera turns back to
 	// the point it was looking at: the room seems to stay put behind the screen as the viewer moves.
-	const FRotator Look = BaseRotation.GetValue() + FRotator(CurrentPitch, CurrentYaw, 0.f);
+	FRotator Look = BaseRotation.GetValue() + FRotator(CurrentPitch, CurrentYaw, 0.f);
+	Look.Pitch = FMath::Clamp(Look.Pitch, -88.f, 88.f); // just short of straight up / down, where the view would flip
 	const FRotationMatrix M(Look);
 	const FVector Head = M.GetUnitAxis(EAxis::Y) * CurrentHead.X + FVector::UpVector * CurrentHead.Y +
 		M.GetUnitAxis(EAxis::X).GetSafeNormal2D() * CurrentHead.Z;
@@ -319,10 +320,11 @@ void UCommandBusClient::ReadCamera(const TSharedPtr<FJsonObject>& Camera)
 	double Value;
 	if (Camera->TryGetNumberField(TEXT("yaw"), Value))
 	{
-		TargetYaw = FMath::Clamp(static_cast<float>(Value), -180.f, 180.f);
+		// All the way round: 179 -> -179 is a 2-degree turn, not 358 back the other way.
+		TargetYaw = CurrentYaw + FMath::FindDeltaAngleDegrees(CurrentYaw, static_cast<float>(Value));
 	}
 	if (Camera->TryGetNumberField(TEXT("pitch"), Value))
 	{
-		TargetPitch = FMath::Clamp(static_cast<float>(Value), -30.f, 30.f);
+		TargetPitch = FMath::Clamp(static_cast<float>(Value), -75.f, 100.f);
 	}
 }
