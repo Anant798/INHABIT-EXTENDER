@@ -35,3 +35,6 @@ unreal/Content/Developers/
 unreal/Content/Collections/
 
 unreal/Build/
+
+# Python
+__pycache__/
