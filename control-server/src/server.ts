@@ -1,7 +1,7 @@
 // The old request handler, being moved feature by feature into feature folders (docs/plans/2026-12-modular-refactor.md).
 // app.ts mounts it behind the migrated routers, and it takes every WebSocket message no feature has registered.
-// Protocol: docs/architecture/command-protocol.md. A client sends {"type":"set","category":"tap","value":"B"}
-// and every client receives it; {"type":"undo"} reverts the last change for everyone.
+// The visitor's choices and undo live in room/; this file changes them only through its commands and listens
+// to its events. Protocol: docs/architecture/command-protocol.md.
 // POST /voice takes audio (or {"text":...}) and answers with a spoken reply.
 import * as http from "http";
 import * as fs from "fs";
@@ -14,8 +14,10 @@ import { randomUUID } from "crypto";
 import type { WebSocket } from "ws";
 import { handle, addressed, describe, Pending, Action } from "./intent";
 import { transcribe, speak, sttAvailable, ttsAvailable } from "./voice";
-import { CATEGORIES, OPTIONS, NAMES, optionName, type Category } from "./catalogue";
+import { NAMES, type Category } from "./catalogue";
+import type { RoomCommands, RoomEvents } from "./room";
 import { config } from "./core/config";
+import type { EventSource } from "./core/events";
 import { componentLogger, reportError } from "./core/logger";
 import { readBody, sendJson } from "./core/http";
 import type { WsHub } from "./core/ws-hub";
@@ -24,12 +26,6 @@ const layoutLog = componentLogger("layout");
 const headtrackLog = componentLogger("headtrack");
 const voiceLog = componentLogger("voice");
 const floorplanLog = componentLogger("floorplan");
-
-interface SetCommand {
-  type: "set";
-  category: Category;
-  value: string;
-}
 
 const TABLET_PAGE = path.join(__dirname, "..", "..", "tablet", "index.html");
 const TV_PAGE = path.join(__dirname, "..", "..", "tablet", "tv.html"); // the showroom screen: intro, then the room
@@ -159,18 +155,6 @@ export function movesFor(config: Partial<Record<Category, string>>, layout: obje
   }
 }
 
-function isSetCommand(msg: unknown): msg is SetCommand {
-  if (typeof msg !== "object" || msg === null) return false;
-  const m = msg as Record<string, unknown>;
-  return (
-    m.type === "set" &&
-    typeof m.category === "string" &&
-    (CATEGORIES as readonly string[]).includes(m.category) &&
-    typeof m.value === "string" &&
-    OPTIONS[m.category as Category].includes(m.value)
-  );
-}
-
 // An uploaded floor plan (PDF or image) read by tools/floorplan/read_plan.py (XPLOR's segmenter): the room's
 // inside size and its door, plus a preview. Python with torch: INHABIT_PYTHON, else tools/bin/python.
 const TOOLS = config.toolsDir;
@@ -221,12 +205,12 @@ export function proxyStreamSocket(req: http.IncomingMessage, socket: import("str
 }
 
 // The old HTTP handler (mounted in app.ts after the feature routers) and its WebSocket messages (registered
-// on the hub). Returns the HTTP handler.
-export function createLegacy(hub: WsHub): (req: http.IncomingMessage, res: http.ServerResponse) => void {
-  const state: Partial<Record<Category, string>> = {};
-  const MAX_HISTORY = 100; // a long demo can't grow this forever
-  // One entry per user action; an action can change two items (the tap/basin pairing below).
-  const history: Array<Array<{ category: Category; previous: string | undefined }>> = [];
+// on the hub). `roomCmd` changes the visitor's choices (room/). Returns the HTTP handler.
+export function createLegacy(
+  hub: WsHub,
+  roomCmd: RoomCommands,
+  roomEvents: EventSource<RoomEvents>,
+): (req: http.IncomingMessage, res: http.ServerResponse) => void {
   // shortcut: dialogue state keyed by a client-sent session id; fine for one showroom, add auth for multi-tenant.
   const dialogues = new Map<string, { pending: Pending; at: number }>();
   const broadcast = hub.broadcast;
@@ -290,79 +274,36 @@ export function createLegacy(hub: WsHub): (req: http.IncomingMessage, res: http.
     broadcast({ type: "headtrack", on: tracker !== null });
   }
 
-  // Kohler pairing: the Vox rectangle basin (C) covers the counter where a deck tap (A Purist, C Vive)
-  // stands, so it needs a wall tap (B Purist, D Vive). Picking one brings the other to a model that fits,
-  // in the same series. Every other basin fits every tap (deck spouts clear the oval and round rims).
-  const WALL_OF: Record<string, string> = { A: "B", C: "D" };
-  function pairing(cmd: { category: Category; value: string }): { change: SetCommand; note: string } | null {
-    const tap = state.tap ?? OPTIONS.tap[0];
-    const basin = state.washbasin ?? OPTIONS.washbasin[0];
-    if (cmd.category === "washbasin" && cmd.value === "C" && WALL_OF[tap]) {
-      const wall = WALL_OF[tap];
-      return {
-        change: { type: "set", category: "tap", value: wall },
-        note: `The Vox basin needs a wall-mounted tap, so the tap is now the ${optionName("tap", wall)} too.`,
-      };
-    }
-    if (cmd.category === "tap" && WALL_OF[cmd.value] && basin === "C")
-      return {
-        change: { type: "set", category: "washbasin", value: "A" },
-        note: "The deck tap doesn't fit the Vox basin, so the washbasin is now the Veil Oval Vessel too.",
-      };
-    return null;
-  }
-
   // Where every moved object now stands in the 3D room (Unreal applies it; the pages ignore it).
   const MOVING: Category[] = ["tap", "commode", "washbasin", "showerhead"];
-  const sendMoves = () => broadcast({ type: "moves", moves: movesFor(state, layout, room) });
+  const sendMoves = () => broadcast({ type: "moves", moves: movesFor(roomCmd.choices(), layout, room) });
   const anyMoves = () => Object.keys(layout).length > 0 || room !== null;
 
-  // Returns a note to add to the reply when the pairing rule changed a second item.
-  function applySet(cmd: { category: Category; value: string }): string | null {
-    const pair = pairing(cmd);
-    const changes = pair ? [cmd, pair.change] : [cmd];
-    history.push(changes.map((c) => ({ category: c.category, previous: state[c.category] })));
-    if (history.length > MAX_HISTORY) history.shift();
-    for (const c of changes) {
-      state[c.category] = c.value;
-      broadcast({ type: "set", category: c.category, value: c.value });
-    }
-    if (anyMoves() && changes.some((c) => MOVING.includes(c.category))) sendMoves(); // a new model, same spot
-    return pair?.note ?? null;
-  }
+  // A new model stands where the old one was moved to.
+  roomEvents.on("changed", ({ categories }) => {
+    if (anyMoves() && categories.some((c) => MOVING.includes(c))) sendMoves();
+  });
 
-  // End of a visitor's session (from the PC display): back to the default room and view, nothing
-  // remembered, and every screen told, so phones can switch their microphones off.
-  function endSession() {
-    for (const c of CATEGORIES) delete state[c];
-    history.length = 0;
+  // End of a visitor's session (from the PC display): room/ has put every item back and sends session-ended
+  // after this; the rest goes back to the default view, nothing remembered, and every screen is told.
+  roomEvents.on("session-ended", () => {
     dialogues.clear();
     Object.assign(camera, { yaw: 0, pitch: 0 });
     view = "3d";
     layout = {};
     room = null;
     setHeadtrack(false);
-    for (const c of CATEGORIES) broadcast({ type: "set", category: c, value: OPTIONS[c][0] });
     broadcast({ type: "camera", ...camera });
     broadcast({ type: "view", mode: view });
     broadcast({ type: "layout", layout });
     broadcast({ type: "room", room });
     sendMoves();
-    broadcast({ type: "session-ended" });
-  }
+  });
 
-  // Returns the reply to speak, or null when there was nothing to undo.
-  function applyUndo(): string | null {
-    const changes = history.pop();
-    if (!changes) return null;
-    for (const c of changes) {
-      if (c.previous === undefined) delete state[c.category];
-      else state[c.category] = c.previous;
-      // Back to "nothing chosen" = the scene's default, which is the first option.
-      broadcast({ type: "set", category: c.category, value: c.previous ?? OPTIONS[c.category][0] });
-    }
-    if (anyMoves() && changes.some((c) => MOVING.includes(c.category))) sendMoves();
-    const entry = changes[0];
+  // Undoes the last change; returns the reply to speak.
+  function undoReply(): string {
+    const entry = roomCmd.undo();
+    if (!entry) return "There's nothing to undo.";
     const verb = entry.category === "walltile" ? "are" : "is";
     return entry.previous === undefined
       ? `Undone. The ${NAMES[entry.category]} ${verb} back to the default.`
@@ -405,17 +346,17 @@ export function createLegacy(hub: WsHub): (req: http.IncomingMessage, res: http.
     const pending = d && Date.now() - d.at < PENDING_TTL_MS ? d.pending : null;
     // People talking to each other: say nothing, change nothing, show nothing.
     if (ambient && !addressed(text, pending)) return sendJson(res, 200, { transcript: text, ignored: true });
-    const turn = handle(text, pending, state);
+    const turn = handle(text, pending, roomCmd.choices());
     dialogues.set(session, { pending: turn.pending, at: Date.now() });
 
     let reply = turn.reply;
     let command: Action | undefined = turn.action;
     if (turn.action?.type === "set") {
-      const note = applySet(turn.action);
+      const note = roomCmd.set(turn.action);
       if (note) reply = `${reply} ${note}`;
     }
     if (turn.action?.type === "undo") {
-      reply = applyUndo() ?? "There's nothing to undo.";
+      reply = undoReply();
     }
     broadcast({ type: "voice", transcript: text, reply });
 
@@ -431,7 +372,6 @@ export function createLegacy(hub: WsHub): (req: http.IncomingMessage, res: http.
   }
 
   const handleHttp = (req: http.IncomingMessage, res: http.ServerResponse) => {
-    if (req.method === "GET" && req.url === "/state") return sendJson(res, 200, state);
     if (req.method === "GET" && (req.url === "/" || req.url === "/index.html")) {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       return fs.createReadStream(TABLET_PAGE).pipe(res);
@@ -477,13 +417,13 @@ export function createLegacy(hub: WsHub): (req: http.IncomingMessage, res: http.
   };
 
   hub.onConnection((ws) => {
+    const state = roomCmd.choices();
     ws.send(JSON.stringify({ type: "state", state, camera, view, layout, room, headtrack: tracker !== null, ...(anyMoves() ? { moves: movesFor(state, layout, room) } : {}) }));
   });
   hub.onClose((ws) => { if (ws === cameraOwner) setHeadtrack(false); }); // its camera went with it
   hub.onBinary((ws, jpeg) => headFrame(ws, jpeg)); // a camera frame for head tracking
   hub.fallback((ws, msg) => {
       const m = msg as { type?: unknown; yaw?: unknown; pitch?: unknown; mode?: unknown };
-      if (m && m.type === "end-session") return endSession();
       if (m && (m as { type?: unknown }).type === "layout") {
         const next = parseLayout((m as { layout?: unknown }).layout);
         if (!next) return ws.send(JSON.stringify({ type: "error", reason: "bad_command", received: msg }));
@@ -523,15 +463,6 @@ export function createLegacy(hub: WsHub): (req: http.IncomingMessage, res: http.
         // Tilt from the camera's placed view (12 degrees down): 75 down .. 100 up, so straight up is in reach.
         if (num(m.pitch)) camera.pitch = r1(Math.max(PITCH_MIN, Math.min(PITCH_MAX, m.pitch as number)));
         broadcast({ type: "camera", ...camera });
-        return;
-      }
-      if (isSetCommand(msg)) {
-        const note = applySet(msg);
-        if (note) broadcast({ type: "voice", transcript: "", reply: note }); // tablet taps see why
-        return;
-      }
-      if (typeof msg === "object" && msg !== null && (msg as { type?: string }).type === "undo") {
-        if (applyUndo() === null) ws.send(JSON.stringify({ type: "error", reason: "nothing_to_undo" }));
         return;
       }
       ws.send(JSON.stringify({ type: "error", reason: "bad_command", received: msg }));

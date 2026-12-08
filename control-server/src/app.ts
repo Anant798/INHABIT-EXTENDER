@@ -6,9 +6,11 @@ import express from "express";
 import { componentLogger } from "./core/logger";
 import { errorHandler } from "./core/errors";
 import { notFound } from "./core/http";
+import { createEventBus } from "./core/events";
 import { createWsHub } from "./core/ws-hub";
-import { CATALOGUE, catalogueRouter } from "./catalogue";
+import { CATALOGUE, OPTIONS, catalogueRouter, optionName } from "./catalogue";
 import { appVersion, createHealthService, healthRouter } from "./health";
+import { RoomSession, roomController, roomRouter, type RoomEvents } from "./room";
 import { createLegacy, proxyStreamSocket } from "./server";
 
 export function createServer(): http.Server {
@@ -22,7 +24,12 @@ export function createServer(): http.Server {
 
   app.use(healthRouter(createHealthService({ version: appVersion(), now: Date.now })));
   app.use(catalogueRouter(CATALOGUE));
-  app.use(createLegacy(hub)); // until it is empty (phase 8)
+
+  const roomEvents = createEventBus<RoomEvents>();
+  const room = roomController(new RoomSession({ options: OPTIONS, name: optionName }), hub, roomEvents);
+  app.use(roomRouter(room, hub));
+
+  app.use(createLegacy(hub, room, roomEvents)); // until it is empty (phase 8); listens to the room's events
   app.use(notFound);
   app.use(errorHandler(componentLogger("http")));
 
