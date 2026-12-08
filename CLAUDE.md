@@ -8,7 +8,7 @@ Guidance for Claude Code working in this repository.
 
 Inhabit is an immersive room for showing bathroom fittings. A visitor changes taps, tiles, lighting and so on by voice or from a phone, and Unreal renders the room live on the screens.
 
-The code works well as a demo but wasn't built to scale. **The current goal is to give it production foundations** (modular code, tests, logging, config, flags) without breaking the demo. Read `docs/project-overview.md` for the architecture and file map, and `docs/command-protocol.md` for the JSON messages.
+The code works well as a demo but wasn't built to scale. **The current goal is to give it production foundations** (modular code, tests, logging, config, flags) without breaking the demo. Read `docs/command-protocol.md` for the JSON messages. The architecture and file map go in `docs/project-overview.md` (not written yet; until then, see the refactor plan's *Target structure*).
 
 ## Layout and commands
 
@@ -74,6 +74,7 @@ There is no database yet. When one is added, design for many clients from day on
 
 - **A modular refactor is in progress:** see `docs/plans/2026-12-modular-refactor.md`. Each phase runs in its own chat; follow the plan's "Starting a phase" steps and keep its progress table and handoff up to date.
 - Small, single-purpose modules (rulebook §4). `server.ts` and `intent.ts` are being split up; don't make them bigger.
+- **The control server is layered: routes → controllers → services → domain.** Routes only map a URL or message type to a controller; controllers validate input (`protocol/`), call services and send replies; services do the work and never see an HTTP request, response or socket; domain code is pure. Imports only point down that chain. New code goes into the layer it belongs to, never back into a route or controller. Full layout and import rules: the refactor plan's *Target structure*.
 - Room logic (state, undo, pairing rules, layout maths) stays pure and unit-tested; HTTP/WebSocket code only wires it up.
 - `docs/command-protocol.md` is the single source of truth for messages. Change messages in backwards-compatible ways (add a version field rather than silently changing shapes).
 
