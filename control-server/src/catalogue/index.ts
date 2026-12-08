@@ -3,46 +3,35 @@
 // The first option of each item is what the scene starts with.
 import * as fs from "fs";
 import * as path from "path";
+import { validate } from "../core/validate";
+import type { Catalogue, CatalogueOption } from "../generated/catalogue/catalogue";
 
-// The items, in the order the voice replies list them. catalogue.json must have exactly these.
+export type { Catalogue, CatalogueOption };
+// The items are the catalogue schema's (schema/catalogue/catalogue.schema.json).
+export type Category = keyof Catalogue;
+
+// The items, in the order the voice replies list them. A test checks this is exactly the schema's list.
 export const CATEGORIES = [
   "tap", "commode", "washbasin", "showerhead", "walltile", "lighting",
   "tapfinish", "showerheadfinish", "commodefinish", "washbasinfinish", "screenfinish",
-] as const;
-export type Category = (typeof CATEGORIES)[number];
-
-export interface CatalogueEntry {
-  value: string;
-  name: string;
-  [field: string]: unknown;
-}
-export type Catalogue = Record<Category, CatalogueEntry[]>;
+] as const satisfies readonly Category[];
 
 // Read from the source folder, not compiled in, so the content can be updated without a rebuild.
 // From control-server/dist/catalogue (compiled) or control-server/src/catalogue (ts-node).
 export const CATALOGUE_FILE = path.join(__dirname, "..", "..", "src", "catalogue", "catalogue.json");
 
-// Checks the shape the server relies on and returns the same object, so GET /catalogue serves the file as written.
+// Checks the file against its schema, then what the schema can't say (each value once per item), and returns the
+// same object, so GET /catalogue serves the file as written.
 export function parseCatalogue(raw: unknown): Catalogue {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) throw new Error("catalogue: not an object");
-  const keys = Object.keys(raw);
-  const missing = CATEGORIES.filter((c) => !keys.includes(c));
-  const extra = keys.filter((k) => !(CATEGORIES as readonly string[]).includes(k));
-  if (missing.length || extra.length)
-    throw new Error(`catalogue: categories don't match (missing: ${missing.join(", ") || "none"}; unknown: ${extra.join(", ") || "none"})`);
+  const catalogue = validate<Catalogue>("catalogue/catalogue.schema.json", raw, "catalogue.json");
   for (const c of CATEGORIES) {
-    const list = (raw as Record<string, unknown>)[c];
-    if (!Array.isArray(list) || list.length === 0) throw new Error(`catalogue: ${c} needs at least one option`);
     const seen = new Set<string>();
-    for (const o of list) {
-      const { value, name } = (o ?? {}) as { value?: unknown; name?: unknown };
-      if (typeof value !== "string" || !value || typeof name !== "string" || !name)
-        throw new Error(`catalogue: every ${c} option needs a value and a name`);
-      if (seen.has(value)) throw new Error(`catalogue: ${c} lists "${value}" twice`);
+    for (const { value } of catalogue[c]) {
+      if (seen.has(value)) throw new Error(`catalogue.json: ${c} lists "${value}" twice`);
       seen.add(value);
     }
   }
-  return raw as Catalogue;
+  return catalogue;
 }
 
 export const CATALOGUE: Catalogue = parseCatalogue(JSON.parse(fs.readFileSync(CATALOGUE_FILE, "utf8")));

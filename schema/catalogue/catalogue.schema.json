@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "catalogue/catalogue.schema.json",
+  "title": "Catalogue",
+  "description": "The product catalogue: control-server/src/catalogue/catalogue.json, served as is by GET /catalogue. Every item the visitor can change, with its options; the first option of each item is what the scene starts with. Option values must also be unique within an item (checked in code: JSON Schema can't say it).",
+  "type": "object",
+  "properties": {
+    "tap": { "$ref": "#/$defs/options" },
+    "commode": { "$ref": "#/$defs/options" },
+    "washbasin": { "$ref": "#/$defs/options" },
+    "showerhead": { "$ref": "#/$defs/options" },
+    "walltile": { "$ref": "#/$defs/options" },
+    "lighting": { "$ref": "#/$defs/options" },
+    "tapfinish": { "$ref": "#/$defs/options" },
+    "showerheadfinish": { "$ref": "#/$defs/options" },
+    "commodefinish": { "$ref": "#/$defs/options" },
+    "washbasinfinish": { "$ref": "#/$defs/options" },
+    "screenfinish": { "$ref": "#/$defs/options" }
+  },
+  "required": [
+    "tap", "commode", "washbasin", "showerhead", "walltile", "lighting",
+    "tapfinish", "showerheadfinish", "commodefinish", "washbasinfinish", "screenfinish"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "options": {
+      "title": "CatalogueOptions",
+      "description": "An item's options, in the order the phone shows them; the first is the scene's default.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/option" }
+    },
+    "option": {
+      "title": "CatalogueOption",
+      "description": "One option of an item: a product model (tap, commode, washbasin, showerhead), a look (walltile, lighting) or a finish (the *finish items). Extra fields are allowed, so content can grow ahead of the pages.",
+      "type": "object",
+      "properties": {
+        "value": { "type": "string", "minLength": 1, "description": "What set commands carry, e.g. \"B\" or \"Chrome\"." },
+        "name": { "type": "string", "minLength": 1, "description": "Full name, spoken by the voice and shown on the phone." },
+        "label": { "type": "string", "description": "Short label for the phone." },
+        "brand": { "type": "string" },
+        "collection": { "type": "string" },
+        "model": { "type": "string", "description": "The maker's model number." },
+        "mount": { "type": "string", "description": "How it is mounted (e.g. deck or wall)." },
+        "image": { "type": "string", "description": "Thumbnail file under /assets/." },
+        "code": { "type": "string", "description": "The maker's finish code." },
+        "swatch": { "type": "string", "description": "CSS colour or gradient shown on the phone." }
+      },
+      "required": ["value", "name"],
+      "additionalProperties": true
+    }
+  }
+}

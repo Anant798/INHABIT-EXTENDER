@@ -5,6 +5,7 @@
 import type { IncomingMessage, Server } from "http";
 import type { Duplex } from "stream";
 import { WebSocketServer, WebSocket, type RawData } from "ws";
+import type { WsError } from "../generated/common/ws-error";
 
 export type Message = { type: string; [field: string]: unknown };
 export type MessageHandler = (ws: WebSocket, msg: Message) => void;
@@ -50,13 +51,13 @@ export function createWsHub(): WsHub {
     try {
       msg = JSON.parse(raw.toString());
     } catch {
-      return send(ws, { type: "error", reason: "bad_json" });
+      return send(ws, { type: "error", reason: "bad_json" } satisfies WsError);
     }
     const type = typeof msg === "object" && msg !== null ? (msg as { type?: unknown }).type : undefined;
     const handler = typeof type === "string" ? handlers.get(type) : undefined;
     if (handler) return handler(ws, msg as Message);
     if (fallback) return fallback(ws, msg);
-    send(ws, { type: "error", reason: "bad_command", received: msg });
+    send(ws, { type: "error", reason: "bad_command", received: msg } satisfies WsError);
   }
 
   wss.on("connection", (ws) => {

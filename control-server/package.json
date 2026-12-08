@@ -8,7 +8,9 @@
     "build": "npm run clean && tsc",
     "start": "node dist/main.js",
     "dev": "ts-node src/main.ts | pino-pretty",
-    "test": "npm run build && node --test --test-timeout=20000 \"dist/**/*test.js\""
+    "test": "npm run build && npm run schema:check && node --test --test-timeout=20000 \"dist/**/*test.js\"",
+    "schema:types": "ts-node scripts/schema-types.ts",
+    "schema:check": "ts-node scripts/schema-types.ts --check"
   },
   "dependencies": {
     "ajv": "^8.20.0",

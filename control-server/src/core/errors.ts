@@ -2,7 +2,10 @@
 // handler answers. New routes reply {"message", "code", "details"}; routes that existed before keep the
 // shapes the pages read ({"error": ...}) until they are versioned.
 import type { ErrorRequestHandler } from "express";
+import type { ErrorBody } from "../generated/common/error";
 import { reportError, type Logger } from "./logger";
+
+export type { ErrorBody };
 
 export class HttpError extends Error {
   constructor(
@@ -30,12 +33,6 @@ export class Unprocessable extends HttpError {
 }
 export class ServiceUnavailable extends HttpError {
   constructor(message: string) { super(503, "SERVICE_UNAVAILABLE", message); }
-}
-
-export interface ErrorBody {
-  message: string;
-  code: string;
-  details: unknown[];
 }
 
 export function errorBody(err: unknown): { status: number; body: ErrorBody } {

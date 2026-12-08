@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "common/error.schema.json",
+  "title": "ErrorBody",
+  "description": "The error reply of HTTP routes added since the refactor (rules §5). Older routes keep their {\"error\": ...} replies until they are versioned.",
+  "type": "object",
+  "properties": {
+    "message": { "type": "string", "description": "A human sentence." },
+    "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$", "description": "Stable, for code to check (e.g. BAD_REQUEST)." },
+    "details": { "type": "array", "items": true, "description": "Extra facts, e.g. which field was wrong." }
+  },
+  "required": ["message", "code", "details"],
+  "additionalProperties": false
+}

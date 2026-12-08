@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import * as fs from "fs";
+import * as path from "path";
+import { SCHEMA_DIR } from "../core/validate";
 import { CATALOGUE, CATEGORIES, OPTIONS, NAMES, isFinish, optionName, modelNumber, parseCatalogue, optionsOf } from ".";
 
 const METAL = ["Black", "Chrome", "Brass", "Bronze"];
@@ -41,19 +44,26 @@ test("catalogue: GET /catalogue's object is the file as written (keys in file or
   assert.deepEqual(Object.keys(CATALOGUE).slice(-3), ["screenfinish", "commodefinish", "washbasinfinish"]);
 });
 
-test("parseCatalogue: refuses a catalogue the server can't use", () => {
+test("parseCatalogue: refuses a catalogue the server can't use, naming the problem", () => {
   const good = () => JSON.parse(JSON.stringify(CATALOGUE)) as Record<string, unknown[]>;
   assert.doesNotThrow(() => parseCatalogue(good()));
-  assert.throws(() => parseCatalogue([]), /not an object/);
-  assert.throws(() => parseCatalogue(null), /not an object/);
+  assert.throws(() => parseCatalogue([]), /catalogue\.json .*\(top\) must be object/);
+  assert.throws(() => parseCatalogue(null), /\(top\) must be object/);
   const missing = good();
   delete missing.lighting;
-  assert.throws(() => parseCatalogue(missing), /missing: lighting/);
-  assert.throws(() => parseCatalogue({ ...good(), mirror: [] }), /unknown: mirror/);
-  assert.throws(() => parseCatalogue({ ...good(), tap: [] }), /tap needs at least one option/);
-  assert.throws(() => parseCatalogue({ ...good(), tap: [{ value: "A" }] }), /needs a value and a name/);
-  assert.throws(() => parseCatalogue({ ...good(), tap: [null] }), /needs a value and a name/);
+  assert.throws(() => parseCatalogue(missing), /required property 'lighting'/);
+  assert.throws(() => parseCatalogue({ ...good(), mirror: [] }), /unknown "mirror"/);
+  assert.throws(() => parseCatalogue({ ...good(), tap: [] }), /\/tap must NOT have fewer than 1 items/);
+  assert.throws(() => parseCatalogue({ ...good(), tap: [{ value: "A" }] }), /\/tap\/0 must have required property 'name'/);
+  assert.throws(() => parseCatalogue({ ...good(), tap: [{ value: "", name: "x" }] }), /\/tap\/0\/value must NOT have fewer than 1 characters/);
+  assert.throws(() => parseCatalogue({ ...good(), tap: [null] }), /\/tap\/0 must be object/);
   assert.throws(() => parseCatalogue({ ...good(), tap: [{ value: "A", name: "x" }, { value: "A", name: "y" }] }), /"A" twice/);
+});
+
+test("catalogue: CATEGORIES is exactly the schema's list of items", () => {
+  const schema = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "catalogue", "catalogue.schema.json"), "utf8"));
+  assert.deepEqual([...CATEGORIES].sort(), [...schema.required].sort());
+  assert.deepEqual(Object.keys(schema.properties).sort(), [...schema.required].sort());
 });
 
 test("optionsOf: a new product in the JSON is a new option, nothing else to edit", () => {
