@@ -8,7 +8,21 @@ Guidance for Claude Code working in this repository.
 
 Inhabit is an immersive room for showing bathroom fittings. A visitor changes taps, tiles, lighting and so on by voice or from a phone, and Unreal renders the room live on the screens.
 
-The code works well as a demo but wasn't built to scale. **The current goal is to give it production foundations** (modular code, tests, logging, config, flags) without breaking the demo. Read `docs/command-protocol.md` for the JSON messages. The architecture and file map go in `docs/project-overview.md` (not written yet; until then, see the refactor plan's *Target structure*).
+The code works well as a demo but wasn't built to scale. **The current goal is to give it production foundations** (modular code, tests, logging, config, flags) without breaking the demo. Read `docs/command-protocol.md` for the JSON messages. The architecture and file map go in `docs/project-overview.md` (not written yet; until then, see the refactor plan's *Target structure*). `INHABIT_ARCHITECTURE.md` is the original design plan: use it for intent and the tech stack, but **where the code differs, the code is the source of truth**; flag the difference instead of changing the code to match (the plan lists the known ones).
+
+## Tech stack
+
+| Part | Stack |
+|---|---|
+| Control server | Node LTS + TypeScript, **Express 5** (replacing Node's own `http` in refactor phase 5), `ws`, pino |
+| Message contract | **JSON Schema** in `schema/`, validated with Ajv, TypeScript types generated from it; Unreal mirrors it in C++ (from phase 2) |
+| Database | **Prisma**, for anything database-related (none yet; rules below) |
+| Phone and TV pages | **React + TypeScript + Vite**, built to `tablet/dist`, served by the control server (from phase 8; plain HTML until then) |
+| Tests | `node:test` for the server; Vitest + Testing Library for the pages |
+| Renderer | Unreal Engine 5.7, C++ for the WebSocket/JSON client |
+| Voice | ffmpeg → whisper.cpp → keyword rules (no language model) → Piper, all offline |
+
+Don't add another framework or library for something this stack already covers.
 
 ## Layout and commands
 
@@ -16,7 +30,7 @@ The code works well as a demo but wasn't built to scale. **The current goal is t
 |---|---|
 | `control-server/` | Node/TypeScript hub (port 8787): state, undo, catalogue, voice, layout. The core |
 | `unreal/` | UE 5.7 project. `Source/CommandBusClient/` is the C++ side of the protocol. `Content/` is built by `Scripts/build_level.py`, never edited by hand |
-| `tablet/` | Phone page (`index.html`) and TV page (`tv.html`), served by the control server |
+| `tablet/` | Phone page (`index.html`) and TV page (`tv.html`), served by the control server (moving to React + Vite) |
 | `tools/` | Setup, start/stop scripts, Python floor-plan reader and head tracker |
 | `blender/` | Master room file and export scripts |
 | `package/` | Install bundle for a client machine |
@@ -58,10 +72,10 @@ tools/stop-demo.ps1
 
 ### Data and multi-tenancy
 
-There is no database yet. When one is added, design for many clients from day one:
+There is no database yet. When one is added, use **Prisma** for all access (schema in `schema.prisma`, changes only through `prisma migrate`; no raw queries except in migrations), and design for many clients from day one:
 
 - Every row of client data carries a `tenant_id` (the client company) and, where relevant, a `site_id` (one room): `NOT NULL`, with foreign keys.
-- **Enforce isolation in the database**, not only in code: foreign keys, `NOT NULL`, `CHECK`, `UNIQUE (tenant_id, ...)` and row-level security (e.g. Postgres RLS).
+- **Enforce isolation in the database**, not only in code: foreign keys, `NOT NULL`, `CHECK`, `UNIQUE (tenant_id, ...)` and row-level security (e.g. Postgres RLS). Prisma's schema can't express `CHECK` or RLS, so those go in SQL inside Prisma migrations.
 - UUIDs for tenants, sites, devices and products. Migrations per rulebook §10.
 
 ### Feature flags
@@ -74,7 +88,7 @@ There is no database yet. When one is added, design for many clients from day on
 
 - **A modular refactor is in progress:** see `docs/plans/2026-12-modular-refactor.md`. Each phase runs in its own chat; follow the plan's "Starting a phase" steps and keep its progress table and handoff up to date.
 - Small, single-purpose modules (rulebook §4). `server.ts` and `intent.ts` are being split up; don't make them bigger.
-- **The control server is layered: routes → controllers → services → domain.** Routes only map a URL or message type to a controller; controllers validate input (`protocol/`), call services and send replies; services do the work and never see an HTTP request, response or socket; domain code is pure. Imports only point down that chain. New code goes into the layer it belongs to, never back into a route or controller. Full layout and import rules: the refactor plan's *Target structure*.
+- **The control server is layered: routes → controllers → services → domain.** Routes (Express routers, plus one table for WebSocket message types) only map a URL or message type to a controller; validation middleware checks input against `schema/` first; controllers call services and send replies; services do the work and never see an HTTP request, response or socket; domain code is pure. Imports only point down that chain. New code goes into the layer it belongs to, never back into a route or controller. Full layout and import rules: the refactor plan's *Target structure*.
 - Room logic (state, undo, pairing rules, layout maths) stays pure and unit-tested; HTTP/WebSocket code only wires it up.
 - `docs/command-protocol.md` is the single source of truth for messages. Change messages in backwards-compatible ways (add a version field rather than silently changing shapes).
 
