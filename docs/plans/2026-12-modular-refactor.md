@@ -13,6 +13,14 @@
 - **After each phase:** run the checks, update the progress table and the handoff note below, report with numbers, and **stop for review** before starting the next phase.
 - The existing integration tests (`control-server/src/test.ts`) test the server from the outside, so they must keep passing unchanged while code moves underneath. New unit tests are added for each module that gets pulled out.
 
+## Starting a phase (each phase runs in its own new chat)
+
+1. Read `CLAUDE.md`, `docs/engineering-rules.md` and this plan (decisions, open questions, handoff).
+2. Take the next phase marked *Not started* (or the one the owner names). Mark it *In progress*.
+3. `git switch main && git pull`, then create the phase branch.
+4. Do only that phase. Ask the owner (with a recommendation) when a decision is theirs; record the answer in **Decisions**.
+5. When done: run the checks, fill in the status (with test counts), update **Handoff**, and report to the owner: what changed, numbers, what wasn't verified, decisions needed. Then stop.
+
 ## Baseline (2026-12-08, before any change)
 
 | Measure | Value |

@@ -72,6 +72,7 @@ There is no database yet. When one is added, design for many clients from day on
 
 ### Code structure
 
+- **A modular refactor is in progress:** see `docs/plans/2026-12-modular-refactor.md`. Each phase runs in its own chat; follow the plan's "Starting a phase" steps and keep its progress table and handoff up to date.
 - Small, single-purpose modules (rulebook §4). `server.ts` and `intent.ts` are being split up; don't make them bigger.
 - Room logic (state, undo, pairing rules, layout maths) stays pure and unit-tested; HTTP/WebSocket code only wires it up.
 - `docs/command-protocol.md` is the single source of truth for messages. Change messages in backwards-compatible ways (add a version field rather than silently changing shapes).
