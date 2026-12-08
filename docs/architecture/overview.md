@@ -1,116 +1,232 @@
-# Inhabit: Architecture Reference
+# Inhabit: architecture overview
 
-Short reference for the Inhabit demo. It reflects the original design plan. **Where the existing code differs, the code is the source of truth**; flag the difference rather than "fixing" the code to match this file.
+How Inhabit works **today**, the **target** it is being moved to, and what is **planned** or **future scope**.
+For the team and for Claude Code. Update this file in the same pull request as any change to the
+architecture.
 
-## What it is
+If this file and the code disagree, **the code is the source of truth**: flag the difference (and fix
+this file), don't change the code to match it.
 
-A digital bathroom showroom: a photorealistic 5 × 8 ft bathroom (10 ft ceiling), rendered live in Unreal Engine 5 and changed by voice or a tablet/phone.
+Related: [`command-protocol.md`](command-protocol.md) (every message, the contract),
+[`deployment-proposal.md`](deployment-proposal.md) (future multi-site direction),
+[`../rules/engineering-rules.md`](../rules/engineering-rules.md) (how code is written),
+[`../plans/`](../plans/) (work in progress).
 
-## Demo deployment
+## 1. What Inhabit is
 
-- **Office PC (NVIDIA RTX):** runs everything: Unreal, the control server and voice/AI.
-- **Delivery:** Unreal Pixel Streaming (WebRTC) to a browser on a basic demo laptop, which connects to the client TV over HDMI.
-- **Controls:** a React web app on a tablet or phone.
-- **Remote access:** Cloudflare Tunnel (HTTPS/WSS) with Cloudflare Access login. Video goes through a TURN server (coturn).
-- **Venue internet:** 5G hotspot.
+A digital bathroom showroom. A photorealistic bathroom is rendered live in Unreal Engine 5. A visitor
+changes the taps, commode, washbasin, shower head, wall tiles, lighting and every finish **by voice or
+from a phone**, looks around, sees a 2D floor plan, moves fittings, and can rebuild the room from an
+uploaded floor plan. Products are real Kohler models from a data catalogue.
+
+## 2. How it runs today (the demo)
+
+One Windows PC with an NVIDIA RTX card runs everything:
 
 ```
-Tablet/phone ──WSS (tunnel)──► Control Server (Node/TS) ──localhost WS──► Unreal (off-screen)
-                                   ├─► whisper.cpp (STT)                     │ Pixel Streaming
-                                   ├─► llama.cpp/Ollama (intent fallback)    ▼
-                                   └─► Piper (optional TTS)          Demo laptop browser → TV
+ Phone page (/)  ── HTTPS / WSS through a Cloudflare quick tunnel ──┐
+ TV page (/tv, Edge full-screen on the PC or any browser) ──────────┤
+                                                                    ▼
+                    Control server (Node + TypeScript, port 8787)
+                    state · undo · catalogue · voice · plan moves · uploads
+      ┌───────────────┬────────────────┬──────────────────┬─────────────┐
+ ffmpeg → whisper.cpp   Piper          head_track.py      read_plan.py     │ WebSocket (JSON)
+ speech to text         spoken reply   webcam → head       floor plan       ▼
+                                       position            → room size    Unreal 5.7, off-screen
+                                                                          (CommandBusClient)
+                                                                               │ Pixel Streaming
+                                                                               ▼  (8080 / 8888)
+                                         TV page shows the live room through /stream (WebRTC)
 ```
 
-## Core principles
+- **`tools/start-demo.ps1`** starts the control server, the Pixel Streaming signalling server, Unreal
+  (rendering off-screen into the stream), the tunnel, and the TV page in Edge. `stop-demo.ps1` stops it all.
+- **Phones** reach the server through a Cloudflare quick tunnel because browsers allow the microphone only
+  on `https` or `localhost`. The link changes on every start.
+- **Remote viewing:** the same link + `/tv` shows the room anywhere; the video goes peer to peer over
+  WebRTC using public STUN servers (`tools/stream-peer-options.json`).
+- **Client package:** `tools/make-package.ps1` builds a zip with the cooked Unreal game, the compiled
+  control server, node, ffmpeg and the voice tools; `package/setup.ps1` installs it and
+  `package/start-inhabit.ps1` starts it on the client's PC.
 
-1. **The control server is the single source of truth:** state, undo stack, catalogue. Unreal holds no business logic and only renders the state it receives.
-2. **Voice and touch produce the same commands.**
-3. **The server always sends the full state, never individual changes.** Clients reconnect and receive the full state.
-4. **Every change is validated against the catalogue** before it's applied.
-5. **The stream page is view-only.** Commands come only from the control app.
-6. **The showroom version runs the same apps locally,** without streaming.
+## 3. Principles
 
-## Stack
+1. **The control server is the single source of truth**: choices, undo history, catalogue. Unreal holds no
+   business logic; it only renders what it is told.
+2. **Voice and touch produce the same commands** (a `set` from a phone tap and from "brass tap" are applied
+   by the same code).
+3. **Every change is checked against the catalogue** before it is applied.
+4. **Unreal and the video stream are view-only.** Commands come from the phone page and the TV page's own
+   controls (look around, end session, 2D/3D, head tracking, upload).
+5. **The room runs offline.** Speech, rendering, head tracking and commands run on the PC. (Known gap:
+   phones currently reach it through the internet tunnel; local HTTPS would remove that.)
+6. **Privacy:** audio is transcribed on the PC and deleted straight away; webcam frames are only read in
+   memory for head position. Nothing is recorded or sent off the machine.
 
-| Layer | Tech |
-|---|---|
-| Control server | Node.js LTS, TypeScript, Fastify, `ws` |
-| Control app | React, TypeScript, Vite (served by the server) |
-| Stream page | Pixel Streaming frontend library (fullscreen, one "Start" click for autoplay audio) |
-| Contract | JSON Schema, generating TS types; Unreal mirrors it as C++ structs |
-| Renderer | UE5: C++ for the WebSocket/JSON client, Blueprints for scene logic |
-| Voice | ffmpeg → whisper.cpp → keyword parser → local language model fallback (JSON-constrained) |
+## 4. Components today
 
-## Room state
+| Folder | What it is | Main files |
+|---|---|---|
+| `control-server/` | The hub: state, undo, catalogue, voice, plan moves, uploads, stream pass-through | `src/server.ts` (HTTP + WebSocket, being split up), `src/intent.ts` (voice rules), `src/voice.ts` (Whisper, Piper), `src/config.ts`, `src/logger.ts`, `src/catalogue/catalogue.json` |
+| `tablet/` | The two web pages, served by the control server | `index.html` (phone), `tv.html` (TV), `assets/plan.js` (2D plan: maths + drawing; its maths also runs inside the server), `assets/model3d.js` (3D viewer, generated from `tools/viewer3d/`) |
+| `unreal/` | UE 5.7 project | `Source/CommandBusClient/` (C++ WebSocket client), `Scripts/build_level.py` (builds the level; `Content/` is never edited by hand) |
+| `tools/` | Setup, start/stop, packaging, Python helpers | `setup.ps1`, `start-demo.ps1`, `headtrack/head_track.py`, `floorplan/read_plan.py`, `viewer3d/` |
+| `blender/` | Master room and export scripts | `export_room.py` (→ `plan.json`), `export_models.py` (→ the phone's 3D models) |
+| `package/` | Install scripts for a client PC | `setup.ps1`, `start-inhabit.ps1` (plain ASCII: PowerShell 5.1) |
+
+## 5. Room state today
+
+The server keeps one room for everyone:
 
 ```json
 {
-  "version": 42,
-  "shower": { "product": "shower_rain_01", "finish": "chrome" },
-  "vanity": { "product": "vanity_oak_900", "finish": "natural_oak" },
-  "toilet": { "product": "toilet_wall_hung", "finish": "white" },
-  "taps":   { "product": "taps_aria", "finish": "matte_black" },
-  "wallTile": "tile_carrara_600",
-  "floorTile": "tile_slate_600",
-  "lighting": "daylight",
-  "layout": "vanity_right",
-  "camera": "door",
-  "showerRunning": false
+  "state":  { "tap": "B", "washbasin": "C", "walltile": "Grey", "lighting": "Evening", "tapfinish": "Brass" },
+  "camera": { "yaw": -45, "pitch": 10 },
+  "view": "3d",
+  "layout": { "commode": { "dx": 300, "dy": 0, "r": 1 } },
+  "room": { "w": 3300, "d": 2600, "h": 2700, "door": { "wall": "N", "at": 1250 } },
+  "headtrack": false
 }
 ```
 
-- **Undo:** a stack of previous states.
-- **Reset:** `defaults.json`.
-- **IDs:** `catalogue.json` defines all IDs (products with finishes and aliases, tiles, finishes, lighting, cameras, layouts). The same IDs are used everywhere.
+- **Choices** are flat: one value per category. Models are letters (`A`–`D`), looks are names (`Grey`,
+  `Evening`), and **each piece's finish is its own category** (`tapfinish`, `commodefinish`, ...). An item
+  not yet chosen shows its first catalogue option.
+- **Catalogue:** `control-server/src/catalogue/catalogue.json` defines every category, option, name, model
+  number and swatch. It is shared with the pages through `GET /catalogue`. A new product = a JSON edit.
+- **Pairing rule:** the Vox rectangle basin needs a wall-mounted tap; choosing one brings the other along,
+  and one undo reverts both.
+- **Undo:** a history of up to 100 actions (one action may change two items). Camera, view, layout and room
+  size are not undone.
+- **End session:** every item back to its first option, camera and view reset, plan moves and room size
+  cleared, head tracking off, open voice questions forgotten.
 
-## Messages (JSON, `type` field)
+## 6. Messages today
 
-- **App → server:**
-  - `command` — `{id, action, target?, value?}`
-  - `voice_start`
-  - `voice_end` (audio)
-  - `save_share`
-- **Actions:** `set_product`, `set_finish`, `set_tile`, `set_lighting`, `set_layout`, `set_camera`, `shower_on`, `shower_off`, `undo`, `reset`.
-- **Server → app:** `state`, `assistant`, `transcript`, `status`.
-- **Server → Unreal:** `apply_state {version, state}`, `capture {id, quality, width, height}`.
-- **Unreal → server:** `hello {appVersion, protocolVersion}`, `applied {version}`, `error {version, message}`, `capture_done {id, path}`.
+JSON over one WebSocket (`ws://<host>:8787`) plus a few HTTP routes on the same port. Clients send `set`,
+`undo`, `end-session`, `camera`, `view`, `layout`, `room` and `headtrack`; the server sends a full `state`
+once on connect, then **one message per change** (`set`, `camera`, `layout`, `moves`, `head`, `voice`,
+`session-ended`, ...) to every client. HTTP: `GET /state`, `GET /catalogue`, `POST /voice`,
+`POST /floorplan`, the pages and `/assets/*`, `/stream/*`.
 
-## Voice pipeline
+Every message and its rules: [`command-protocol.md`](command-protocol.md). Change messages only in
+backwards-compatible ways (add a version, don't silently change shapes).
 
-1. Push-to-talk audio from the app.
-2. ffmpeg converts it to 16 kHz mono WAV.
-3. whisper.cpp transcribes it (prompt includes catalogue names).
-4. The keyword parser matches catalogue names and aliases.
-5. If that fails, the local language model is called with the text, state and catalogue.
-6. The command is validated, applied and broadcast.
+## 7. Voice today
 
-Unknown options get a clarification reply listing what's available. Target: under 2 s end to end.
+1. The phone page listens all the time and sends each stretch of speech (16 kHz mono WAV) to
+   `POST /voice`, marked `X-Listen: ambient`.
+2. ffmpeg converts the audio; **whisper.cpp** transcribes it (large-v3-turbo on the GPU, base.en on the
+   CPU as fallback), prompted with the catalogue's names.
+3. **`addressed()`** decides whether the sentence was meant for the system; chat between people is ignored.
+4. **Keyword rules** (`intent.ts`, no language model) turn it into a command, a clarifying question ("Did
+   you mean the tap or the shower head?") or a confirmation for a misheard word. An open question waits
+   60 seconds per phone session.
+5. The command is applied like a tap on the phone, broadcast, and the reply is spoken back by **Piper**.
 
-## Unreal conventions
+## 8. Unreal today
 
-- **Asset mapping:** a data table maps product ID → mesh, material and anchor.
-- **Loading:** all demo assets are preloaded at startup.
-- **Finishes:** material instance parameters.
-- **Lighting moods:** preset bundles.
-- **Layouts:** named anchors.
-- **Cameras:** CineCameraActors with smooth blends.
-- **Shower:** Niagara particles + looping water texture + audio.
-- **Applying state:** compare with the current scene, change only what differs, then reply `applied`.
-- **Capture:** path-traced 4K PNG.
-- **Launch:** `-RenderOffScreen` with Pixel Streaming. Auto-reconnect to the server.
+- One **Level Variant Sets** actor: variant set names equal the categories, variant names equal the
+  values; a `set` is `SwitchOnVariantByName(category, value)`.
+- **`moves`** place named actors (cm, yaw, stretch) for plan moves and resized rooms; worked out by the
+  server from the same plan maths the pages use, so the 2D plan and the 3D room can't disagree.
+- **`camera`** turns and tilts the view; **`head`** offsets the camera by the tracked head position
+  (`HeadGain`, `FocusDistance`).
+- `CommandBusClient` reconnects every 2 s and reads `GET /state` on start. It never replies to the server.
+- The level is built by `unreal/Scripts/build_level.py`; `unreal/Content/` is generated.
 
-## Repo layout (planned)
+## 9. Target architecture (being reached through the refactor)
 
-`/server`, `/control-app`, `/view-page`, `/unreal`, `/schema`, `/catalogue`
+Agreed in December 2026; progress and order in
+[`../plans/2026-12-modular-refactor.md`](../plans/2026-12-modular-refactor.md).
 
-## Gotchas
+### 9.1 Tech stack
 
-- **Microphone needs HTTPS.** The tunnel provides it; locally, use mkcert.
-- **Audio formats differ:** iPad records AAC/MP4, Android records WebM. Normalise both with ffmpeg.
-- **Shared GPU:** Unreal, NVENC, Whisper and the language model all share it. Keep the models small.
-- **TURN is required for video.** Cloudflare Tunnel can't carry WebRTC media.
-- **Browsers block audio autoplay,** so the stream page needs one user click to start.
+| Part | Stack |
+|---|---|
+| Control server | Node LTS + TypeScript, **Express 5**, `ws`, pino |
+| Message contract | **JSON Schema** in `schema/`, checked with Ajv, TypeScript types generated from it; Unreal mirrors it as C++ structs |
+| Database (when one is needed) | **Prisma** |
+| Phone and TV pages | **React + TypeScript + Vite**, built to `tablet/dist`, served by the control server |
+| Tests | `node:test` (server), Vitest + Testing Library (pages), Python `unittest` or `pytest` (tools) |
+| Renderer | Unreal Engine 5.7; C++ for the WebSocket/JSON client |
+| Voice | ffmpeg → whisper.cpp → keyword rules → Piper, all offline |
 
-## Out of scope here
+### 9.2 Modular monolith
 
-Multi-site deployment (local rendering at each site, a central control plane, an agent on each PC, OTA updates, licensing) is covered separately in `deployment-architecture-proposal.md`.
+One server process, built from **feature modules**. Each feature folder holds its own route → controller →
+service → pure rules; `core/` holds infrastructure only. The rules (front door, one-way dependencies,
+events) are in [engineering rules §4](../rules/engineering-rules.md#4-architecture-and-code-organisation).
+
+```
+control-server/src/
+  main.ts           start-up only (licence check goes here later)
+  app.ts            builds the Express app, mounts every feature's router, attaches the WebSocket hub
+  core/             config, logger, errors, validation middleware, WebSocket hub, HTTP helpers
+  catalogue/        products and options; GET /catalogue
+  room/             choices, undo, pairing rule, end-session; GET /state; set / undo / end-session
+  view/             look-around camera, 3D / plan mode; camera / view
+  layout/           plan moves, uploaded room size, 3D moves for Unreal; layout / room / moves
+  voice/            POST /voice: speech (Whisper, Piper), dialogue memory, intent rules
+  headtrack/        head tracker process, camera frames in, head positions out
+  floorplan/        POST /floorplan: runs the floor-plan reader
+  pages/            /, /tv, /assets/*
+  stream/           /stream/*, /stream-ws (Pixel Streaming pass-through)
+  health/           GET /health
+```
+
+**Who depends on whom** (arrows point to what is used; nothing points back):
+
+```
+voice ──► room ──► catalogue          layout ──► room, catalogue
+headtrack, floorplan, pages, stream, health, view ──► core only
+room emits events (changed, session-ended); layout, view, voice and headtrack listen to them
+```
+
+The pages follow the same idea: `tablet/src/features/<feature>/` (catalogue, viewer3d, look, plan, voice,
+session, intro, headtrack), `tablet/src/core/` (connection, room state store, API), and one entry per page.
+
+## 10. Planned (after the refactor, each with its own plan)
+
+- **Full state and Unreal replies.** The server sends the whole room state with a version number instead
+  of one message per change, and Unreal answers `hello {appVersion, protocolVersion}`,
+  `applied {version}` and `error {version, message}`. The state's shape (the original design nested
+  `{product, finish}` per fitting) is decided in that plan.
+- **New room features:** running shower (Niagara water, sound), floor tiles, and a path-traced 4K capture
+  with save and share.
+
+## 11. Future scope (not decided)
+
+- **Language model fallback** for sentences the keyword rules don't understand (local llama.cpp/Ollama,
+  JSON-constrained; engineering rules §8 on language models apply).
+- **Remote access hardening:** a login in front of the tunnel (Cloudflare Access) and a TURN server
+  (coturn) so video works on strict networks.
+- **Many sites:** local rendering at each client site, managed centrally (agent, monitoring, updates,
+  licensing): [`deployment-proposal.md`](deployment-proposal.md). Nothing from it is built unless asked,
+  but every change must stay compatible with it (engineering rules §18).
+
+## 12. Gotchas
+
+- **The microphone needs HTTPS.** The tunnel provides it; locally, use mkcert or `localhost`.
+- **Audio formats differ by device** (iPad AAC/MP4, Android WebM); ffmpeg normalises everything.
+- **One GPU is shared** by Unreal, the video encoder and Whisper. Keep models small.
+- **Strict networks need TURN** for the video; STUN alone fails in some offices and hotels.
+- **Browsers block sound until the first tap or click**, so the TV page shows a "Sound on" button.
+- **Package scripts must stay plain ASCII:** Windows PowerShell 5.1 misreads other characters.
+
+## 13. Glossary
+
+| Term | Meaning |
+|---|---|
+| Category | One changeable thing: `tap`, `walltile`, `tapfinish`, ... |
+| Option / value | One choice for a category: `B`, `Grey`, `Brass` |
+| Finish | A piece's colour or metal, its own category (`tapfinish`) |
+| Pairing rule | Vox rectangle basin ↔ wall-mounted tap |
+| Layout | Moves made on the 2D plan (mm offsets, quarter turns) |
+| Moves | The same moves converted for Unreal (cm, yaw, stretch) |
+| Room | Size and door from an uploaded floor plan |
+| End session | Reset for the next visitor |
+| Feature module | A folder owning one feature end to end (route → controller → service → rules) |
+| Front door | A feature's `index.ts`: the only file other features may import |
+| `core/` | Shared infrastructure, no feature logic |
+| Pixel Streaming | Unreal's video stream to a browser over WebRTC |
