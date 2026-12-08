@@ -75,6 +75,16 @@
 | 2026-12-08 | Claude decides technical details within the stack and records them; asks first about anything product-facing (rules §1) | Owner's choice |
 | 2026-12-08 | **Schemas live in `schema/` at the repo root, one file per message, one subfolder per feature** (`schema/catalogue/`, `schema/health/`, `schema/common/`, later `schema/room/` ...); the client package copies `schema/` | Owner's choice (phase 2 open question): Unreal and the pages read the same files, and each message sits with the feature that owns it |
 | 2026-12-08 | Phase 2 branches from `refactor/foundations` (stacked): phase 1 isn't merged; the owner merges both together | Owner's choice |
+| 2026-12-08 | `core/events.ts` and Ajv checks of HTTP bodies / WebSocket messages wait for phase 3 | Phase 2 has no event and no incoming message to check; groundwork comes with the feature that needs it |
+| 2026-12-08 | Schema `$id` = the file's path under `schema/`; Ajv draft 2020-12, `strict` and `allErrors`; generated types committed in `control-server/src/generated/` (one file per schema, from `title`); `npm test` runs `schema:check` and fails on stale or leftover types | Types stay readable in review and in the pages later; strict Ajv throws instead of printing to the console |
+| 2026-12-08 | `catalogue.json` checked against `schema/catalogue/` at start-up (replaces most of `parseCatalogue`); options may carry extra fields, as before; "each value once per item" stays in code (`repeatedValues`) | JSON Schema can't say "unique by a field"; extra fields were allowed before |
+| 2026-12-08 | Express parity: `X-Powered-By` and ETags off, strict + case-sensitive routing, JSON written with plain `application/json` (`core/http` `sendJson`), `HEAD /catalogue` stays 404 | Replies must not change; `test.ts` pins these |
+| 2026-12-08 | Accepted differences under Express: `/catalogue?x=1` answers 200 (was 404: the old handler compared the whole URL); a synchronous throw in the old handler now answers 500 instead of crashing the process | Neither page sends a query; the second only affects failures |
+| 2026-12-08 | `GET /health` = `{status: "ok", version, uptime}` (version from `package.json`, uptime in whole seconds, clock passed in); answers `HEAD` too | Rules §7/§14; watchdogs often use `HEAD` |
+| 2026-12-08 | WebSocket hub: one handler per message type; unregistered types go to `server.ts` (fallback); with no fallback the hub answers `bad_command` itself; binary frames, connect and close are hooks | Features register types one by one while `server.ts` keeps the rest |
+| 2026-12-08 | `catalogue/` = `categories.ts` (pure rules), `catalogue.service.ts` (load + check), controller, routes, `index.ts`; `CATALOGUE` / `OPTIONS` stay module constants | Read-only content loaded once; `intent.ts` and `server.ts` use them at import. Room state becomes an object in phase 3 |
+| 2026-12-08 | `npm run build` clears `dist/` first | `tsc` never deletes old output: a moved test kept running from its stale copy |
+| 2026-12-08 | The boundary test also holds the old top-level files (`server.ts`, `intent.ts`, `voice.ts`) to the front-door rule, and skips its own file (its sample imports are strings) | — |
 
 ## Target structure
 
@@ -92,21 +102,23 @@ room/
   room.service.ts          RoomSession: choices, undo history; returns the messages to send
   pairing.ts               pure rule: Vox basin needs a wall tap
   room.events.ts           changed, session-ended
-  room.schema.json         JSON Schema for its messages (or schema/room/*.json; settled in phase 2)
   room.service.test.ts, pairing.test.ts, ...
 ```
+
+Its messages' schemas live in `schema/room/` at the repo root (one file per message), with generated types in
+`control-server/src/generated/room/`. `catalogue/` and `health/` (phase 2) are the working examples.
 
 ### `core/`
 
 ```
 core/
-  config.ts                (moved from src/config.ts)
-  logger.ts                (moved from src/logger.ts)
-  errors.ts                typed errors + the Express error handler (today's reply shapes)
-  validate.ts              Ajv: checks an HTTP body or WebSocket message against its schema
-  ws-hub.ts                connections, broadcast, routes each message type to the feature that registered it
-  http.ts                  size-limited body, not-found handler (empty 404, as today)
-  events.ts                the small typed event bus features use
+  config.ts                (moved from src/config.ts; phase 2)
+  logger.ts                (moved from src/logger.ts; phase 2)
+  errors.ts                typed errors + the Express error handler (phase 2)
+  validate.ts              Ajv over schema/ (phase 2: files; phase 3: HTTP bodies and WebSocket messages)
+  ws-hub.ts                connections, broadcast, routes each message type to the feature that registered it (phase 2)
+  http.ts                  sendJson, size-limited readBody, strict router, empty 404 (phase 2)
+  events.ts                the small typed event bus features use (phase 3)
 ```
 
 ### Where today's code goes
@@ -162,8 +174,8 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 | # | Branch | Delivers | Status |
 |---|---|---|---|
 | 1 | `refactor/foundations` | Groundwork only, no feature folders yet: `config.ts`, `logger.ts` (pino), `catalogue/` with options from the JSON; `console.*` replaced; `main.ts` | Done, awaiting review: **61 tests, 61 pass** (47 existing + 14 new), build clean |
-| 2 | `refactor/express-core` | Express 5 app (`app.ts`), `core/` (config, logger moved; errors, validation, WebSocket hub, events), `schema/` set-up with Ajv and generated types; **`catalogue/` and `health/` as the first complete features** (GET /catalogue, new GET /health); old handler mounted behind them; boundary test | In progress |
-| 3 | `refactor/room` | **`room/`**: choices, undo, pairing, end-session; GET /state; `set`, `undo`, `end-session` messages and schemas | Not started |
+| 2 | `refactor/express-core` | Express 5 app (`app.ts`), `core/` (config, logger moved; errors, validation, WebSocket hub, events), `schema/` set-up with Ajv and generated types; **`catalogue/` and `health/` as the first complete features** (GET /catalogue, new GET /health); old handler mounted behind them; boundary test | Done, awaiting review: **92 tests, 92 pass** (61 before + 31 new), build clean, schema types current. `events.ts` moved to phase 3 |
+| 3 | `refactor/room` | **`room/`**: choices, undo, pairing, end-session; GET /state; `set`, `undo`, `end-session` messages and schemas; `core/events.ts`; Ajv checks at the route / hub | Not started |
 | 4 | `refactor/view-layout` | **`view/`** (camera, view) and **`layout/`** (layout, room, 3D moves; listens to room events) | Not started |
 | 5 | `refactor/voice` | **`voice/`**: POST /voice, dialogue memory, `speech/` (Whisper, Piper, ffmpeg), `intent/` (moved whole) | Not started |
 | 6 | `refactor/intent` | `voice/intent/` split into vocabulary, fuzzy, resolve, handle, addressed; `intent.test.ts` unchanged | Not started |
@@ -203,4 +215,33 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 
 **Notes for later phases:** `server.ts` is 580 lines (was 591), `intent.ts` 379 (was 424). `server.ts` still holds component loggers for `layout`, `headtrack`, `voice` and `floorplan`; they move with their features. All logs go to stdout now (warnings used to go to stderr, so the package's `server-errors.log` only gets crashes).
 
-**Next:** phase 2, `refactor/express-core`, after the phase 1 PR is reviewed and merged.
+**Done:** Phase 2 (`refactor/express-core`, stacked on `refactor/foundations`):
+- `app.ts` builds an Express 5 app (`createServer()`; `main.ts` and `test.ts` import it). It mounts `health/`, `catalogue/`, then the old handler from `server.ts` (`createLegacy(hub)`), then the empty 404 and the error handler.
+- `core/ws-hub.ts` owns the WebSocket server: `hub.on(type, handler)` for features, `fallback` for `server.ts`, hooks for connect, close and binary, `upgrade("/stream-ws", ...)` for the stream proxy.
+- `core/` also has `config`, `logger`, `errors` (typed errors and the handler), `http` (`sendJson`, `readBody`, `createRouter`, `notFound`) and `validate` (Ajv over `schema/`).
+- `schema/` (README, `catalogue/`, `health/`, `common/error`, `common/ws-error`). `npm run schema:types` regenerates `src/generated/`, and `npm test` fails if it is stale.
+- `boundary.test.ts`.
+- The client package now copies `schema/` (`tools/make-package.ps1`).
+
+**Phase 2 verified:**
+- `npm test`: 92 tests, 92 pass.
+- `dist/main.js` started on a spare port: `/`, `/tv`, `/state`, `/catalogue`, `/health` and `/assets/logo.svg` answer 200 without `X-Powered-By` or ETag; `/nope` and `HEAD /catalogue` give empty 404s; `/stream/` gives 502 with nothing streaming. Over the WebSocket: `state` on connect, `bad_json`, then a `set` that `/state` shows.
+- `PORT=abc` exits 1.
+- The ts-node path (`npm run dev`) serves `/health` and `/catalogue`.
+- A copy of the package layout (dist without tests, `npm ci --omit=dev`, `catalogue.json`, `schema/`) starts and serves both.
+
+**Phase 2 not verified:**
+- The demo smoke test with Unreal, a phone, voice and a plan move.
+- `/stream-ws` against a running Pixel Streaming server; only the routing is unit-tested.
+- `tools/make-package.ps1` end to end (it needs the cooked Unreal build).
+
+**Notes for phase 3 (`room/`):**
+- Register `set`, `undo` and `end-session` with `hub.on(...)` and add their schemas in `schema/room/`.
+- Add `core/events.ts` (room emits `changed` and `session-ended`). `server.ts`'s `endSession` resets camera, view, layout, room and headtrack, which belong to features that arrive later, so until then `server.ts` should listen to `session-ended`.
+- Add Ajv checks at the hub (e.g. `hub.on(type, handler, schemaId)`) and an Express middleware for bodies.
+- Bad messages must keep answering `{"type":"error","reason":"bad_command","received":...}` (`schema/common/ws-error`).
+- Move room state into a `RoomSession` object.
+- `server.ts` is 517 lines (was 580). Its catch-all handler body is still indented as when it sat inside `wss.on("connection")`; Prettier (phase 9) fixes that.
+- Git warns "LF will be replaced by CRLF" on every commit: `.gitattributes` comes in phase 9.
+
+**Next:** the owner reviews phase 1 and phase 2 together. Then phase 3, `refactor/room`, in a new chat.

@@ -7,8 +7,11 @@ Reference server: `control-server/`. Reference Unreal client: `unreal/Source/Com
 How it fits together: [`overview.md`](overview.md).
 
 **Changing it:** only in backwards-compatible ways (add a field or a version, never silently change a
-shape or a meaning), and update this file in the same pull request. From refactor phase 2, every message
-is also described as JSON Schema in `schema/`; this file and the schemas must agree.
+shape or a meaning), and update this file in the same pull request. Messages are also described as JSON
+Schema in `schema/` (one file per message, one folder per feature; see `schema/README.md`); this file and
+the schemas must agree. Described so far: `GET /catalogue` (`schema/catalogue/`), `GET /health`
+(`schema/health/`), the WebSocket `error` reply and the new-style HTTP error body (`schema/common/`). The
+rest are added as their features move out of `server.ts`.
 
 ## Endpoints
 
@@ -19,6 +22,7 @@ All on the control server's port (default `8787`, set by `PORT`).
 | WebSocket `ws://<host>:8787` | Every client (Unreal, phone, TV) connects here. The server is the only source of truth for what is selected |
 | `GET /state` | The current choices only: `{"tap":"B","walltile":"Grey",...}` (items never chosen are absent) |
 | `GET /catalogue` | `catalogue.json` as written: per category, its options with names, models, labels, swatches and images |
+| `GET /health` | The server process is up: `{"status":"ok","version":"0.2.0","uptime":61}` (uptime in seconds). Also answers `HEAD`. For watchdogs and start scripts; says nothing about Unreal or the voice tools |
 | `POST /voice` | Speech or text in, reply out ([Voice](#voice)) |
 | `POST /floorplan` | A floor plan in, the room's size and door out ([Floor plan upload](#floor-plan-upload)) |
 | `GET /`, `/index.html` | Phone page |
@@ -26,7 +30,12 @@ All on the control server's port (default `8787`, set by `PORT`).
 | `GET /assets/<file>` | Page files from `tablet/assets/` (one flat folder, known extensions only; supports `Range` for video) |
 | `GET /stream/...`, WebSocket `/stream-ws` | Pass-through to Pixel Streaming's player page and signalling server on this PC (`STREAM_PORT`, default `8080`) |
 
-Anything else answers `404` with an empty body.
+Anything else answers `404` with an empty body. Paths match exactly (`/Catalogue` and `/catalogue/` are
+404s); routes answer only the methods listed (`HEAD /catalogue` is a 404).
+
+Error replies: the routes above keep their own shapes (`{"error": ...}`, listed per route). Routes added
+from now on answer errors as `{"message": "A sentence.", "code": "STABLE_CODE", "details": []}`
+(`schema/common/error.schema.json`).
 
 ## Messages a client sends
 

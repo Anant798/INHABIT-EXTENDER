@@ -21,6 +21,7 @@ doc: https://claude.ai/artifact/L2ERUewwvti8AzPpzXzVbL. A PDF/Word copy is in th
 |---|---|---|
 | `architecture/overview.md` | How Inhabit works today, the target, planned and future scope | Living: updated with every architecture change |
 | `architecture/command-protocol.md` | Every message between the phone, TV, Unreal and the control server | Living: the contract |
+| `../schema/` (repo root) | The same contract as JSON Schema, checked by the server; conventions in `schema/README.md` | Living: the contract |
 | `architecture/deployment-proposal.md` | How Inhabit could run at many client sites (edge + control plane, security, roadmap) | Proposal: direction only, not being built |
 | `rules/engineering-rules.md` | How code is written and changed here, plus known gaps | Living |
 | `plans/` | Dated work plans: progress, decisions, handoff | Status |
