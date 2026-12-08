@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "common/ws-error.schema.json",
+  "title": "WsError",
+  "description": "Sent over the WebSocket to the sender only, when its message was refused. Nothing changes in the room. With bad_command, \"received\" is the refused message as received (any JSON value).",
+  "type": "object",
+  "properties": {
+    "type": { "const": "error" },
+    "reason": {
+      "enum": ["bad_json", "bad_command", "nothing_to_undo"],
+      "description": "bad_json: not JSON. bad_command: not a message the server knows, or a bad value. nothing_to_undo: undo with an empty history."
+    },
+    "received": true
+  },
+  "required": ["type", "reason"],
+  "additionalProperties": false
+}

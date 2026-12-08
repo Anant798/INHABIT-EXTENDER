@@ -1,8 +1,8 @@
 // Start-up only: config (checked on import), logger, listen. This is the one place a signed, expiring licence
 // check goes later, before anything starts.
-import { config } from "./config";
-import { componentLogger } from "./logger";
-import { createServer } from "./server";
+import { config } from "./core/config";
+import { componentLogger } from "./core/logger";
+import { createServer } from "./app";
 import { sttAvailable, sttModel, ttsAvailable, warmUp } from "./voice";
 
 const log = componentLogger("server");

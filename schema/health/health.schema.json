@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "health/health.schema.json",
+  "title": "Health",
+  "description": "GET /health: the control server process is up (rules §7). For a watchdog or the start scripts; says nothing about Unreal, the voice tools or the head tracker.",
+  "type": "object",
+  "properties": {
+    "status": { "const": "ok" },
+    "version": { "type": "string", "description": "The control server's version (control-server/package.json)." },
+    "uptime": { "type": "integer", "minimum": 0, "description": "Seconds since the server started." }
+  },
+  "required": ["status", "version", "uptime"],
+  "additionalProperties": false
+}

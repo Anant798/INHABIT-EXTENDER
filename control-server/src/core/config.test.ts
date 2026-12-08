@@ -7,7 +7,7 @@ test("config: defaults when nothing is set", () => {
   const c = loadConfig({});
   assert.equal(c.port, 8787);
   assert.equal(c.streamPort, 8080);
-  assert.equal(c.toolsDir, path.join(__dirname, "..", "..", "tools"));
+  assert.equal(c.toolsDir, path.join(__dirname, "..", "..", "..", "tools"));
   assert.equal(c.python, path.join(c.toolsDir, "bin", "python", "python.exe"));
   assert.equal(c.piperBin, path.join(c.toolsDir, "bin", "piper", "piper", "piper.exe"));
   assert.equal(c.piperVoice, path.join(c.toolsDir, "models", "en_US-lessac-medium.onnx"));
@@ -31,7 +31,7 @@ test("config: every variable overrides its default; tool paths follow INHABIT_TO
 test("config: an empty variable counts as unset", () => {
   const c = loadConfig({ PORT: "", INHABIT_TOOLS: "", LOG_LEVEL: "" });
   assert.equal(c.port, 8787);
-  assert.equal(c.toolsDir, path.join(__dirname, "..", "..", "tools"));
+  assert.equal(c.toolsDir, path.join(__dirname, "..", "..", "..", "tools"));
   assert.equal(c.logLevel, "info");
 });
 

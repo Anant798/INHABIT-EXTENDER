@@ -203,7 +203,7 @@ feature map for Inhabit is in the overview (§9.2).
 
 ## 6. Configuration and secrets
 
-- **Config comes from environment variables, read only in `core/config`** (today `src/config.ts`): every
+- **Config comes from environment variables, read only in `core/config`** (`control-server/src/core/config.ts`): every
   variable declared with its type and default; a bad value **stops start-up** with a message naming it.
   No `process.env` / `os.environ` anywhere else.
 - **No hardcoded site specifics:** ports, paths, hostnames, room sizes and credentials come from config.
@@ -450,9 +450,11 @@ Rules above that Inhabit doesn't meet yet. Remove a line when it's fixed. Most a
 - No request ids, request logging or security headers.
 - No `.gitattributes` rule for LF line endings (git on the owner's PC converts to CRLF).
 - No CI (GitHub Actions); checks run locally. Don't set CI up unless asked.
-- The control server isn't a modular monolith yet (`server.ts`, `intent.ts` are being split); no boundary test.
-- No JSON Schema contract yet; messages are checked by hand-written code.
-- No `/health` endpoint.
+- The control server is only partly a modular monolith: `catalogue/` and `health/` are features; the rest
+  is still in `server.ts`, `intent.ts`, `voice.ts` (being split). The boundary test runs on what exists.
+- The JSON Schema contract covers only the catalogue, `/health` and the error replies; other messages are
+  still checked by hand-written code in `server.ts`, and nothing is validated with Ajv at the route yet.
+- No `/ready` endpoint (only `/health`).
 - No feature flags module.
 - Phones reach the room through the internet tunnel (§18 offline rule): local HTTPS would remove that.
 - The phone link has no login and no rate limits.

@@ -4,18 +4,25 @@
   "description": "State, undo and catalogue on top of the command bus relay. Replaces command-bus/.",
   "main": "dist/main.js",
   "scripts": {
-    "build": "tsc",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "npm run clean && tsc",
     "start": "node dist/main.js",
     "dev": "ts-node src/main.ts | pino-pretty",
-    "test": "tsc && node --test --test-timeout=20000 \"dist/**/*test.js\""
+    "test": "npm run build && npm run schema:check && node --test --test-timeout=20000 \"dist/**/*test.js\"",
+    "schema:types": "ts-node scripts/schema-types.ts",
+    "schema:check": "ts-node scripts/schema-types.ts --check"
   },
   "dependencies": {
+    "ajv": "^8.20.0",
+    "express": "^5.3.0",
     "pino": "^10.4.0",
     "ws": "^8.18.0"
   },
   "devDependencies": {
+    "@types/express": "^5.0.6",
     "@types/node": "^22.14.0",
     "@types/ws": "^8.5.14",
+    "json-schema-to-typescript": "^15.0.4",
     "pino-pretty": "^13.2.0",
     "ts-node": "^10.9.2",
     "typescript": "^5.7.3"

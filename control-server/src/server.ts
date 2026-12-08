@@ -1,4 +1,5 @@
-// Control Server: the hub voice, the tablet page and Unreal (via Pixel Streaming) all talk to.
+// The old request handler, being moved feature by feature into feature folders (docs/plans/2026-12-modular-refactor.md).
+// app.ts mounts it behind the migrated routers, and it takes every WebSocket message no feature has registered.
 // Protocol: docs/architecture/command-protocol.md. A client sends {"type":"set","category":"tap","value":"B"}
 // and every client receives it; {"type":"undo"} reverts the last change for everyone.
 // POST /voice takes audio (or {"text":...}) and answers with a spoken reply.
@@ -10,12 +11,14 @@ import * as os from "os";
 import * as net from "net";
 import { execFile, spawn, ChildProcess } from "child_process";
 import { randomUUID } from "crypto";
-import { WebSocketServer, WebSocket } from "ws";
+import type { WebSocket } from "ws";
 import { handle, addressed, describe, Pending, Action } from "./intent";
 import { transcribe, speak, sttAvailable, ttsAvailable } from "./voice";
-import { CATALOGUE, CATEGORIES, OPTIONS, NAMES, optionName, type Category } from "./catalogue";
-import { config } from "./config";
-import { componentLogger, reportError } from "./logger";
+import { CATEGORIES, OPTIONS, NAMES, optionName, type Category } from "./catalogue";
+import { config } from "./core/config";
+import { componentLogger, reportError } from "./core/logger";
+import { readBody, sendJson } from "./core/http";
+import type { WsHub } from "./core/ws-hub";
 
 const layoutLog = componentLogger("layout");
 const headtrackLog = componentLogger("headtrack");
@@ -74,7 +77,6 @@ function serveAsset(req: http.IncomingMessage, res: http.ServerResponse) {
   res.writeHead(200, { "Content-Type": type, "Content-Length": size, "Accept-Ranges": "bytes" });
   fs.createReadStream(file).pipe(res);
 }
-const MAX_BODY = 10 * 1024 * 1024; // 10 MB: a minute of compressed audio is far less
 // How far the view tilts from the camera's placed view (degrees, up +): Unreal stops it just short of straight up/down.
 export const PITCH_MIN = -75, PITCH_MAX = 100;
 const PENDING_TTL_MS = 60_000; // an unanswered "which one?" is forgotten after a minute
@@ -169,22 +171,6 @@ function isSetCommand(msg: unknown): msg is SetCommand {
   );
 }
 
-function readBody(req: http.IncomingMessage): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    req.on("data", (c: Buffer) => {
-      size += c.length;
-      if (size > MAX_BODY) {
-        reject(new Error("too_large"));
-        req.destroy();
-      } else chunks.push(c);
-    });
-    req.on("end", () => resolve(Buffer.concat(chunks)));
-    req.on("error", reject);
-  });
-}
-
 // An uploaded floor plan (PDF or image) read by tools/floorplan/read_plan.py (XPLOR's segmenter): the room's
 // inside size and its door, plus a preview. Python with torch: INHABIT_PYTHON, else tools/bin/python.
 const TOOLS = config.toolsDir;
@@ -217,7 +203,7 @@ function proxyStream(req: http.IncomingMessage, res: http.ServerResponse) {
   up.on("error", () => { if (!res.headersSent) res.writeHead(502).end("The 3D room isn't streaming yet."); });
   up.end();
 }
-function proxyStreamSocket(req: http.IncomingMessage, socket: import("stream").Duplex, head: Buffer) {
+export function proxyStreamSocket(req: http.IncomingMessage, socket: import("stream").Duplex, head: Buffer) {
   const up = net.connect(STREAM_PORT, "127.0.0.1", () => {
     // The same upgrade request, at the stream server's root: from here on both sides just pass bytes.
     const lines = ["GET / HTTP/1.1"];
@@ -234,19 +220,16 @@ function proxyStreamSocket(req: http.IncomingMessage, socket: import("stream").D
   socket.on("error", close);
 }
 
-function sendJson(res: http.ServerResponse, status: number, body: unknown) {
-  res.writeHead(status, { "Content-Type": "application/json" });
-  res.end(JSON.stringify(body));
-}
-
-export function createServer() {
+// The old HTTP handler (mounted in app.ts after the feature routers) and its WebSocket messages (registered
+// on the hub). Returns the HTTP handler.
+export function createLegacy(hub: WsHub): (req: http.IncomingMessage, res: http.ServerResponse) => void {
   const state: Partial<Record<Category, string>> = {};
   const MAX_HISTORY = 100; // a long demo can't grow this forever
   // One entry per user action; an action can change two items (the tap/basin pairing below).
   const history: Array<Array<{ category: Category; previous: string | undefined }>> = [];
   // shortcut: dialogue state keyed by a client-sent session id; fine for one showroom, add auth for multi-tenant.
   const dialogues = new Map<string, { pending: Pending; at: number }>();
-  let wss: WebSocketServer;
+  const broadcast = hub.broadcast;
   // Look-around: the camera turns all the way round (yaw -180 .. 180, wrapping) and tilts (pitch PITCH_MIN down ..
   // PITCH_MAX up), in degrees from its placed view. Not a choice, so not undone.
   const camera = { yaw: 0, pitch: 0 };
@@ -305,13 +288,6 @@ export function createServer() {
       return;
     }
     broadcast({ type: "headtrack", on: tracker !== null });
-  }
-
-  function broadcast(payload: unknown) {
-    const out = JSON.stringify(payload);
-    for (const client of wss.clients) {
-      if (client.readyState === WebSocket.OPEN) client.send(out);
-    }
   }
 
   // Kohler pairing: the Vox rectangle basin (C) covers the counter where a deck tap (A Purist, C Vive)
@@ -454,9 +430,8 @@ export function createServer() {
     sendJson(res, 200, { transcript: text, reply, command, audio });
   }
 
-  const httpServer = http.createServer((req, res) => {
+  const handleHttp = (req: http.IncomingMessage, res: http.ServerResponse) => {
     if (req.method === "GET" && req.url === "/state") return sendJson(res, 200, state);
-    if (req.method === "GET" && req.url === "/catalogue") return sendJson(res, 200, CATALOGUE);
     if (req.method === "GET" && (req.url === "/" || req.url === "/index.html")) {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       return fs.createReadStream(TABLET_PAGE).pipe(res);
@@ -499,27 +474,14 @@ export function createServer() {
       return;
     }
     res.writeHead(404).end();
-  });
+  };
 
-  wss = new WebSocketServer({ noServer: true });
-  httpServer.on("upgrade", (req, socket, head) => {
-    if ((req.url || "").startsWith("/stream-ws")) return proxyStreamSocket(req, socket, head); // the room's picture
-    wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req));
-  });
-
-  wss.on("connection", (ws) => {
+  hub.onConnection((ws) => {
     ws.send(JSON.stringify({ type: "state", state, camera, view, layout, room, headtrack: tracker !== null, ...(anyMoves() ? { moves: movesFor(state, layout, room) } : {}) }));
-
-    ws.on("close", () => { if (ws === cameraOwner) setHeadtrack(false); }); // its camera went with it
-    ws.on("message", (raw, isBinary) => {
-      if (isBinary) return headFrame(ws, raw as Buffer); // a camera frame for head tracking
-      let msg: unknown;
-      try {
-        msg = JSON.parse(raw.toString());
-      } catch {
-        ws.send(JSON.stringify({ type: "error", reason: "bad_json" }));
-        return;
-      }
+  });
+  hub.onClose((ws) => { if (ws === cameraOwner) setHeadtrack(false); }); // its camera went with it
+  hub.onBinary((ws, jpeg) => headFrame(ws, jpeg)); // a camera frame for head tracking
+  hub.fallback((ws, msg) => {
       const m = msg as { type?: unknown; yaw?: unknown; pitch?: unknown; mode?: unknown };
       if (m && m.type === "end-session") return endSession();
       if (m && (m as { type?: unknown }).type === "layout") {
@@ -573,8 +535,7 @@ export function createServer() {
         return;
       }
       ws.send(JSON.stringify({ type: "error", reason: "bad_command", received: msg }));
-    });
   });
 
-  return httpServer;
+  return handleHttp;
 }
