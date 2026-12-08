@@ -11,7 +11,7 @@ $app = Join-Path $stage 'app'
 $ue = Join-Path $out 'Unreal\Windows'
 $node = (Get-Command node).Source
 $ffmpeg = (Get-Command ffmpeg).Source
-foreach ($need in @("$ue\Inhabit.exe", "$root\control-server\dist\server.js")) { if (-not (Test-Path $need)) { throw "missing $need" } }
+foreach ($need in @("$ue\Inhabit.exe", "$root\control-server\dist\main.js")) { if (-not (Test-Path $need)) { throw "missing $need" } }
 
 Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
 function Copy-Tree($from, $to, [string[]]$skip = @()) {
@@ -20,11 +20,12 @@ function Copy-Tree($from, $to, [string[]]$skip = @()) {
 }
 Copy-Tree $ue "$app\unreal"
 Copy-Tree "$root\control-server\dist" "$app\control-server\dist"
-Get-ChildItem "$app\control-server\dist" -Filter '*test*' | Remove-Item  # tests stay at home
-Copy-Tree "$root\control-server\node_modules\ws" "$app\control-server\node_modules\ws"
-New-Item -ItemType Directory -Force "$app\control-server\src" | Out-Null
-Copy-Item "$root\control-server\src\catalogue.json", "$root\control-server\package.json" -Destination "$app\control-server\src"
-Move-Item "$app\control-server\src\package.json" "$app\control-server"
+Get-ChildItem "$app\control-server\dist" -Recurse -Filter '*test*' | Remove-Item  # tests stay at home
+Copy-Item "$root\control-server\package.json", "$root\control-server\package-lock.json" -Destination "$app\control-server"
+npm ci --omit=dev --no-audit --no-fund --prefix "$app\control-server"  # the server's runtime packages (ws, pino), from the lockfile
+if ($LASTEXITCODE) { throw "npm ci failed ($LASTEXITCODE)" }
+New-Item -ItemType Directory -Force "$app\control-server\src\catalogue" | Out-Null
+Copy-Item "$root\control-server\src\catalogue\catalogue.json" -Destination "$app\control-server\src\catalogue"
 Copy-Tree "$root\tablet" "$app\tablet"
 Copy-Tree "$root\tools\models" "$app\tools\models"
 Copy-Tree "$root\tools\bin" "$app\tools\bin" @('tv-browser', '__pycache__')  # bin\python: the floor-plan reader's Python + torch

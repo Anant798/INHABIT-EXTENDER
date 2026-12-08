@@ -11,11 +11,11 @@ $root = Split-Path $PSScriptRoot
 $bin = Join-Path $PSScriptRoot 'bin'
 $ue = if ($env:UE_ROOT) { $env:UE_ROOT } else { 'C:\Program Files\Epic Games\UE_5.7' }
 $web = Join-Path $bin 'ps-web\SignallingWebServer'
-foreach ($need in @("$root\control-server\dist\server.js", "$web\dist\index.js", "$root\unreal\Content\Maps\Bathroom.umap", "$bin\cloudflared.exe")) {
+foreach ($need in @("$root\control-server\dist\main.js", "$web\dist\index.js", "$root\unreal\Content\Maps\Bathroom.umap", "$bin\cloudflared.exe")) {
     if (-not (Test-Path $need)) { throw "missing $need (see README.md, Run it)" }
 }
 
-Start-Process node -ArgumentList 'dist/server.js' -WorkingDirectory "$root\control-server" -WindowStyle Minimized
+Start-Process node -ArgumentList 'dist/main.js' -WorkingDirectory "$root\control-server" -WindowStyle Minimized
 Start-Process node -ArgumentList "dist/index.js --serve --http_root www --player_port 8080 --streamer_port 8888 --peer_options_file `"$PSScriptRoot\stream-peer-options.json`"" `
     -WorkingDirectory $web -WindowStyle Minimized
 $started = Get-Date

@@ -39,7 +39,7 @@ Option A is visible, option B hidden; Unreal's Variant Sets switch them.
 
 **Deck taps (A, C) can't go with Basin C:** the Vox rectangle covers the counter where they stand.
 The control server enforces the pairing (choosing one switches the other, see
-`docs/command-protocol.md`). Every other pairing fits: both deck spouts reach over the oval and round bowls
+`docs/architecture/command-protocol.md`). Every other pairing fits: both deck spouts reach over the oval and round bowls
 (outlets 881 mm Purist, 897 mm Vive; round rim 854 mm, oval rim peaks 883 mm at its ends).
 
 **Basin A sits on its bowl, not its drain spigot:** the 39 mm spigot under the Veil Oval Vessel

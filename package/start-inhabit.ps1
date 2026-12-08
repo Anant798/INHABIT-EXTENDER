@@ -23,7 +23,7 @@ Write-Host '  Starting... (about a minute)' -ForegroundColor Gray
 $node = Join-Path $app 'node\node.exe'
 $env:INHABIT_TOOLS = Join-Path $app 'tools'
 $env:FFMPEG_BIN = Join-Path $app 'ffmpeg\ffmpeg.exe'
-Start-Process $node -ArgumentList 'dist/server.js' -WorkingDirectory (Join-Path $app 'control-server') -WindowStyle Hidden `
+Start-Process $node -ArgumentList 'dist/main.js' -WorkingDirectory (Join-Path $app 'control-server') -WindowStyle Hidden `
     -RedirectStandardOutput (Join-Path $logs 'server.log') -RedirectStandardError (Join-Path $logs 'server-errors.log')
 Start-Process $node -ArgumentList "dist/index.js --serve --http_root www --player_port 8080 --streamer_port 8888 --peer_options_file `"$app\tools\stream-peer-options.json`"" `
     -WorkingDirectory (Join-Path $app 'tools\bin\ps-web\SignallingWebServer') -WindowStyle Hidden `

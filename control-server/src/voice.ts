@@ -5,20 +5,23 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { randomUUID } from "crypto";
+import { config } from "./config";
+import { componentLogger } from "./logger";
 
-const TOOLS = process.env.INHABIT_TOOLS || path.join(__dirname, "..", "..", "tools");
+const log = componentLogger("voice");
+const TOOLS = config.toolsDir;
 // Speech-to-text: Whisper large-v3-turbo, trained on many accents (Indian English included), on the graphics card
 // (whisper-cuda: about 1 s a sentence). Without them: the CPU build and the small US/UK-trained base.en model.
 const firstFile = (...p: string[]) => p.find((f) => fs.existsSync(f)) || p[p.length - 1];
 const WHISPER_GPU = path.join(TOOLS, "bin", "whisper-cuda", "Release", "whisper-cli.exe");
-const WHISPER = process.env.WHISPER_BIN || firstFile(WHISPER_GPU, path.join(TOOLS, "bin", "whisper", "Release", "whisper-cli.exe"));
-const WHISPER_MODEL = process.env.WHISPER_MODEL ||
+const WHISPER = config.whisperBin ?? firstFile(WHISPER_GPU, path.join(TOOLS, "bin", "whisper", "Release", "whisper-cli.exe"));
+const WHISPER_MODEL = config.whisperModel ??
   firstFile(path.join(TOOLS, "models", "ggml-large-v3-turbo-q5_0.bin"), path.join(TOOLS, "models", "ggml-base.en.bin"));
 // The big model on the CPU build: flash attention and beam search off, or it can't get its working memory.
 const WHISPER_FLAGS = WHISPER !== WHISPER_GPU && WHISPER_MODEL.includes("large") ? ["-nfa", "-bs", "1", "-bo", "1", "-t", "4"] : [];
-const PIPER = process.env.PIPER_BIN || path.join(TOOLS, "bin", "piper", "piper", "piper.exe");
-const PIPER_VOICE = process.env.PIPER_VOICE || path.join(TOOLS, "models", "en_US-lessac-medium.onnx");
-const FFMPEG = process.env.FFMPEG_BIN || "ffmpeg";
+const PIPER = config.piperBin;
+const PIPER_VOICE = config.piperVoice;
+const FFMPEG = config.ffmpegBin;
 
 // Biases Whisper toward our vocabulary (the catalogue's own names), so "Calacatta" isn't heard as "color cadda".
 const VOCAB_HINT =
@@ -69,7 +72,7 @@ export function warmUp() {
   const wav = tmp("wav");
   run(FFMPEG, ["-y", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=16000:cl=mono", "-t", "1", "-c:a", "pcm_s16le", wav])
     .then(() => run(WHISPER, ["-m", WHISPER_MODEL, "-f", wav, "-nt", "-np", "-l", "en", ...WHISPER_FLAGS]))
-    .then(() => console.log("  speech-to-text: warmed up"), (e) => console.warn("[voice] warm-up failed:", (e as Error).message))
+    .then(() => log.info("Speech-to-text warmed up"), (e) => log.warn({ err: e }, "Speech-to-text warm-up failed"))
     .finally(() => fs.rmSync(wav, { force: true }));
 }
 export const sttModel = () => `${path.basename(WHISPER_MODEL)} on ${WHISPER === WHISPER_GPU ? "the graphics card" : "the processor"}`;

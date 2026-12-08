@@ -1,36 +1,8 @@
 // Turns one transcribed sentence into a command, a clarifying question, or a confirmation
 // question. Deterministic phrase rules (no LLM), as agreed in the team's decision doc.
 // Pure function: the caller keeps `pending` between turns and applies the returned action.
-import * as fs from "fs";
-import * as path from "path";
-import type { Category } from "./server";
-
-// Display/spoken names live in catalogue.json, shared with the tablet page.
-const CATALOGUE = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "src", "catalogue.json"), "utf8")) as Record<
-  string,
-  Array<{ value: string; name: string }>
->;
-export function optionName(category: Category, value: string): string {
-  return CATALOGUE[category]?.find((o) => o.value === value)?.name ?? value;
-}
-
-// Kohler finishes (codes in catalogue.json). The first option is what the scene starts with.
-const METAL = ["Black", "Chrome", "Brass", "Bronze"];
-const CERAMIC = ["White", "Biscuit", "Dune", "Black"];
-
-export const OPTIONS: Record<Category, string[]> = {
-  tap: ["A", "B", "C", "D"], // deck taps A, C; wall taps B, D (server.ts pairing)
-  commode: ["A", "B", "C"],
-  washbasin: ["A", "B", "C"],
-  showerhead: ["A", "B", "C"],
-  walltile: ["Beige", "Grey", "Calacatta", "Emerald", "BlackGold"], // first = what the scene starts with
-  lighting: ["Warm", "Daylight", "Evening", "Night"],
-  tapfinish: METAL,
-  showerheadfinish: METAL,
-  commodefinish: CERAMIC,
-  washbasinfinish: CERAMIC,
-  screenfinish: METAL, // the shower screen's frame, chosen apart from the shower fittings
-};
+// Items, options and names come from the catalogue (catalogue/catalogue.json).
+import { CATEGORIES, OPTIONS, NAMES, isFinish, optionName, modelNumber, type Category } from "./catalogue";
 
 // Each piece's finish is its own category, reached by naming the piece plus a finish word or
 // colour ("brass tap", "change the basin colour"); "change the tap" still swaps the model.
@@ -106,25 +78,8 @@ const OPTION_WORDS: Partial<Record<Category, Record<string, string[]>>> = {
 // Whisper also writes it as "in habit" / "inhibit".
 const WAKE = ["inhabit", "in habit", "inhibit", "enhabit"];
 
-export const NAMES: Record<Category, string> = {
-  tap: "tap",
-  commode: "commode",
-  washbasin: "washbasin",
-  showerhead: "shower head",
-  walltile: "wall tiles",
-  lighting: "lighting",
-  tapfinish: "tap finish",
-  showerheadfinish: "shower finish",
-  commodefinish: "commode colour",
-  washbasinfinish: "washbasin colour",
-  screenfinish: "shower screen frame",
-};
-
 // The numbered models, as the phone shows them ("Tap 2 (Purist Wall-Mount Tap)"): the number is the catalogue order.
 const NUMBERED = "taps?|commodes?|toilets?|wc|washbasins?|basins?|sinks?|shower ?heads?|showers?|heads?";
-export function modelNumber(category: Category, value: string): number {
-  return OPTIONS[category].indexOf(value) + 1;
-}
 
 const YES = ["yes", "yeah", "yep", "yup", "sure", "correct", "right", "ok", "okay", "go ahead", "do it"];
 const NO = ["no", "nope", "cancel", "wrong", "never mind", "nevermind", "don't", "dont"];
@@ -145,9 +100,9 @@ export interface Turn {
 
 type State = Partial<Record<Category, string>>;
 
-const ALL = Object.keys(OPTIONS) as Category[];
+const ALL: Category[] = [...CATEGORIES];
 // What "option b" can mean: the items with models, not the finishes.
-const ITEMS = ALL.filter((c) => OPTIONS[c] !== METAL && OPTIONS[c] !== CERAMIC);
+const ITEMS = ALL.filter((c) => !isFinish(c));
 
 function words(text: string): string[] {
   return text

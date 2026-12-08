@@ -11,7 +11,7 @@ or taps; it decides what was meant, asks back when unsure, and tells Unreal what
 ```
 mic (website/tablet) --audio--> control server: ffmpeg -> Whisper -> phrase rules -> Piper reply
 tablet buttons ------json-----> control server
-                                     | WebSocket, JSON (docs/command-protocol.md)
+                                     | WebSocket, JSON (docs/architecture/command-protocol.md)
                                      v
                      Unreal (Variant Manager, Pixel Streaming)
 ```
