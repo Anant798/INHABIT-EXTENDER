@@ -7,6 +7,12 @@
 | **Date** | December 2026 |
 | **Scope** | How Inhabit rooms are deployed, managed, updated and secured across multiple client sites |
 
+> **How this document is used in the repo:** it sets the **direction**, not current work. Nothing here is
+> built unless the owner asks. Every change must stay compatible with it; the rules that apply today
+> (offline-first, outbound-only, identity, supervisable processes, telemetry, licensing, privacy) are in
+> [`../rules/engineering-rules.md` §18](../rules/engineering-rules.md#18-sites-offline-and-privacy).
+> How the single-room demo works today: [`overview.md`](overview.md).
+
 ---
 
 ## 1. Summary
