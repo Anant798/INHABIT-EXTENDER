@@ -2,7 +2,7 @@
 // question. Deterministic phrase rules (no LLM), as agreed in the team's decision doc.
 // Pure function: the caller keeps `pending` between turns and applies the returned action.
 // Items, options and names come from the catalogue (catalogue/catalogue.json).
-import { CATEGORIES, OPTIONS, NAMES, isFinish, optionName, modelNumber, type Category } from "./catalogue";
+import { CATEGORIES, OPTIONS, NAMES, isFinish, optionName, modelNumber, type Category } from "../../catalogue";
 
 // Each piece's finish is its own category, reached by naming the piece plus a finish word or
 // colour ("brass tap", "change the basin colour"); "change the tap" still swaps the model.

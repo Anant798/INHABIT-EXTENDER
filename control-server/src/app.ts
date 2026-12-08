@@ -15,6 +15,7 @@ import { LayoutSession, layoutController, layoutRoutes, planFiles } from "./layo
 import { RoomSession, roomController, roomRouter, type RoomEvents } from "./room";
 import { createLegacy, proxyStreamSocket } from "./server";
 import { ViewSession, viewController, viewRoutes } from "./view";
+import { VoiceService, speech, voiceController, voiceRouter } from "./voice";
 
 // The pages' assets: the plan's code and geometry (layout/) come from here, so the 2D plan and the 3D room agree.
 const ASSETS = path.join(__dirname, "..", "..", "tablet", "assets");
@@ -40,10 +41,16 @@ export function createServer(): http.Server {
   const layout = layoutController(new LayoutSession(planFiles(ASSETS), componentLogger("layout")), room, hub);
   layoutRoutes(layout, hub);
 
-  // The old handler, until it is empty (phase 8). It listens to the room's events itself, first.
+  const voiceLog = componentLogger("voice");
+  const voice = voiceController(new VoiceService(room, speech, Date.now, voiceLog), hub);
+  app.use(voiceRouter(voice, voiceLog));
+
+  // Listeners run in this order, and so do their messages: on end-session voice forgets its questions (it sends
+  // nothing), then headtrack (server.ts, which subscribes when it is created), camera and view, then layout, room
+  // and moves; session-ended comes last (room/).
+  roomEvents.on("session-ended", voice.onSessionEnded);
+  // The old handler, until it is empty (phase 8).
   const legacy = createLegacy(hub, room, roomEvents, view, layout);
-  // Listeners run in this order, and so do their messages: on end-session headtrack (server.ts), then camera and
-  // view, then layout, room and moves; session-ended comes last (room/).
   roomEvents.on("session-ended", view.onSessionEnded);
   roomEvents.on("session-ended", layout.onSessionEnded);
   roomEvents.on("changed", layout.onChanged);

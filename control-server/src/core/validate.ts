@@ -1,7 +1,7 @@
 // Checks data against the shared message contract in schema/ (rules §5): JSON Schema draft 2020-12, with Ajv.
 // Every *.schema.json under schema/ is loaded once, by its $id (its path there, e.g.
-// "catalogue/catalogue.schema.json"). Used for files read from disk and for WebSocket messages (the hub checks
-// each registered type against its schema); HTTP bodies are checked the same way once a migrated route has one.
+// "catalogue/catalogue.schema.json"). Used for files read from disk, WebSocket messages (the hub checks each
+// registered type against its schema) and HTTP bodies (in the feature's route, e.g. voice/'s JSON body).
 import * as fs from "fs";
 import * as path from "path";
 import Ajv2020, { type ErrorObject } from "ajv/dist/2020";

@@ -1,6 +1,5 @@
 // Runs the room's commands: calls the session, sends the set messages to every screen and tells other features
-// (room events). The same commands serve the WebSocket messages here and, through RoomCommands, the voice
-// path in server.ts.
+// (room events). The same commands serve the WebSocket messages here and, through RoomCommands, voice/.
 import type { Request, Response } from "express";
 import type { WebSocket } from "ws";
 import { MessageRefused } from "../core/errors";
@@ -10,6 +9,7 @@ import type { WsHub } from "../core/ws-hub";
 import type { Choices } from "../generated/room/choices";
 import type { SessionEndedMessage } from "../generated/room/session-ended";
 import type { SetMessage } from "../generated/room/set";
+import type { VoiceMessage } from "../generated/voice/voice";
 import type { Choice } from "./pairing";
 import type { RoomEvents } from "./room.events";
 import type { RoomSession, Undone } from "./room.service";
@@ -65,7 +65,7 @@ export function roomController(session: RoomSession, hub: Pick<WsHub, "broadcast
     onSet(_ws: WebSocket, msg: SetMessage): void {
       if (!session.isOption(msg.category, msg.value)) throw new MessageRefused("bad_command");
       const note = commands.set({ category: msg.category, value: msg.value });
-      if (note) hub.broadcast({ type: "voice", transcript: "", reply: note }); // tablet taps see why
+      if (note) hub.broadcast({ type: "voice", transcript: "", reply: note } satisfies VoiceMessage); // tablet taps see why
     },
     onUndo(): void {
       if (commands.undo() === null) throw new MessageRefused("nothing_to_undo");
