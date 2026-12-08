@@ -2,13 +2,13 @@
 
 Guidance for Claude Code working in this repository.
 
-**Rules:** general engineering rules live in [`docs/engineering-rules.md`](docs/engineering-rules.md) and apply here. This file adds what is specific to Inhabit, including where Inhabit differs from the rulebook. **Where they disagree, this file wins.**
+**Rules:** general engineering rules live in [`docs/rules/engineering-rules.md`](docs/rules/engineering-rules.md) and apply here. This file adds what is specific to Inhabit, including where Inhabit differs from the rulebook. **Where they disagree, this file wins.**
 
 ## What this is
 
 Inhabit is an immersive room for showing bathroom fittings. A visitor changes taps, tiles, lighting and so on by voice or from a phone, and Unreal renders the room live on the screens.
 
-The code works well as a demo but wasn't built to scale. **The current goal is to give it production foundations** (modular code, tests, logging, config, flags) without breaking the demo. Read `docs/command-protocol.md` for the JSON messages. The architecture and file map go in `docs/project-overview.md` (not written yet; until then, see the refactor plan's *Target structure*). `INHABIT_ARCHITECTURE.md` is the original design plan: use it for intent and the tech stack, but **where the code differs, the code is the source of truth**; flag the difference instead of changing the code to match (the plan lists the known ones).
+The code works well as a demo but wasn't built to scale. **The current goal is to give it production foundations** (modular code, tests, logging, config, flags) without breaking the demo. Read `docs/architecture/command-protocol.md` for the JSON messages. The architecture and file map go in `docs/project-overview.md` (not written yet; until then, see the refactor plan's *Target structure*). `docs/architecture/overview.md` is the original design plan: use it for intent and the tech stack, but **where the code differs, the code is the source of truth**; flag the difference instead of changing the code to match (the plan lists the known ones).
 
 ## Tech stack
 
@@ -90,7 +90,7 @@ There is no database yet. When one is added, use **Prisma** for all access (sche
 - Small, single-purpose modules (rulebook §4). `server.ts` and `intent.ts` are being split up; don't make them bigger.
 - **The control server is layered: routes → controllers → services → domain.** Routes (Express routers, plus one table for WebSocket message types) only map a URL or message type to a controller; validation middleware checks input against `schema/` first; controllers call services and send replies; services do the work and never see an HTTP request, response or socket; domain code is pure. Imports only point down that chain. New code goes into the layer it belongs to, never back into a route or controller. Full layout and import rules: the refactor plan's *Target structure*.
 - Room logic (state, undo, pairing rules, layout maths) stays pure and unit-tested; HTTP/WebSocket code only wires it up.
-- `docs/command-protocol.md` is the single source of truth for messages. Change messages in backwards-compatible ways (add a version field rather than silently changing shapes).
+- `docs/architecture/command-protocol.md` is the single source of truth for messages. Change messages in backwards-compatible ways (add a version field rather than silently changing shapes).
 
 ## Future direction: design so this fits later
 

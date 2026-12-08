@@ -8,7 +8,7 @@ Pixel Streaming 2. Builds from the command line without opening the editor:
 & "C:\Program Files\Epic Games\UE_5.7\Engine\Build\BatchFiles\Build.bat" InhabitEditor Win64 Development -Project="$PWD\Inhabit.uproject" -WaitMutex
 ```
 
-Message format: `../docs/command-protocol.md`.
+Message format: `../docs/architecture/command-protocol.md`.
 
 ## The level is built by a script
 

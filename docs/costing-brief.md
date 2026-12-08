@@ -155,4 +155,4 @@ PC side, network/router, UPS.
 ---
 
 *Generated from the prototype repository (glyptikapc1/Inhabit-Prototype, private) on 22 Nov 2026.
-Technical details: README.md, docs/command-protocol.md, unreal/README.md, blender/README.md.*
+Technical details: README.md, docs/architecture/command-protocol.md, unreal/README.md, blender/README.md.*

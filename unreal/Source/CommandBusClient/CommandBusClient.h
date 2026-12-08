@@ -1,4 +1,4 @@
-// Connects to the control server (control-server/, protocol in docs/command-protocol.md) and applies every {"type":"set",...}
+// Connects to the control server (control-server/, protocol in docs/architecture/command-protocol.md) and applies every {"type":"set",...}
 // message to the level's Variant Sets, and every {"type":"moves",...} to the objects moved on the floor plan. Voice and the tablet page both send that same shape;
 // this component is the one place Unreal listens.
 #pragma once

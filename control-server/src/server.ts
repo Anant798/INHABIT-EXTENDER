@@ -1,5 +1,5 @@
 // Control Server: the hub voice, the tablet page and Unreal (via Pixel Streaming) all talk to.
-// Protocol: docs/command-protocol.md. A client sends {"type":"set","category":"tap","value":"B"}
+// Protocol: docs/architecture/command-protocol.md. A client sends {"type":"set","category":"tap","value":"B"}
 // and every client receives it; {"type":"undo"} reverts the last change for everyone.
 // POST /voice takes audio (or {"text":...}) and answers with a spoken reply.
 import * as http from "http";

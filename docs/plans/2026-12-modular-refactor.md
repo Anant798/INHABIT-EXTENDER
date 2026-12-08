@@ -4,8 +4,8 @@
 |---|---|
 | **Started** | 2026-12-08 |
 | **Goal** | Break the codebase into small, single-purpose modules on the agreed tech stack, with production foundations (config, logging, tests), **without changing behaviour** |
-| **Rules** | `CLAUDE.md` and `docs/engineering-rules.md` |
-| **Design reference** | `INHABIT_ARCHITECTURE.md` (the original design plan). Where the code differs from it, the code is the source of truth; differences are listed below, not "fixed" |
+| **Rules** | `CLAUDE.md` and `docs/rules/engineering-rules.md` |
+| **Design reference** | `docs/architecture/overview.md` (the original design plan). Where the code differs from it, the code is the source of truth; differences are listed below, not "fixed" |
 
 ## How we work
 
@@ -16,7 +16,7 @@
 
 ## Starting a phase (each phase runs in its own new chat)
 
-1. Read `CLAUDE.md`, `docs/engineering-rules.md`, this plan (stack, decisions, open questions, handoff) and, for context, `INHABIT_ARCHITECTURE.md`.
+1. Read `CLAUDE.md`, `docs/rules/engineering-rules.md`, this plan (stack, decisions, open questions, handoff) and, for context, `docs/architecture/overview.md`.
 2. Take the next phase marked *Not started* (or the one the owner names). Mark it *In progress*. Tell the owner which layer(s) of the target structure the phase builds.
 3. `git switch main && git pull`, then create the phase branch.
 4. Do only that phase. Ask the owner (with a recommendation) when a decision is theirs; record the answer in **Decisions**.
@@ -60,18 +60,18 @@
 | 2026-12-08 | Logs are JSON on stdout everywhere; readable only through `npm run dev` (piped to `pino-pretty`, a dev dependency) | Keeps the client package small; JSON is what a central server will collect |
 | 2026-12-08 | A bad env value (e.g. `PORT=abc`) now stops start-up instead of falling back to the default | Rulebook §0.4 / §6: fail loudly. Empty values still count as unset, as before |
 | 2026-12-08 | The client package installs the server's runtime packages with `npm ci --omit=dev` instead of copying `node_modules/ws` | pino brings its own dependencies; the lockfile is the single list |
-| 2026-12-08 | HTTP framework: **Express 5** (not Fastify as in `INHABIT_ARCHITECTURE.md`) | Owner's choice |
+| 2026-12-08 | HTTP framework: **Express 5** (not Fastify as in `docs/architecture/overview.md`) | Owner's choice |
 | 2026-12-08 | Database access: **Prisma**, whenever a database is added | Owner's choice; schema and migrations in one place |
-| 2026-12-08 | Phone and TV pages: **React + TypeScript + Vite**, as in `INHABIT_ARCHITECTURE.md` | Owner's choice: use the stack from the design plan |
-| 2026-12-08 | Messages: **JSON Schema** contract with generated types, as in `INHABIT_ARCHITECTURE.md` | One contract for server, pages and Unreal (rulebook §4); describes today's messages, doesn't change them |
+| 2026-12-08 | Phone and TV pages: **React + TypeScript + Vite**, as in `docs/architecture/overview.md` | Owner's choice: use the stack from the design plan |
+| 2026-12-08 | Messages: **JSON Schema** contract with generated types, as in `docs/architecture/overview.md` | One contract for server, pages and Unreal (rulebook §4); describes today's messages, doesn't change them |
 
-## Differences between the code and `INHABIT_ARCHITECTURE.md`
+## Differences between the code and `docs/architecture/overview.md`
 
 The code wins. The refactor **does not** change any of these; each one becomes a feature only if the owner asks.
 
-| Topic | `INHABIT_ARCHITECTURE.md` | The code today |
+| Topic | `docs/architecture/overview.md` | The code today |
 |---|---|---|
-| Messages | `command {id, action, target?, value?}`; actions `set_product`, `set_finish`, `set_tile`, ... | `set {category, value}`, `undo`, `camera`, `view`, `layout`, `room`, `headtrack`, `end-session` (`docs/command-protocol.md`) |
+| Messages | `command {id, action, target?, value?}`; actions `set_product`, `set_finish`, `set_tile`, ... | `set {category, value}`, `undo`, `camera`, `view`, `layout`, `room`, `headtrack`, `end-session` (`docs/architecture/command-protocol.md`) |
 | Full state | Server always sends the full state | Full `state` on connect, then one message per change |
 | State shape | Nested `{product, finish}` per fitting, `floorTile`, `showerRunning`, `version` | Flat categories, each finish its own category (`tapfinish`, ...); no floor tile, shower water or version |
 | Unreal replies | `hello`, `applied`, `error`, `capture_done`; server sends `apply_state`, `capture` | Unreal only receives; none of these messages exist |
@@ -255,7 +255,7 @@ is settled at the start of phase 8.
 
 ## Open questions (to settle when the phase starts)
 
-- **Now:** `INHABIT_ARCHITECTURE.md` is in the working folder but not committed. Commit it (e.g. as `docs/design-plan.md`) so every chat and teammate sees the same reference? It mentions `deployment-architecture-proposal.md`, which isn't in the repo.
+- **Now:** `docs/architecture/overview.md` is in the working folder but not committed. Commit it (e.g. as `docs/design-plan.md`) so every chat and teammate sees the same reference? It mentions `deployment-architecture-proposal.md`, which isn't in the repo.
 - **Phase 2:** generate TS types from the schemas at build time (`json-schema-to-typescript`) or write the schemas in TypeScript and export JSON Schema (TypeBox). Recommendation: plain JSON Schema files + generation, since Unreal must read the same contract.
 - **Phase 8:** build output and URLs: keep `/assets/...` for videos and models, let Vite hash only its own JS/CSS; how the pages load `plan-core.js` (ES module import vs the global the server's sandbox needs). The client package and `start-demo.ps1` gain a page build step.
 - **Phase 10:** Python test runner: stdlib `unittest` (nothing to install) or `pytest`. Recommendation: `unittest` for now, since the tools use an embedded Python from `tools/bin/`.
@@ -270,7 +270,7 @@ is settled at the start of phase 8.
 
 **Plan changes after phase 1 (owner):**
 1. The target is explicitly layered (routes → controllers → services → domain); see *Target structure*, including where today's code goes.
-2. Tech stack from `INHABIT_ARCHITECTURE.md`, with **Express** instead of Fastify and **Prisma** for any database: JSON Schema contract (phase 2), Express (phase 5), React + Vite pages (phases 8–9, superseding "no build step"). Phases renumbered to 12. The differences between that design and today's code are listed; none are changed by the refactor.
+2. Tech stack from `docs/architecture/overview.md`, with **Express** instead of Fastify and **Prisma** for any database: JSON Schema contract (phase 2), Express (phase 5), React + Vite pages (phases 8–9, superseding "no build step"). Phases renumbered to 12. The differences between that design and today's code are listed; none are changed by the refactor.
 
 Phase 1's work is unchanged by either.
 
