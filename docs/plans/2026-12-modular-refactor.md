@@ -73,6 +73,8 @@
 | 2026-12-08 | Planned features (full state + Unreal replies; shower, floor tiles, 4K capture) come **after** the refactor | Owner's choice: the refactor changes no behaviour |
 | 2026-12-08 | Docs organised: `docs/architecture/` (overview, protocol, deployment proposal), `docs/rules/` (rulebook, tailored to Inhabit), `docs/plans/`; `CLAUDE.md` is a short hub; docs are written for the team as well as Claude | Owner's choice |
 | 2026-12-08 | Claude decides technical details within the stack and records them; asks first about anything product-facing (rules §1) | Owner's choice |
+| 2026-12-08 | **Schemas live in `schema/` at the repo root, one file per message, one subfolder per feature** (`schema/catalogue/`, `schema/health/`, `schema/common/`, later `schema/room/` ...); the client package copies `schema/` | Owner's choice (phase 2 open question): Unreal and the pages read the same files, and each message sits with the feature that owns it |
+| 2026-12-08 | Phase 2 branches from `refactor/foundations` (stacked): phase 1 isn't merged; the owner merges both together | Owner's choice |
 
 ## Target structure
 
@@ -160,7 +162,7 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 | # | Branch | Delivers | Status |
 |---|---|---|---|
 | 1 | `refactor/foundations` | Groundwork only, no feature folders yet: `config.ts`, `logger.ts` (pino), `catalogue/` with options from the JSON; `console.*` replaced; `main.ts` | Done, awaiting review: **61 tests, 61 pass** (47 existing + 14 new), build clean |
-| 2 | `refactor/express-core` | Express 5 app (`app.ts`), `core/` (config, logger moved; errors, validation, WebSocket hub, events), `schema/` set-up with Ajv and generated types; **`catalogue/` and `health/` as the first complete features** (GET /catalogue, new GET /health); old handler mounted behind them; boundary test | Not started |
+| 2 | `refactor/express-core` | Express 5 app (`app.ts`), `core/` (config, logger moved; errors, validation, WebSocket hub, events), `schema/` set-up with Ajv and generated types; **`catalogue/` and `health/` as the first complete features** (GET /catalogue, new GET /health); old handler mounted behind them; boundary test | In progress |
 | 3 | `refactor/room` | **`room/`**: choices, undo, pairing, end-session; GET /state; `set`, `undo`, `end-session` messages and schemas | Not started |
 | 4 | `refactor/view-layout` | **`view/`** (camera, view) and **`layout/`** (layout, room, 3D moves; listens to room events) | Not started |
 | 5 | `refactor/voice` | **`voice/`**: POST /voice, dialogue memory, `speech/` (Whisper, Piper, ffmpeg), `intent/` (moved whole) | Not started |
@@ -186,7 +188,6 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 
 ## Open questions (to settle when the phase starts)
 
-- **Phase 2:** where schemas live: one `schema/` folder at the repo root (shared with Unreal and the pages) or one file per feature. Recommendation: `schema/` at the root, one file per message, because Unreal and the pages read the same files. Generate TS types with `json-schema-to-typescript`.
 - **Phase 11:** build output and URLs: keep `/assets/...` for videos and models, let Vite hash only its own JS/CSS; how the pages load `plan-core.js` (ES module import vs the global the server's sandbox needs). The client package and `start-demo.ps1` gain a page build step.
 - **Phase 13:** Python test runner: stdlib `unittest` (nothing to install) or `pytest`. Recommendation: `unittest`, since the tools use an embedded Python from `tools/bin/`.
 - **Phase 14:** Can the owner build the Unreal project and rebuild the level after the change, to verify it?
