@@ -2,12 +2,12 @@
   "name": "inhabit-control-server",
   "version": "0.2.0",
   "description": "State, undo and catalogue on top of the command bus relay. Replaces command-bus/.",
-  "main": "dist/server.js",
+  "main": "dist/main.js",
   "scripts": {
     "build": "tsc",
-    "start": "node dist/server.js",
-    "dev": "ts-node src/server.ts",
-    "test": "tsc && node --test --test-timeout=20000 dist/*test.js"
+    "start": "node dist/main.js",
+    "dev": "ts-node src/main.ts | pino-pretty",
+    "test": "tsc && node --test --test-timeout=20000 \"dist/**/*test.js\""
   },
   "dependencies": {
     "pino": "^10.4.0",

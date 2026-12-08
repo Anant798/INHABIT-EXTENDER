@@ -11,14 +11,16 @@ import * as net from "net";
 import { execFile, spawn, ChildProcess } from "child_process";
 import { randomUUID } from "crypto";
 import { WebSocketServer, WebSocket } from "ws";
-import { handle, addressed, describe, optionName, NAMES, OPTIONS, Pending, Action } from "./intent";
-import { transcribe, speak, sttAvailable, ttsAvailable, warmUp, sttModel } from "./voice";
+import { handle, addressed, describe, Pending, Action } from "./intent";
+import { transcribe, speak, sttAvailable, ttsAvailable } from "./voice";
+import { CATALOGUE, CATEGORIES, OPTIONS, NAMES, optionName, type Category } from "./catalogue";
+import { config } from "./config";
+import { componentLogger, reportError } from "./logger";
 
-export const CATEGORIES = [
-  "tap", "commode", "washbasin", "showerhead", "walltile", "lighting",
-  "tapfinish", "showerheadfinish", "commodefinish", "washbasinfinish", "screenfinish",
-] as const;
-export type Category = (typeof CATEGORIES)[number];
+const layoutLog = componentLogger("layout");
+const headtrackLog = componentLogger("headtrack");
+const voiceLog = componentLogger("voice");
+const floorplanLog = componentLogger("floorplan");
 
 interface SetCommand {
   type: "set";
@@ -26,9 +28,6 @@ interface SetCommand {
   value: string;
 }
 
-const CATALOGUE: Record<string, unknown> = JSON.parse(
-  fs.readFileSync(path.join(__dirname, "..", "src", "catalogue.json"), "utf8"),
-);
 const TABLET_PAGE = path.join(__dirname, "..", "..", "tablet", "index.html");
 const TV_PAGE = path.join(__dirname, "..", "..", "tablet", "tv.html"); // the showroom screen: intro, then the room
 const ASSETS = path.join(__dirname, "..", "..", "tablet", "assets");
@@ -153,7 +152,7 @@ export function movesFor(config: Partial<Record<Category, string>>, layout: obje
       ...(m.tz !== undefined ? { z: r2(m.tz / 10), sz: Math.round((m.sz ?? 1) * 1000) / 1000 } : {}),
     }));
   } catch (e) {
-    console.warn("[moves] can't work out the 3D moves:", (e as Error).message); // the plan still works
+    layoutLog.warn({ err: e }, "Can't work out the 3D moves"); // the plan still works
     return [];
   }
 }
@@ -188,8 +187,8 @@ function readBody(req: http.IncomingMessage): Promise<Buffer> {
 
 // An uploaded floor plan (PDF or image) read by tools/floorplan/read_plan.py (XPLOR's segmenter): the room's
 // inside size and its door, plus a preview. Python with torch: INHABIT_PYTHON, else tools/bin/python.
-const TOOLS = process.env.INHABIT_TOOLS || path.join(__dirname, "..", "..", "tools");
-const PYTHON = process.env.INHABIT_PYTHON || path.join(TOOLS, "bin", "python", "python.exe");
+const TOOLS = config.toolsDir;
+const PYTHON = config.python;
 export function readFloorPlan(file: string): Promise<Record<string, unknown>> {
   return new Promise((resolve) => {
     execFile(PYTHON, ["-W", "ignore", path.join(TOOLS, "floorplan", "read_plan.py"), file],
@@ -208,7 +207,7 @@ const PLAN_TYPES: Record<string, string> = { "application/pdf": ".pdf", "image/p
 // through this server, so the one link that reaches the phone page also reaches the room from anywhere:
 // /stream/... is the player page, /stream-ws its signalling WebSocket. The video itself goes peer to peer (WebRTC,
 // public STUN relays set in tools/stream-peer-options.json).
-const STREAM_PORT = Number(process.env.STREAM_PORT) || 8080;
+const STREAM_PORT = config.streamPort;
 function proxyStream(req: http.IncomingMessage, res: http.ServerResponse) {
   const up = http.request({ host: "127.0.0.1", port: STREAM_PORT, method: "GET", path: (req.url || "/").slice("/stream".length) || "/",
     headers: { ...req.headers, host: `127.0.0.1:${STREAM_PORT}` } }, (r) => {
@@ -288,7 +287,7 @@ export function createServer() {
         for (const l of lines) {
           try {
             const h = JSON.parse(l);
-            if (h.error) console.warn("[headtrack]", h.error);
+            if (h.error) headtrackLog.warn({ reason: h.error }, "Head tracker reported an error");
             broadcast(h.error ? { type: "headtrack", on: false, error: h.error } : { type: "head", ...h });
           } catch { /* a partial or stray line */ }
         }
@@ -300,7 +299,7 @@ export function createServer() {
         broadcast({ type: "head", x: 0, y: 0, z: 0 }); // back to the still view
         broadcast({ type: "headtrack", on: false });
       });
-      p.on("error", (e) => console.warn("[headtrack] can't start:", e.message));
+      p.on("error", (e) => headtrackLog.warn({ err: e }, "Can't start the head tracker"));
     } else if (!on && tracker) {
       tracker.kill(); // its exit handler resets everyone
       return;
@@ -449,7 +448,7 @@ export function createServer() {
       try {
         audio = (await speak(reply)).toString("base64");
       } catch (e) {
-        console.warn("[voice] piper failed:", (e as Error).message); // the text reply still goes out
+        voiceLog.warn({ err: e }, "Text-to-speech failed"); // the text reply still goes out
       }
     }
     sendJson(res, 200, { transcript: text, reply, command, audio });
@@ -487,14 +486,14 @@ export function createServer() {
           fs.rm(file, () => {});
         }
       })().catch((e) => {
-        console.error("[floorplan]", e);
+        reportError(floorplanLog, e, "Floor plan upload failed");
         if (!res.headersSent) sendJson(res, 500, { error: "internal" });
       });
       return;
     }
     if (req.method === "POST" && req.url === "/voice") {
       onVoice(req, res).catch((e) => {
-        console.error("[voice]", e);
+        reportError(voiceLog, e, "Voice request failed");
         if (!res.headersSent) sendJson(res, 500, { error: "internal" });
       });
       return;
@@ -578,14 +577,4 @@ export function createServer() {
   });
 
   return httpServer;
-}
-
-if (require.main === module) {
-  const PORT = Number(process.env.PORT) || 8787;
-  createServer().listen(PORT, () => {
-    console.log(`Control server on http://localhost:${PORT} (ws + /voice)`);
-    console.log(`  speech-to-text: ${sttAvailable() ? `ready (${sttModel()})` : "missing, run tools/setup.ps1"}`);
-    warmUp();
-    console.log(`  text-to-speech: ${ttsAvailable() ? "ready" : "missing, run tools/setup.ps1"}`);
-  });
 }

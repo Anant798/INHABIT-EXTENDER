@@ -221,7 +221,7 @@
 const HTTP_BASE = location.protocol.startsWith("http") ? location.origin : "http://localhost:8787";
 const BUS_URL = HTTP_BASE.replace(/^http/, "ws");
 
-// Names, model numbers and colours come from the server's catalogue (control-server/src/catalogue.json).
+// Names, model numbers and colours come from the server's catalogue (control-server/src/catalogue/catalogue.json).
 // Fittings are rows that open a 3D view; tiles, lighting and the shower frame are chips.
 const FITTINGS = [
   { key: "tap", label: "Tap", finish: "tapfinish" },
