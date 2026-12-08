@@ -1,96 +1,138 @@
-# Command protocol (server <-> Unreal, server <-> website)
+# Command protocol
 
-Agreed format: **JSON over WebSocket**, one message per frame, UTF-8.
+The contract between the control server, the phone page, the TV page and Unreal. **JSON over one
+WebSocket**, one message per frame, UTF-8, plus a few HTTP routes on the same port.
+
 Reference server: `control-server/`. Reference Unreal client: `unreal/Source/CommandBusClient/`.
+How it fits together: [`overview.md`](overview.md).
 
-## Endpoint
+**Changing it:** only in backwards-compatible ways (add a field or a version, never silently change a
+shape or a meaning), and update this file in the same pull request. From refactor phase 2, every message
+is also described as JSON Schema in `schema/`; this file and the schemas must agree.
 
-- WebSocket: `ws://<server-host>:8787`
-- HTTP on the same port: `GET /state`, `GET /catalogue`, `POST /voice`, `POST /floorplan` (a floor plan PDF, PNG or JPEG as the body, its type as `Content-Type`, up to 10 MB: answers `{"w","d","door":{"wall","at","width"}|null,"scale","preview"}` or `{"error"}`; read by `tools/floorplan/read_plan.py`, XPLOR's model, about 15 s)
+## Endpoints
 
-Every client (Unreal, website, tablet) connects to the same WebSocket. The server is the
-only source of truth for what is selected.
+All on the control server's port (default `8787`, set by `PORT`).
+
+| Route | What |
+|---|---|
+| WebSocket `ws://<host>:8787` | Every client (Unreal, phone, TV) connects here. The server is the only source of truth for what is selected |
+| `GET /state` | The current choices only: `{"tap":"B","walltile":"Grey",...}` (items never chosen are absent) |
+| `GET /catalogue` | `catalogue.json` as written: per category, its options with names, models, labels, swatches and images |
+| `POST /voice` | Speech or text in, reply out ([Voice](#voice)) |
+| `POST /floorplan` | A floor plan in, the room's size and door out ([Floor plan upload](#floor-plan-upload)) |
+| `GET /`, `/index.html` | Phone page |
+| `GET /tv`, `/tv.html` | TV page |
+| `GET /assets/<file>` | Page files from `tablet/assets/` (one flat folder, known extensions only; supports `Range` for video) |
+| `GET /stream/...`, WebSocket `/stream-ws` | Pass-through to Pixel Streaming's player page and signalling server on this PC (`STREAM_PORT`, default `8080`) |
+
+Anything else answers `404` with an empty body.
 
 ## Messages a client sends
 
 | Message | Meaning |
 | --- | --- |
-| `{"type":"set","category":"tap","value":"B"}` | Select option `B` for the tap |
-| `{"type":"undo"}` | Revert the last change |
-| `{"type":"end-session"}` | End the visitor's session (PC display): every choice and the view back to default, undo history and open questions forgotten |
-| `{"type":"headtrack","on":true}` | Head tracking from the PC's webcam on / off (the server runs `tools/headtrack/head_track.py`). `end-session` turns it off |
-| `{"type":"room","room":{"w":3300,"d":2600,"h":2700,"door":{"wall":"N","at":1250}}}` | A room from an uploaded floor plan: inside width and depth, ceiling height (mm; 1800–6000, 1500–5000, 2100–3600), and the room door's wall and middle (mm from its west / south end). `"room":null` goes back to the room as built. Replaces the layout (it was for the old room) with the door's move. `end-session` clears it |
-| `{"type":"layout","layout":{"commode":{"dx":300,"dy":0}}}` | Positions moved on the 2D floor plan, mm offsets keyed by category (or plan item id; doors `door-0`, `door-1`), with an optional `r` of 0..3 quarter turns clockwise (a door: its swing). The key `camera` moves the 3D view's spot (same height; Unreal eases there); at most 40 keys, each within ±10 m. `end-session` clears it |
-| `{"type":"view","mode":"plan"}` | What the PC display shows: `"3d"` (the live room) or `"plan"` (the 2D floor plan). Not a choice, so not undone; `end-session` sets `"3d"` |
-| `{"type":"camera","yaw":-45,"pitch":10}` | Look around: turn all the way round (yaw -180 left .. 180 right; any angle is wrapped into that, so 190 = -170) and tilt (pitch -75 down .. 100 up, so straight up is in reach; Unreal stops just short of vertical), degrees from the default view; either may be sent alone. Not a choice, so not undone |
-
-`category` and `value` (case-sensitive; the first value is what the scene starts with). The
-server rejects any other pair with an `error`:
-
-| category | values |
-| --- | --- |
-| `tap` | `A`, `B` |
-| `commode`, `washbasin`, `showerhead` | `A`, `B`, `C` |
-| `walltile` | `Beige`, `Grey` |
-| `lighting` | `Warm`, `Daylight`, `Evening` (downlights off: cove, niches, mirror glow, slat wash), `Night` (under-vanity glow and dimmed niches) |
-| `tapfinish`, `showerheadfinish`, `screenfinish` | `Black`, `Chrome`, `Brass`, `Bronze` (Kohler -BL, -CP, -2MB, -BV; `screenfinish` is the shower screen's frame) |
-| `commodefinish`, `washbasinfinish` | `White`, `Biscuit`, `Dune`, `Black` (Kohler -0, -96, -NY, -7) |
-
-**Pairing rule:** the deck taps (`tap` `A` Purist, `C` Vive) can't serve the Vox rectangle basin
-(`washbasin` `C`, which covers the counter where they stand). Setting the basin to `C` while the tap
-is `A` or `C` also sets the wall tap of the same series (`B` or `D`); setting a deck tap while the
-basin is `C` also sets `washbasin` `A`. Clients receive both `set`
-messages and a `voice` caption saying why; one `undo` reverts both.
+| `{"type":"set","category":"tap","value":"B"}` | Select option `B` for the tap ([values](#categories-and-values)) |
+| `{"type":"undo"}` | Revert the last change (a pairing change reverts both items) |
+| `{"type":"end-session"}` | End the visitor's session (TV page): every choice and the view back to default, undo history and open voice questions forgotten, plan moves and room size cleared, head tracking off |
+| `{"type":"camera","yaw":-45,"pitch":10}` | Look around, degrees from the default view; either may be sent alone. Yaw turns all the way round (any angle is wrapped into -180..180, so 190 = -170); pitch -75 (down) .. 100 (up), clamped. Not a choice, so not undone |
+| `{"type":"view","mode":"plan"}` | What the TV page shows: `"3d"` (the live room) or `"plan"` (the 2D floor plan). Not undone; `end-session` sets `"3d"` |
+| `{"type":"layout","layout":{"commode":{"dx":300,"dy":0,"r":1}}}` | Positions moved on the 2D plan: mm offsets keyed by category or plan item id (doors `door-0`, `door-1`; key `camera` moves the 3D view's spot), optional `r` of 0..3 quarter turns clockwise (a door: its swing). At most 40 keys of 1–32 letters, digits, `_` or `-`; each offset within ±10 000 mm, rounded to whole mm. Replaces the whole layout. `end-session` clears it |
+| `{"type":"room","room":{"w":3300,"d":2600,"h":2700,"door":{"wall":"N","at":1250}}}` | A room from an uploaded floor plan: inside width 1800–6000, depth 1500–5000, ceiling height 2100–3600 (mm), and optionally the door's wall (`S`, `N`, `W`, `E`) and middle (0–6000 mm from its west / south end). `"room":null` goes back to the room as built. Replaces the layout with the door's move. `end-session` clears it |
+| `{"type":"headtrack","on":true}` | Head tracking on / off. The screen that turns it on becomes the camera owner; it then sends its webcam frames as **binary** WebSocket messages (one JPEG each, at most 2 MB). Frames from any other client, or arriving while the tracker is busy, are dropped. Off when that screen disconnects and after `end-session` |
 
 ## Messages the server sends
 
 | Message | When | What a client does |
 | --- | --- | --- |
-| `{"type":"state","state":{"tap":"B",...},"camera":{"yaw":0,"pitch":0},"view":"3d"}` | Once, right after connecting | Apply every entry, the camera and the display mode |
-| `{"type":"head","x":0.2,"y":-0.1,"z":0.05}` and `{"type":"headtrack","on":true}` | ~25 a second while head tracking is on (cm of real head movement from the starting pose: x right, y up, z nearer; `{"lost":true}` = no face, the view holds); on/off when it changes (and `headtrack` in `state`) | Unreal moves its camera with the head; the PC display shows the button on |
-| `{"type":"room","room":{...}\|null}` | After a `room` (and in `state`), then a `layout` and `moves` | Both plans redraw at the new size (`InhabitPlan.resize`); the 3D room's walls, floor, ceiling, fittings and lights come in the `moves` |
-| `{"type":"layout","layout":{...}}` | Whenever someone moves something on a 2D plan (and in `state`) | Both plans redraw with the moves; Unreal moves its camera by `layout.camera` (dx, dy mm; missing = its placed spot) |
-| `{"type":"moves","moves":[{"objects":["SM_Commode_A"],"x":30,"y":5,"yaw":90,"sx":1,"sy":1}]}` | After every layout change (and model swap while something is moved; in `state` when something is) | Unreal places each named object: cm, Unreal axes, yaw in degrees, stretch; every object of every model, identity when unmoved. Worked out by the control server from `tablet/assets/plan.js` + `plan.json` |
-| `{"type":"view","mode":"plan"}` | Whenever someone switches between the 3D room and the 2D floor plan | `/tv` shows that view; phones update their button (Unreal ignores it) |
-| `{"type":"camera","yaw":-45,"pitch":10}` | Whenever someone moves a look slider or drags on `/tv` | Turn and tilt the view (Unreal eases into it) |
-| `{"type":"set","category":"tap","value":"B"}` | Every change (and every undo), to every client | Apply it |
-| `{"type":"session-ended"}` | After `end-session` (preceded by a `set` for every category and a `camera`) | Phones switch the microphone off and show "Session ended" |
-| `{"type":"error","reason":"bad_command"}` | Only to the sender, on a bad message | Log it |
-| `{"type":"voice","transcript":"...","reply":"..."}` | After each spoken command, to every client | Show the caption (optional) |
+| `{"type":"state","state":{"tap":"B",...},"camera":{"yaw":0,"pitch":0},"view":"3d","layout":{},"room":null,"headtrack":false}` (+ `"moves":[...]` when something is moved or the room is resized) | Once, right after connecting | Apply everything. Items absent from `state` show their first option |
+| `{"type":"set","category":"tap","value":"B"}` | Every change and every undo, to every client (an undo back to "never chosen" sends the first option) | Apply it |
+| `{"type":"camera","yaw":-45,"pitch":10}` | After every `camera`, and after `end-session` | Turn and tilt the view (Unreal eases into it) |
+| `{"type":"view","mode":"plan"}` | After every `view`, and after `end-session` | The TV page shows that view; phones update their button |
+| `{"type":"layout","layout":{...}}` | After a `layout` or `room`, and after `end-session` | Both plans redraw; Unreal moves its camera by `layout.camera` (dx, dy mm; missing = its placed spot) |
+| `{"type":"room","room":{...}\|null}` | After a `room`, and after `end-session` | Both plans redraw at the new size |
+| `{"type":"moves","moves":[{"objects":["SM_Commode_A"],"x":30,"y":5,"yaw":90,"sx":1,"sy":1}]}` | After every `layout` or `room`, after `end-session`, and after a model change while something is moved | Unreal places each named object: cm, Unreal axes, yaw in degrees, stretch `sx`/`sy` (negative = mirrored); wall blocks also get `z` and `sz`. Every object of every model, identity when unmoved. Worked out by the server from `tablet/assets/plan.js` + `plan.json` |
+| `{"type":"head","x":0.2,"y":-0.1,"z":0.05}` | About 25 a second while head tracking is on: cm of real head movement from the starting pose (x right, y up, z nearer). `{"type":"head","lost":true}` = no face, the view holds. `{"type":"head","x":0,"y":0,"z":0}` when tracking stops | Unreal moves its camera with the head |
+| `{"type":"headtrack","on":true}` | When tracking turns on or off; `{"type":"headtrack","on":false,"error":"..."}` when the tracker fails | The TV page shows the button state |
+| `{"type":"voice","transcript":"...","reply":"..."}` | After every spoken request that was acted on or answered; also with `"transcript":""` when a phone tap triggered the pairing rule, to say why | Show the caption |
+| `{"type":"session-ended"}` | After `end-session` (preceded by a `set` for every category, `camera`, `view`, `layout`, `room` and `moves`) | Phones switch the microphone off and show "Session ended" |
+| `{"type":"error","reason":"bad_json"}` | Only to the sender: the frame wasn't JSON | Log it |
+| `{"type":"error","reason":"bad_command","received":{...}}` | Only to the sender: unknown type or invalid fields | Log it |
+| `{"type":"error","reason":"nothing_to_undo"}` | Only to the sender: `undo` with an empty history | Ignore or show it |
 
-## Unreal side (Ujjwal)
+## Categories and values
 
-The level has one Level Variant Sets actor. Variant Set names equal the `category` strings;
-Variant names equal the `value` strings. Applying a message is one call:
+Case-sensitive. The first value is what the scene starts with. Any other pair is answered with
+`bad_command`. **`control-server/src/catalogue/catalogue.json` is the authority** (names, Kohler model
+numbers, swatches); this table summarises it and must be updated with it.
 
-```cpp
-VariantSetsActor->SwitchOnVariantByName(Category, Value);
-```
+| category | values |
+| --- | --- |
+| `tap` | `A` Purist tall deck, `B` Purist wall-mount, `C` Vive tall deck, `D` Vive wall-mount |
+| `commode` | `A` Veil compact, `B` Veil one-piece, `C` Brazn rimless |
+| `washbasin` | `A` Veil oval vessel, `B` Vox round vessel, `C` Vox rectangle vessel |
+| `showerhead` | `A` Purist single-spray, `B` Purist 2-in-1 combo, `C` Contemporary 10" rainhead |
+| `walltile` | `Beige`, `Grey`, `Calacatta`, `Emerald`, `BlackGold` |
+| `lighting` | `Warm`, `Daylight`, `Evening` (downlights off: cove, niches, mirror glow, slat wash), `Night` (under-vanity glow and dimmed niches) |
+| `tapfinish`, `showerheadfinish`, `screenfinish` | `Black`, `Chrome`, `Brass`, `Bronze` (Kohler -BL, -CP, -2MB, -BV; `screenfinish` is the shower screen's frame) |
+| `commodefinish`, `washbasinfinish` | `White`, `Biscuit`, `Dune`, `Black` (Kohler -0, -96, -NY, -7) |
 
-`CommandBusClient` already does this, reconnects every 2 s if the server drops, and syncs
-`GET /state` on start. It compiles against UE 5.7.
+**Pairing rule:** the deck taps (`tap` `A` Purist, `C` Vive) can't serve the Vox rectangle basin
+(`washbasin` `C`, which covers the counter where they stand). Setting the basin to `C` while the tap is
+`A` or `C` also sets the wall tap of the same series (`B` or `D`); setting a deck tap while the basin is
+`C` also sets `washbasin` `A`. Clients receive both `set` messages and a `voice` caption saying why; one
+`undo` reverts both.
 
-## Voice (Anant)
+## Voice
 
-The website records audio and `POST`s it to `/voice` (any format ffmpeg reads; webm from
-`MediaRecorder` is fine). The server runs Whisper, matches the phrase, asks a clarifying
-question when needed, and answers:
+`POST /voice` takes either audio (any format ffmpeg reads; the phone page sends 16 kHz mono WAV) or text
+for testing (`Content-Type: application/json`, body `{"text":"change the tap"}`, at most 500 characters
+used). Up to 10 MB.
+
+| Header / field | Meaning |
+|---|---|
+| `X-Session` (or `"session"` in a JSON body) | Which phone is talking, so a clarifying question waits for that phone's answer (60 s). Default `showroom` |
+| `X-Listen: ambient` | Always-on microphone: act only if the sentence was addressed to the system |
+
+Answer (`200`):
 
 ```json
 {
   "transcript": "change the tap",
-  "reply": "Done. The tap is now the Purist Wall-Mount Tap.",
+  "reply": "Done. The tap is now tap 2, the Purist Wall-Mount Tap.",
   "command": {"type": "set", "category": "tap", "value": "B"},
   "audio": "<base64 WAV of the spoken reply>"
 }
 ```
 
-`command` is absent when the server asked a question instead (for example
-"Which one: the tap, commode, washbasin or showerhead?"). The next `/voice` call answers it.
-**Always-on mic:** send each stretch of speech with the header `X-Listen: ambient`. The server
-then acts only if the sentence was addressed to it; otherwise it answers
-`{"transcript": "...", "ignored": true}` and broadcasts nothing. The tablet page sends 16 kHz mono
-WAV.
+- `command` is `{"type":"set",...}`, `{"type":"undo"}`, or absent when the server asked a question
+  instead ("Did you mean the tap or the shower head?"); the next `/voice` call answers it.
+- `audio` is absent when text-to-speech isn't installed or fails; the text reply still comes.
+- Ambient speech not meant for the system: `{"transcript":"...","ignored":true}`, nothing broadcast.
 
-Text can be sent instead of audio for testing: `POST /voice` with
-`{"text":"change the tap"}` and `Content-Type: application/json`.
+Errors: `400 {"error":"bad_json"}`, `400 {"error":"text_required"}`, `400 {"error":"empty_audio"}`,
+`413 {"error":"too_large"}`, `422 {"error":"transcription_failed","detail":"..."}`,
+`503 {"error":"whisper_not_installed","fix":"run tools/setup.ps1"}`, `500 {"error":"internal"}`.
+
+## Floor plan upload
+
+`POST /floorplan` with a PDF, PNG or JPEG as the body and its type as `Content-Type`, up to 10 MB. Read by
+`tools/floorplan/read_plan.py` (XPLOR's model), about 15 s.
+
+- `200 {"w":..., "d":..., "door":{"wall","at","width"}|null, "scale":..., "preview":...}`: the room's inside
+  size (mm) and its door. The page then lets the visitor check it and sends a `room` message.
+- `415 {"error":"Upload a PDF, PNG or JPEG floor plan."}`, `413 {"error":"That file is over 10 MB."}`,
+  `422 {"error":"..."}` (the plan couldn't be read, with a sentence saying why), `500 {"error":"internal"}`.
+
+## Unreal side
+
+The level has one Level Variant Sets actor. Variant Set names equal the `category` strings; Variant names
+equal the `value` strings. Applying a `set` is one call:
+
+```cpp
+VariantSetsActor->SwitchOnVariantByName(Category, Value);
+```
+
+`CommandBusClient` handles `state`, `set`, `camera`, `head`, `layout` (its `camera` key) and `moves`, and
+ignores the rest. It reads `GET /state` on start, reconnects every 2 s if the server drops, and never
+sends messages. It compiles against UE 5.7.

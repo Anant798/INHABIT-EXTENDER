@@ -160,7 +160,7 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 | # | Branch | Delivers | Status |
 |---|---|---|---|
 | 1 | `refactor/foundations` | Groundwork only, no feature folders yet: `config.ts`, `logger.ts` (pino), `catalogue/` with options from the JSON; `console.*` replaced; `main.ts` | Done, awaiting review: **61 tests, 61 pass** (47 existing + 14 new), build clean |
-| 2 | `refactor/express-core` | Express 5 app (`app.ts`), `core/` (config, logger moved; errors, validation, WebSocket hub, events), `schema/` set-up with Ajv and generated types; **`catalogue/` and `health/` as the first complete features** (GET /catalogue, new GET /health); old handler mounted behind them; boundary test; `command-protocol.md` option tables brought in line with `catalogue.json` | Not started |
+| 2 | `refactor/express-core` | Express 5 app (`app.ts`), `core/` (config, logger moved; errors, validation, WebSocket hub, events), `schema/` set-up with Ajv and generated types; **`catalogue/` and `health/` as the first complete features** (GET /catalogue, new GET /health); old handler mounted behind them; boundary test | Not started |
 | 3 | `refactor/room` | **`room/`**: choices, undo, pairing, end-session; GET /state; `set`, `undo`, `end-session` messages and schemas | Not started |
 | 4 | `refactor/view-layout` | **`view/`** (camera, view) and **`layout/`** (layout, room, 3D moves; listens to room events) | Not started |
 | 5 | `refactor/voice` | **`voice/`**: POST /voice, dialogue memory, `speech/` (Whisper, Piper, ffmpeg), `intent/` (moved whole) | Not started |
@@ -187,7 +187,6 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 ## Open questions (to settle when the phase starts)
 
 - **Phase 2:** where schemas live: one `schema/` folder at the repo root (shared with Unreal and the pages) or one file per feature. Recommendation: `schema/` at the root, one file per message, because Unreal and the pages read the same files. Generate TS types with `json-schema-to-typescript`.
-- **Phase 2:** `docs/architecture/command-protocol.md`'s option table is out of date (lists `tap` A–B and `walltile` Beige, Grey; `catalogue.json` has A–D and five tiles). Fix the doc to match the code when writing the schemas.
 - **Phase 11:** build output and URLs: keep `/assets/...` for videos and models, let Vite hash only its own JS/CSS; how the pages load `plan-core.js` (ES module import vs the global the server's sandbox needs). The client package and `start-demo.ps1` gain a page build step.
 - **Phase 13:** Python test runner: stdlib `unittest` (nothing to install) or `pytest`. Recommendation: `unittest`, since the tools use an embedded Python from `tools/bin/`.
 - **Phase 14:** Can the owner build the Unreal project and rebuild the level after the change, to verify it?
