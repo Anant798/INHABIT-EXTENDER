@@ -67,8 +67,8 @@ One Windows PC with an NVIDIA RTX card runs everything:
 
 | Folder | What it is | Main files |
 |---|---|---|
-| `control-server/` | The hub: state, undo, catalogue, voice, plan moves, uploads, stream pass-through. Express 5 + `ws` on one port, being turned into a modular monolith (§9.2) | `src/app.ts` (builds the server), `src/core/` (config, logger, errors, HTTP helpers, Ajv validation, WebSocket hub, event bus), feature folders `src/catalogue/` (with `catalogue.json`), `src/health/`, `src/room/` (choices, undo, pairing, end-session), `src/view/` (camera, 2D/3D view) and `src/layout/` (plan moves, room size, 3D moves), `src/server.ts` (the rest, mounted behind the features; being split up), `src/intent.ts` (voice rules), `src/voice.ts` (Whisper, Piper) |
-| `schema/` | The message contract: JSON Schemas, one file per message, one folder per feature; TS types generated into `control-server/src/generated/` | `README.md`, `catalogue/`, `health/`, `room/`, `view/`, `layout/`, `common/` |
+| `control-server/` | The hub: state, undo, catalogue, voice, plan moves, uploads, stream pass-through. Express 5 + `ws` on one port, being turned into a modular monolith (§9.2) | `src/app.ts` (builds the server), `src/core/` (config, logger, errors, HTTP helpers, Ajv validation, WebSocket hub, event bus), feature folders `src/catalogue/` (with `catalogue.json`), `src/health/`, `src/room/` (choices, undo, pairing, end-session), `src/view/` (camera, 2D/3D view), `src/layout/` (plan moves, room size, 3D moves) and `src/voice/` (`POST /voice`, dialogue memory; `speech/`: ffmpeg, Whisper, Piper; `intent/`: the voice rules), `src/server.ts` (the rest, mounted behind the features; being split up) |
+| `schema/` | The message contract: JSON Schemas, one file per message, one folder per feature; TS types generated into `control-server/src/generated/` | `README.md`, `catalogue/`, `health/`, `room/`, `view/`, `layout/`, `voice/`, `common/` |
 | `tablet/` | The two web pages, served by the control server | `index.html` (phone), `tv.html` (TV), `assets/plan.js` (2D plan: maths + drawing; its maths also runs inside the server), `assets/model3d.js` (3D viewer, generated from `tools/viewer3d/`) |
 | `unreal/` | UE 5.7 project | `Source/CommandBusClient/` (C++ WebSocket client), `Scripts/build_level.py` (builds the level; `Content/` is never edited by hand) |
 | `tools/` | Setup, start/stop, packaging, Python helpers | `setup.ps1`, `start-demo.ps1`, `headtrack/head_track.py`, `floorplan/read_plan.py`, `viewer3d/` |
@@ -122,7 +122,7 @@ silently change shapes).
 2. ffmpeg converts the audio; **whisper.cpp** transcribes it (large-v3-turbo on the GPU, base.en on the
    CPU as fallback), prompted with the catalogue's names.
 3. **`addressed()`** decides whether the sentence was meant for the system; chat between people is ignored.
-4. **Keyword rules** (`intent.ts`, no language model) turn it into a command, a clarifying question ("Did
+4. **Keyword rules** (`voice/intent/`, no language model) turn it into a command, a clarifying question ("Did
    you mean the tap or the shower head?") or a confirmation for a misheard word. An open question waits
    60 seconds per phone session.
 5. The command is applied like a tap on the phone, broadcast, and the reply is spoken back by **Piper**.

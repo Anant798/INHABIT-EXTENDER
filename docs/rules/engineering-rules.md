@@ -450,12 +450,12 @@ Rules above that Inhabit doesn't meet yet. Remove a line when it's fixed. Most a
 - No request ids, request logging or security headers.
 - No `.gitattributes` rule for LF line endings (git on the owner's PC converts to CRLF).
 - No CI (GitHub Actions); checks run locally. Don't set CI up unless asked.
-- The control server is only partly a modular monolith: `catalogue/`, `health/`, `room/`, `view/` and `layout/` are features;
-  the rest is still in `server.ts`, `intent.ts`, `voice.ts` (being split). The boundary test runs on what
-  exists.
+- The control server is only partly a modular monolith: `catalogue/`, `health/`, `room/`, `view/`, `layout/` and
+  `voice/` are features; the rest is still in `server.ts` (being split). The boundary test runs on what exists.
 - The JSON Schema contract covers the catalogue, `/health`, the room's, view's and layout's messages (checked
-  with Ajv at the WebSocket hub) and the error replies; `headtrack` is still checked by hand-written code in
-  `server.ts`, the connect-time `state` message has no schema yet, and no HTTP body is validated with Ajv yet.
+  with Ajv at the WebSocket hub), `POST /voice` (its JSON body checked with Ajv in the route) and the error
+  replies; `headtrack` is still checked by hand-written code in `server.ts`, the connect-time `state` message
+  has no schema yet, and `POST /floorplan`'s replies have none.
 - No `/ready` endpoint (only `/health`).
 - No feature flags module.
 - Phones reach the room through the internet tunnel (§18 offline rule): local HTTPS would remove that.
