@@ -2,6 +2,7 @@
 // HTTP; the WebSocket hub shares its server and port. Migrated features are mounted first; everything not yet
 // migrated still goes to the old handler in server.ts, mounted behind them (the strangler pattern).
 import * as http from "http";
+import * as path from "path";
 import express from "express";
 import { componentLogger } from "./core/logger";
 import { errorHandler } from "./core/errors";
@@ -10,8 +11,13 @@ import { createEventBus } from "./core/events";
 import { createWsHub } from "./core/ws-hub";
 import { CATALOGUE, OPTIONS, catalogueRouter, optionName } from "./catalogue";
 import { appVersion, createHealthService, healthRouter } from "./health";
+import { LayoutSession, layoutController, layoutRoutes, planFiles } from "./layout";
 import { RoomSession, roomController, roomRouter, type RoomEvents } from "./room";
 import { createLegacy, proxyStreamSocket } from "./server";
+import { ViewSession, viewController, viewRoutes } from "./view";
+
+// The pages' assets: the plan's code and geometry (layout/) come from here, so the 2D plan and the 3D room agree.
+const ASSETS = path.join(__dirname, "..", "..", "tablet", "assets");
 
 export function createServer(): http.Server {
   const hub = createWsHub();
@@ -29,7 +35,19 @@ export function createServer(): http.Server {
   const room = roomController(new RoomSession({ options: OPTIONS, name: optionName }), hub, roomEvents);
   app.use(roomRouter(room, hub));
 
-  app.use(createLegacy(hub, room, roomEvents)); // until it is empty (phase 8); listens to the room's events
+  const view = viewController(new ViewSession(), hub);
+  viewRoutes(view, hub);
+  const layout = layoutController(new LayoutSession(planFiles(ASSETS), componentLogger("layout")), room, hub);
+  layoutRoutes(layout, hub);
+
+  // The old handler, until it is empty (phase 8). It listens to the room's events itself, first.
+  const legacy = createLegacy(hub, room, roomEvents, view, layout);
+  // Listeners run in this order, and so do their messages: on end-session headtrack (server.ts), then camera and
+  // view, then layout, room and moves; session-ended comes last (room/).
+  roomEvents.on("session-ended", view.onSessionEnded);
+  roomEvents.on("session-ended", layout.onSessionEnded);
+  roomEvents.on("changed", layout.onChanged);
+  app.use(legacy);
   app.use(notFound);
   app.use(errorHandler(componentLogger("http")));
 

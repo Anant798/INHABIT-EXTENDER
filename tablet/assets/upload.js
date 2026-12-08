@@ -4,7 +4,7 @@
 // through opts.send and every screen and the 3D room take the new size. Shared by the PC display and the phone.
 //   InhabitUpload.open({ base: "http://host:8787", send(room) {...}, current: room | null })
 (function () {
-  const LIMITS = { w: [1800, 6000], d: [1500, 5000], h: [2100, 3600] }; // as the server checks (parseRoom)
+  const LIMITS = { w: [1800, 6000], d: [1500, 5000], h: [2100, 3600] }; // as the server checks (schema/layout/room.schema.json)
   const WALLS = { S: "south (bottom) wall", N: "north (top) wall", W: "west (left) wall", E: "east (right) wall" };
   const FROM = { S: "west", N: "west", W: "south", E: "south" };
   let box = null;
