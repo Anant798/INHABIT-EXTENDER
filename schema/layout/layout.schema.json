@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "layout/layout.schema.json",
+  "title": "LayoutMessage",
+  "description": "Both ways. Positions moved on the 2D floor plan; replaces the whole layout. From a client: the plan screens' moves. From the server, to every client: after a layout or room message and after end-session (empty), offsets rounded to whole mm and a zero turn left out. 2D and the 3D view's spot only (the 3D room is told by moves); not undone. Extra fields from a client are ignored.",
+  "type": "object",
+  "properties": {
+    "type": { "const": "layout" },
+    "layout": { "$ref": "#/$defs/layout" }
+  },
+  "required": ["type", "layout"],
+  "$defs": {
+    "layout": {
+      "title": "Layout",
+      "description": "Keyed by category or plan item id (doors door-0, door-1; camera moves the 3D view's spot). At most 40 keys of 1-32 letters, digits, _ or -.",
+      "type": "object",
+      "maxProperties": 40,
+      "propertyNames": { "pattern": "^[A-Za-z0-9_-]{1,32}$" },
+      "additionalProperties": { "$ref": "#/$defs/offset" }
+    },
+    "offset": {
+      "title": "PlanOffset",
+      "description": "How far one thing moved on the plan (mm, x east, y north), and its turn.",
+      "type": "object",
+      "properties": {
+        "dx": { "type": "number", "minimum": -10000, "maximum": 10000 },
+        "dy": { "type": "number", "minimum": -10000, "maximum": 10000 },
+        "r": { "enum": [0, 1, 2, 3], "description": "Quarter turns clockwise (a door: its swing). Absent = 0." }
+      },
+      "required": ["dx", "dy"]
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "layout/moves.schema.json",
+  "title": "MovesMessage",
+  "description": "From the server, to every client (Unreal applies it; the pages ignore it): where every object of every model stands in the 3D room, worked out from tablet/assets/plan.js + plan.json. After every layout or room message, after end-session, and after a model change while something is moved. Every mesh actor is built at the origin with its shape in place, so a placement is its whole transform.",
+  "type": "object",
+  "properties": {
+    "type": { "const": "moves" },
+    "moves": { "type": "array", "items": { "$ref": "#/$defs/move" } }
+  },
+  "required": ["type", "moves"],
+  "additionalProperties": false,
+  "$defs": {
+    "move": {
+      "title": "UnrealMove",
+      "type": "object",
+      "properties": {
+        "objects": { "type": "array", "items": { "type": "string" }, "description": "Unreal actor names (_ for . in the plan's names)." },
+        "x": { "type": "number", "description": "cm, Unreal axes." },
+        "y": { "type": "number", "description": "cm, Unreal axes (the plan's y flipped)." },
+        "yaw": { "type": "number", "description": "Degrees about the vertical; a quarter turn clockwise on the plan is +90." },
+        "sx": { "type": "number", "description": "Stretch along." },
+        "sy": { "type": "number", "description": "Stretch across; negative = mirrored (a door hinged on its other side)." },
+        "z": { "type": "number", "description": "cm up; wall blocks only." },
+        "sz": { "type": "number", "description": "Stretch in height; wall blocks only." }
+      },
+      "required": ["objects", "x", "y", "yaw", "sx", "sy"],
+      "additionalProperties": false
+    }
+  }
+}

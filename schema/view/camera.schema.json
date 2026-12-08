@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "view/camera.schema.json",
+  "title": "CameraMessage",
+  "description": "Both ways. From a client: look around, in degrees from the camera's placed view; either angle may come alone (one slider moved). From the server, to every client (after every camera message and after end-session): both angles, yaw wrapped into -180..180 and pitch kept to -75..100, rounded to 0.1. Not a design choice, so not undone. Extra fields from a client are ignored.",
+  "type": "object",
+  "properties": {
+    "type": { "const": "camera" },
+    "yaw": { "type": "number", "description": "Turn, degrees, right +. Any angle: the server wraps it (190 = -170)." },
+    "pitch": { "type": "number", "description": "Tilt, degrees, up +. The server keeps it to -75 (down) .. 100 (up)." }
+  },
+  "required": ["type"],
+  "anyOf": [
+    { "properties": { "yaw": true }, "required": ["yaw"] },
+    { "properties": { "pitch": true }, "required": ["pitch"] }
+  ]
+}
