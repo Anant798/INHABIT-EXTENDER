@@ -4,7 +4,7 @@ JSON Schemas (draft 2020-12) for every message and reply the control server, the
 Unreal exchange, plus the content files the server checks (`catalogue.json`). The prose description is
 [`docs/architecture/command-protocol.md`](../docs/architecture/command-protocol.md); the two must agree.
 
-- **One file per message, one folder per feature** of the control server (`catalogue/`, `health/`, later
+- **One file per message, one folder per feature** of the control server (`catalogue/`, `health/`, `room/`, later
   `room/`, `view/`, ...). Shared shapes go in `common/`.
 - **`$id` is the file's path from this folder** (`catalogue/catalogue.schema.json`); a `$ref` to another file
   uses that path.

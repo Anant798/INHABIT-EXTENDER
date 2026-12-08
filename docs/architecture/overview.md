@@ -67,8 +67,8 @@ One Windows PC with an NVIDIA RTX card runs everything:
 
 | Folder | What it is | Main files |
 |---|---|---|
-| `control-server/` | The hub: state, undo, catalogue, voice, plan moves, uploads, stream pass-through. Express 5 + `ws` on one port, being turned into a modular monolith (§9.2) | `src/app.ts` (builds the server), `src/core/` (config, logger, errors, HTTP helpers, Ajv validation, WebSocket hub), feature folders `src/catalogue/` (with `catalogue.json`) and `src/health/`, `src/server.ts` (the rest, mounted behind the features; being split up), `src/intent.ts` (voice rules), `src/voice.ts` (Whisper, Piper) |
-| `schema/` | The message contract: JSON Schemas, one file per message, one folder per feature; TS types generated into `control-server/src/generated/` | `README.md`, `catalogue/`, `health/`, `common/` |
+| `control-server/` | The hub: state, undo, catalogue, voice, plan moves, uploads, stream pass-through. Express 5 + `ws` on one port, being turned into a modular monolith (§9.2) | `src/app.ts` (builds the server), `src/core/` (config, logger, errors, HTTP helpers, Ajv validation, WebSocket hub, event bus), feature folders `src/catalogue/` (with `catalogue.json`), `src/health/` and `src/room/` (choices, undo, pairing, end-session), `src/server.ts` (the rest, mounted behind the features; being split up), `src/intent.ts` (voice rules), `src/voice.ts` (Whisper, Piper) |
+| `schema/` | The message contract: JSON Schemas, one file per message, one folder per feature; TS types generated into `control-server/src/generated/` | `README.md`, `catalogue/`, `health/`, `room/`, `common/` |
 | `tablet/` | The two web pages, served by the control server | `index.html` (phone), `tv.html` (TV), `assets/plan.js` (2D plan: maths + drawing; its maths also runs inside the server), `assets/model3d.js` (3D viewer, generated from `tools/viewer3d/`) |
 | `unreal/` | UE 5.7 project | `Source/CommandBusClient/` (C++ WebSocket client), `Scripts/build_level.py` (builds the level; `Content/` is never edited by hand) |
 | `tools/` | Setup, start/stop, packaging, Python helpers | `setup.ps1`, `start-demo.ps1`, `headtrack/head_track.py`, `floorplan/read_plan.py`, `viewer3d/` |
@@ -111,8 +111,9 @@ once on connect, then **one message per change** (`set`, `camera`, `layout`, `mo
 `POST /floorplan`, the pages and `/assets/*`, `/stream/*`.
 
 Every message and its rules: [`command-protocol.md`](command-protocol.md); the machine-checked contract is
-in `schema/` (so far the catalogue, the health reply and the error replies; the rest follow feature by
-feature). Change messages only in backwards-compatible ways (add a version, don't silently change shapes).
+in `schema/` (so far the catalogue, the health reply, the room's messages and the error replies; the rest
+follow feature by feature). Change messages only in backwards-compatible ways (add a version, don't
+silently change shapes).
 
 ## 7. Voice today
 
