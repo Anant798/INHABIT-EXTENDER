@@ -1,0 +1,29 @@
+// Builds the control server: the only place that constructs and wires things (rules §4.1). Express serves
+// HTTP; the WebSocket hub shares its server and port. Migrated features are mounted first; everything not yet
+// migrated still goes to the old handler in server.ts, mounted behind them (the strangler pattern).
+import * as http from "http";
+import express from "express";
+import { componentLogger } from "./core/logger";
+import { errorHandler } from "./core/errors";
+import { notFound } from "./core/http";
+import { createWsHub } from "./core/ws-hub";
+import { createLegacy, proxyStreamSocket } from "./server";
+
+export function createServer(): http.Server {
+  const hub = createWsHub();
+  const app = express();
+  // Replies stay as they were before Express: no X-Powered-By, no ETags, paths matched exactly.
+  app.disable("x-powered-by");
+  app.set("etag", false);
+  app.set("strict routing", true);
+  app.set("case sensitive routing", true);
+
+  app.use(createLegacy(hub)); // until it is empty (phase 8)
+  app.use(notFound);
+  app.use(errorHandler(componentLogger("http")));
+
+  const server = http.createServer(app);
+  hub.upgrade("/stream-ws", proxyStreamSocket); // the room's picture: Pixel Streaming's signalling
+  hub.attach(server);
+  return server;
+}

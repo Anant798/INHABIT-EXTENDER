@@ -2,7 +2,7 @@
 // check goes later, before anything starts.
 import { config } from "./core/config";
 import { componentLogger } from "./core/logger";
-import { createServer } from "./server";
+import { createServer } from "./app";
 import { sttAvailable, sttModel, ttsAvailable, warmUp } from "./voice";
 
 const log = componentLogger("server");
