@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "room/choices.schema.json",
+  "title": "Choices",
+  "description": "The visitor's choices: the GET /state reply, and the \"state\" field of the state message sent on connect. One option value per item chosen so far; an item never chosen (or undone back to never chosen) is absent and shows its first catalogue option.",
+  "type": "object",
+  "properties": {
+    "tap": { "type": "string" },
+    "commode": { "type": "string" },
+    "washbasin": { "type": "string" },
+    "showerhead": { "type": "string" },
+    "walltile": { "type": "string" },
+    "lighting": { "type": "string" },
+    "tapfinish": { "type": "string" },
+    "showerheadfinish": { "type": "string" },
+    "commodefinish": { "type": "string" },
+    "washbasinfinish": { "type": "string" },
+    "screenfinish": { "type": "string" }
+  },
+  "additionalProperties": false
+}

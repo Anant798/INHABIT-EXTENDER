@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "room/end-session.schema.json",
+  "title": "EndSessionMessage",
+  "description": "From a client (the TV page): end the visitor's session. Every item goes back to its first option, the undo history and open voice questions are forgotten, the camera, view, plan moves and room size are reset and head tracking turns off; every client then gets session-ended. Extra fields are ignored.",
+  "type": "object",
+  "properties": {
+    "type": { "const": "end-session" }
+  },
+  "required": ["type"]
+}

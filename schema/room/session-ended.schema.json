@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "room/session-ended.schema.json",
+  "title": "SessionEndedMessage",
+  "description": "From the server, to every client, last after an end-session (after a set for every item and the camera, view, layout, room and moves resets). Phones switch the microphone off and show \"Session ended\".",
+  "type": "object",
+  "properties": {
+    "type": { "const": "session-ended" }
+  },
+  "required": ["type"],
+  "additionalProperties": false
+}

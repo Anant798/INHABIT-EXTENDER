@@ -3,6 +3,7 @@
 // shapes the pages read ({"error": ...}) until they are versioned.
 import type { ErrorRequestHandler } from "express";
 import type { ErrorBody } from "../generated/common/error";
+import type { WsError } from "../generated/common/ws-error";
 import { reportError, type Logger } from "./logger";
 
 export type { ErrorBody };
@@ -33,6 +34,15 @@ export class Unprocessable extends HttpError {
 }
 export class ServiceUnavailable extends HttpError {
   constructor(message: string) { super(503, "SERVICE_UNAVAILABLE", message); }
+}
+
+// A WebSocket message the server won't act on. Thrown by a feature's message handler; the hub answers the
+// sender with {"type":"error","reason":...} (bad_command also echoes what was received) and nothing changes.
+export class MessageRefused extends Error {
+  constructor(readonly reason: Exclude<WsError["reason"], "bad_json">) {
+    super(`Message refused: ${reason}`);
+    this.name = "MessageRefused";
+  }
 }
 
 export function errorBody(err: unknown): { status: number; body: ErrorBody } {

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "room/undo.schema.json",
+  "title": "UndoMessage",
+  "description": "From a client: revert the last change for everyone (a pairing change reverts both items). With nothing to undo, the sender alone gets {\"type\":\"error\",\"reason\":\"nothing_to_undo\"}. Extra fields are ignored.",
+  "type": "object",
+  "properties": {
+    "type": { "const": "undo" }
+  },
+  "required": ["type"]
+}

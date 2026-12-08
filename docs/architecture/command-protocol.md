@@ -10,8 +10,10 @@ How it fits together: [`overview.md`](overview.md).
 shape or a meaning), and update this file in the same pull request. Messages are also described as JSON
 Schema in `schema/` (one file per message, one folder per feature; see `schema/README.md`); this file and
 the schemas must agree. Described so far: `GET /catalogue` (`schema/catalogue/`), `GET /health`
-(`schema/health/`), the WebSocket `error` reply and the new-style HTTP error body (`schema/common/`). The
-rest are added as their features move out of `server.ts`.
+(`schema/health/`), `set`, `undo`, `end-session`, `session-ended` and the `GET /state` reply
+(`schema/room/`), the WebSocket `error` reply and the new-style HTTP error body (`schema/common/`). The
+rest are added as their features move out of `server.ts`. The server checks each incoming message that has
+a schema before acting on it; one that doesn't match is answered `bad_command`, as before.
 
 ## Endpoints
 

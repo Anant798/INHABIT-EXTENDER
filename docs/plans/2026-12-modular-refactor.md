@@ -85,6 +85,15 @@
 | 2026-12-08 | `catalogue/` = `categories.ts` (pure rules), `catalogue.service.ts` (load + check), controller, routes, `index.ts`; `CATALOGUE` / `OPTIONS` stay module constants | Read-only content loaded once; `intent.ts` and `server.ts` use them at import. Room state becomes an object in phase 3 |
 | 2026-12-08 | `npm run build` clears `dist/` first | `tsc` never deletes old output: a moved test kept running from its stale copy |
 | 2026-12-08 | The boundary test also holds the old top-level files (`server.ts`, `intent.ts`, `voice.ts`) to the front-door rule, and skips its own file (its sample imports are strings) | — |
+| 2026-12-08 | Phase 3 branches from `refactor/express-core` (stacked), as phase 2 did from phase 1 | Phases 1 and 2 aren't merged yet |
+| 2026-12-08 | `core/events.ts`: each feature owns a typed bus (`createEventBus<M>()`); other features get only the listening side (`EventSource`). Listeners run synchronously in subscription order; a listener's error reaches the emitter | Fixed order keeps the broadcast order fixed; nothing is swallowed |
+| 2026-12-08 | Ajv at the hub: `hub.on(type, handler, schemaId)` checks each message before the handler; a mismatch answers `bad_command` with `received`. The schema is looked up at registration (a typo stops start-up). Handlers refuse by throwing `MessageRefused("bad_command" \| "nothing_to_undo")` (`core/errors`); other handler errors are not caught, as before | One place answers refused messages, like the HTTP error handler |
+| 2026-12-08 | Client message schemas (`set`, `undo`, `end-session`) leave `additionalProperties` open; server-only ones (`session-ended`, choices) close it. "The value is one of the item's options" stays in code (`RoomSession.isOption`) | Extra fields have always been ignored; options are catalogue content, not contract |
+| 2026-12-08 | `room/` = `pairing.ts` (pure; option names passed in), `room.service.ts` (`RoomSession`: choices + history, returns the set messages and the pairing note), `room.controller.ts` (runs the commands: broadcast + events; `RoomCommands` = `choices`, `set`, `undo`, `endSession` for voice), `room.routes.ts` (GET /state + the three messages), `room.events.ts`. The pairing caption (`voice` message with an empty transcript) is still sent by room | Layers as rules §4.1; voice keeps calling the same commands the WebSocket uses |
+| 2026-12-08 | Room events: `changed {categories}` after a set's or undo's `set` messages; `session-ended` between end-session's `set` messages and the `session-ended` message. `server.ts` listens: 3D moves on `changed`; on `session-ended` it resets voice questions, camera, view, layout, room size and head tracking and sends their messages | The rest of end-session belongs to features that arrive later |
+| 2026-12-08 | `RoomSession.set` throws on a value the item doesn't have (the voice path only ever passes catalogue values) | Fail loudly rather than store a value Unreal has no variant for |
+| 2026-12-08 | Accepted differences: on end-session the `headtrack` off message now comes after the eleven `set`s instead of before them (still before `camera` … `session-ended`; with the tracker running it was already sent later, when the process exits); `/state?x=1` answers 200 (was 404), as `/catalogue` did in phase 2. `HEAD /state` stays 404 | No page or Unreal depends on that order or sends a query |
+| 2026-12-08 | The Express middleware for HTTP bodies waits for the first migrated route with a body (`POST /voice`, phase 5) | GET /state has no body; groundwork comes with the feature that needs it, as `events.ts` did |
 
 ## Target structure
 
@@ -115,7 +124,7 @@ core/
   config.ts                (moved from src/config.ts; phase 2)
   logger.ts                (moved from src/logger.ts; phase 2)
   errors.ts                typed errors + the Express error handler (phase 2)
-  validate.ts              Ajv over schema/ (phase 2: files; phase 3: HTTP bodies and WebSocket messages)
+  validate.ts              Ajv over schema/ (phase 2: files; phase 3: WebSocket messages; HTTP bodies with the first route that has one)
   ws-hub.ts                connections, broadcast, routes each message type to the feature that registered it (phase 2)
   http.ts                  sendJson, size-limited readBody, strict router, empty 404 (phase 2)
   events.ts                the small typed event bus features use (phase 3)
@@ -175,7 +184,7 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 |---|---|---|---|
 | 1 | `refactor/foundations` | Groundwork only, no feature folders yet: `config.ts`, `logger.ts` (pino), `catalogue/` with options from the JSON; `console.*` replaced; `main.ts` | Done, awaiting review: **61 tests, 61 pass** (47 existing + 14 new), build clean |
 | 2 | `refactor/express-core` | Express 5 app (`app.ts`), `core/` (config, logger moved; errors, validation, WebSocket hub, events), `schema/` set-up with Ajv and generated types; **`catalogue/` and `health/` as the first complete features** (GET /catalogue, new GET /health); old handler mounted behind them; boundary test | Done, awaiting review: **92 tests, 92 pass** (61 before + 31 new), build clean, schema types current. `events.ts` moved to phase 3 |
-| 3 | `refactor/room` | **`room/`**: choices, undo, pairing, end-session; GET /state; `set`, `undo`, `end-session` messages and schemas; `core/events.ts`; Ajv checks at the route / hub | Not started |
+| 3 | `refactor/room` | **`room/`**: choices, undo, pairing, end-session; GET /state; `set`, `undo`, `end-session` messages and schemas; `core/events.ts`; Ajv checks at the route / hub | Done, awaiting review: **114 tests, 114 pass** (92 before + 22 new), build clean, schema types current. Body middleware moved to phase 5 |
 | 4 | `refactor/view-layout` | **`view/`** (camera, view) and **`layout/`** (layout, room, 3D moves; listens to room events) | Not started |
 | 5 | `refactor/voice` | **`voice/`**: POST /voice, dialogue memory, `speech/` (Whisper, Piper, ffmpeg), `intent/` (moved whole) | Not started |
 | 6 | `refactor/intent` | `voice/intent/` split into vocabulary, fuzzy, resolve, handle, addressed; `intent.test.ts` unchanged | Not started |
@@ -244,4 +253,27 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 - `server.ts` is 517 lines (was 580). Its catch-all handler body is still indented as when it sat inside `wss.on("connection")`; Prettier (phase 9) fixes that.
 - Git warns "LF will be replaced by CRLF" on every commit: `.gitattributes` comes in phase 9.
 
-**Next:** the owner reviews phase 1 and phase 2 together. Then phase 3, `refactor/room`, in a new chat.
+**Done:** Phase 3 (`refactor/room`, stacked on `refactor/express-core`):
+- `room/` is a complete feature: `RoomSession` (choices, undo history of 100), `pairing.ts`, controller, routes (`GET /state`; `set`, `undo`, `end-session` on the hub), events (`changed`, `session-ended`), `index.ts`.
+- `schema/room/`: `set`, `undo`, `end-session`, `session-ended`, `choices`; types in `src/generated/room/`. A test checks that `set`'s categories and `choices`' keys are exactly the catalogue's items.
+- `core/events.ts` (typed bus); `core/ws-hub.ts` checks registered types against their schema; `core/errors.ts` has `MessageRefused`; `core/validate.ts` has `schemaCheck()` (looked up once).
+- `app.ts` builds the room (`RoomSession` with the catalogue's options and names, the controller, the router) and passes `RoomCommands` and the room's events to `createLegacy(hub, roomCmd, roomEvents)`.
+- `server.ts` (472 lines, was 541) keeps no choices or history: the voice path uses `roomCmd.choices()`, `.set()`, `.undo()`; the undo reply text (`undoReply()`) stays with voice.
+
+**Phase 3 verified:**
+- `npm test`: 114 tests, 114 pass; `src/test.ts` unchanged.
+- `dist/main.js` on a spare port: `state` on connect; `set` broadcast; a bad value answered `bad_command` with `received`; `undo`, then `nothing_to_undo`; the Vox pairing (two `set`s and the caption); `GET /state`; `HEAD /state` and `/State` 404; `/health`, `/catalogue` 200; end-session sends the eleven `set`s, `headtrack`, `camera`, `view`, `layout`, `room`, `moves`, `session-ended`, and `/state` is `{}` after.
+- The ts-node path (`npm run dev`'s entry) serves `/state` and `/health`.
+
+**Phase 3 not verified:**
+- The demo smoke test with Unreal, a phone, voice and a plan move.
+- The old end-session order (headtrack before the `set`s) was read from the code, not captured from a running old build.
+
+**Notes for phase 4 (`view/`, `layout/`):**
+- Register `camera` and `view` (in `view/`), `layout` and `room` (in `layout/`) with `hub.on(type, handler, schemaId)` and schemas in `schema/view/` and `schema/layout/`; a bad value throws `MessageRefused("bad_command")`.
+- Both listen to the room's `session-ended` instead of `server.ts`. Subscription order is message order: today the listener sends `headtrack`, `camera`, `view`, `layout`, `room`, `moves`. Subscribe `view/` before `layout/` in `app.ts`; headtrack (still in `server.ts`, phase 7) and the voice questions keep their listener there.
+- `layout/` needs the choices for the 3D moves: `RoomCommands.choices()` through `../room` (layout → room). It takes over the `changed` listener (moves when a moved model changes).
+- The connect-time `state` message is still put together in `server.ts` from every feature's state. Decide in phase 4 or 8 how features contribute their part (e.g. each a connect hook, merged in one message: the message must stay one).
+- `server.ts`'s fallback still answers `bad_command` itself for unknown types.
+
+**Next:** the owner reviews phases 1–3 together. Then phase 4, `refactor/view-layout`, in a new chat.
