@@ -276,4 +276,8 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 - The connect-time `state` message is still put together in `server.ts` from every feature's state. Decide in phase 4 or 8 how features contribute their part (e.g. each a connect hook, merged in one message: the message must stay one).
 - `server.ts`'s fallback still answers `bad_command` itself for unknown types.
 
-**Next:** the owner reviews phases 1–3 together. Then phase 4, `refactor/view-layout`, in a new chat.
+**Phases 1–3 merged** into `main` (PRs #1–#3, merge commits), branches deleted.
+
+**Demo smoke test after the merge (2026-12-08, `main` at b1cfad7):** `tools/start-demo.ps1` with Unreal running and streaming; a script played the phone and TV over the WebSocket and `POST /voice`: tap B, "brass tap" as text, a Piper-spoken "change the lighting to daylight" through ffmpeg and Whisper, undo, a plan move of the commode, end-session. Every reply and broadcast was as expected, and Unreal's log shows each change applied (moves: 163 objects placed, 0 not found). Not covered: a real phone and looking at the picture on the TV. Note: a shell started before ffmpeg or `UE_ROOT` were installed doesn't see them; start the demo from a fresh window.
+
+**Next:** phase 4, `refactor/view-layout`, in a new chat.
