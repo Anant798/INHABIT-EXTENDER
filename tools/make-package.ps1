@@ -22,10 +22,11 @@ Copy-Tree $ue "$app\unreal"
 Copy-Tree "$root\control-server\dist" "$app\control-server\dist"
 Get-ChildItem "$app\control-server\dist" -Recurse -Filter '*test*' | Remove-Item  # tests stay at home
 Copy-Item "$root\control-server\package.json", "$root\control-server\package-lock.json" -Destination "$app\control-server"
-npm ci --omit=dev --no-audit --no-fund --prefix "$app\control-server"  # the server's runtime packages (ws, pino), from the lockfile
+npm ci --omit=dev --no-audit --no-fund --prefix "$app\control-server"  # the server's runtime packages (express, ws, pino, ajv), from the lockfile
 if ($LASTEXITCODE) { throw "npm ci failed ($LASTEXITCODE)" }
 New-Item -ItemType Directory -Force "$app\control-server\src\catalogue" | Out-Null
 Copy-Item "$root\control-server\src\catalogue\catalogue.json" -Destination "$app\control-server\src\catalogue"
+Copy-Tree "$root\schema" "$app\schema"  # the message contract: the server checks against it at start-up
 Copy-Tree "$root\tablet" "$app\tablet"
 Copy-Tree "$root\tools\models" "$app\tools\models"
 Copy-Tree "$root\tools\bin" "$app\tools\bin" @('tv-browser', '__pycache__')  # bin\python: the floor-plan reader's Python + torch
