@@ -8,6 +8,7 @@ import { errorHandler } from "./core/errors";
 import { notFound } from "./core/http";
 import { createWsHub } from "./core/ws-hub";
 import { CATALOGUE, catalogueRouter } from "./catalogue";
+import { appVersion, createHealthService, healthRouter } from "./health";
 import { createLegacy, proxyStreamSocket } from "./server";
 
 export function createServer(): http.Server {
@@ -19,6 +20,7 @@ export function createServer(): http.Server {
   app.set("strict routing", true);
   app.set("case sensitive routing", true);
 
+  app.use(healthRouter(createHealthService({ version: appVersion(), now: Date.now })));
   app.use(catalogueRouter(CATALOGUE));
   app.use(createLegacy(hub)); // until it is empty (phase 8)
   app.use(notFound);

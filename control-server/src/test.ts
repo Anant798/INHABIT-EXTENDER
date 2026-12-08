@@ -453,3 +453,13 @@ test("WebSocket: bad JSON is answered with bad_json to the sender, and the conne
   a.ws.send(JSON.stringify({ type: "view", mode: "plan" }));
   assert.deepEqual(await a.next(), { type: "view", mode: "plan" });
 });
+test("GET /health: the server is up, with its version", async (t) => {
+  const server = createServer().listen(0);
+  t.after(() => server.close());
+  const r = await fetch(`http://localhost:${(server.address() as { port: number }).port}/health`);
+  assert.equal(r.status, 200);
+  const body = (await r.json()) as { status: string; version: string; uptime: number };
+  assert.equal(body.status, "ok");
+  assert.match(body.version, /^\d+\.\d+\.\d+/);
+  assert.ok(Number.isInteger(body.uptime) && body.uptime >= 0);
+});
