@@ -14,7 +14,7 @@ import { randomUUID } from "crypto";
 import type { WebSocket } from "ws";
 import { handle, addressed, describe, Pending, Action } from "./intent";
 import { transcribe, speak, sttAvailable, ttsAvailable } from "./voice";
-import { CATALOGUE, CATEGORIES, OPTIONS, NAMES, optionName, type Category } from "./catalogue";
+import { CATEGORIES, OPTIONS, NAMES, optionName, type Category } from "./catalogue";
 import { config } from "./core/config";
 import { componentLogger, reportError } from "./core/logger";
 import { readBody, sendJson } from "./core/http";
@@ -432,7 +432,6 @@ export function createLegacy(hub: WsHub): (req: http.IncomingMessage, res: http.
 
   const handleHttp = (req: http.IncomingMessage, res: http.ServerResponse) => {
     if (req.method === "GET" && req.url === "/state") return sendJson(res, 200, state);
-    if (req.method === "GET" && req.url === "/catalogue") return sendJson(res, 200, CATALOGUE);
     if (req.method === "GET" && (req.url === "/" || req.url === "/index.html")) {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       return fs.createReadStream(TABLET_PAGE).pipe(res);
