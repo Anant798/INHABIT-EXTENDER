@@ -41,6 +41,10 @@
 | 2026-12-08 | Pages: **no build step**. Split into native ES modules (`<script type="module">`) and separate CSS files | Pages are small; edit and refresh, no tooling. A build step can be added later if they grow |
 | 2026-12-08 | `plan.js`: **keep the server loading it in a sandbox**, but split the maths into its own file; the server loads only the maths | Lowest risk; keeps 2D plan and 3D room in agreement; works without a build step |
 | 2026-12-08 | `tablet/assets/model3d.js` is generated (from `tools/viewer3d/`) and is **not** refactored by hand | Generated code is regenerated, never edited |
+| 2026-12-08 | Finish categories = names ending in `finish` (`isFinish()` in `catalogue/`), not a `kind` field | Leaves `catalogue.json` and `GET /catalogue` unchanged; a unit test pins the five finishes |
+| 2026-12-08 | Logs are JSON on stdout everywhere; readable only through `npm run dev` (piped to `pino-pretty`, a dev dependency) | Keeps the client package small; JSON is what a central server will collect |
+| 2026-12-08 | A bad env value (e.g. `PORT=abc`) now stops start-up instead of falling back to the default | Rulebook §0.4 / §6: fail loudly. Empty values still count as unset, as before |
+| 2026-12-08 | The client package installs the server's runtime packages with `npm ci --omit=dev` instead of copying `node_modules/ws` | pino brings its own dependencies; the lockfile is the single list |
 
 ## Target structure
 
@@ -95,7 +99,7 @@ assets/plan/           plan-core.js (maths: geometry, layout, moves3d, resize, d
 
 | # | Branch | Work | Status |
 |---|---|---|---|
-| 1 | `refactor/foundations` | `config.ts`, `logger.ts` (pino), `catalogue/` with options from the JSON; replace `console.*`; `main.ts` | Not started |
+| 1 | `refactor/foundations` | `config.ts`, `logger.ts` (pino), `catalogue/` with options from the JSON; replace `console.*`; `main.ts` | Done, awaiting review: **61 tests, 61 pass** (47 existing + 14 new), build clean |
 | 2 | `refactor/protocol` | `protocol/` types and validators + unit tests | Not started |
 | 3 | `refactor/room-session` | `room/` (state, undo, pairing, end-session) as pure code + unit tests | Not started |
 | 4 | `refactor/services` | `voice/`, `headtrack/`, `floorplan/`, `layout/`, stream proxy, static files | Not started |
@@ -118,11 +122,15 @@ assets/plan/           plan-core.js (maths: geometry, layout, moves3d, resize, d
 
 ## Open questions (to settle when the phase starts)
 
-- **Phase 1:** `OPTIONS` derived from the JSON breaks `intent.ts`'s check that tells finishes from models (it compares list identity). Plan: mark finish categories explicitly (by name ending in `finish`, or a `kind` field in the catalogue). Decide then.
 - **Phase 9:** Python test runner: stdlib `unittest` (nothing to install) or `pytest`. Recommendation: `unittest` for now, since the tools use an embedded Python from `tools/bin/`.
 - **Phase 10:** Can the owner build the Unreal project and rebuild the level after the change, to verify it?
 
 ## Handoff
 
-**Done:** plan written; baseline recorded.
-**Next:** phase 1, `refactor/foundations`.
+**Done:** plan written; baseline recorded. Phase 1 (`refactor/foundations`): `src/config.ts`, `src/logger.ts` (`componentLogger()`, `reportError()`), `src/catalogue/` (with `catalogue.json`), `src/main.ts` as the entry (`dist/main.js`). No `process.env` outside `config.ts`, no `console.*` in `src/`. `npm test` now runs `"dist/**/*test.js"`, so tests in sub-folders count.
+
+**Phase 1 not verified:** the demo smoke test (phone, voice, undo, plan move) and `tools/make-package.ps1` end to end (needs the cooked Unreal build). Checked instead: the server starts from `dist/main.js`, serves `/`, `/state`, `/catalogue`; `PORT=abc` exits 1; the package's `npm ci --omit=dev` step works in a temp folder.
+
+**Notes for later phases:** `server.ts` is 580 lines (was 591), `intent.ts` 379 (was 424). `server.ts` still holds component loggers for `layout`, `headtrack`, `voice` and `floorplan`; they move with their code in phase 4. All logs go to stdout now (warnings used to go to stderr, so the package's `server-errors.log` only gets crashes).
+
+**Next:** phase 2, `refactor/protocol`, after phase 1 is reviewed and merged.
