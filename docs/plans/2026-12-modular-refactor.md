@@ -329,8 +329,9 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 - The new build (`dist/main.js`) and phase 4's build (from a worktree), side by side on spare ports with the real Whisper, Piper and ffmpeg, got the same script: text, question and answer per session, undo, ambient chat, `bad_json`, `text_required`, `empty_audio`, a Piper-spoken WAV ("change the lighting to daylight" → lighting Daylight through ffmpeg and Whisper), junk audio (422 with ffmpeg's message), an 11 MB upload (both reset the connection mid-upload, as `readBody` always did), `GET /voice` 404. The outputs were identical except the two accepted differences (`null` body, `?x=1`).
 - The ts-node path answers `POST /voice`.
 
-**Phase 5 not verified:**
-- The demo smoke test with Unreal, a real phone and its always-on microphone.
+**Phase 5 demo smoke test (2026-12-09, `refactor/voice` at a60e9c7):** `tools/start-demo.ps1` with Unreal streaming. A script played a phone over the WebSocket and `POST /voice` (tap B, "brass tap" as text, a Piper-spoken "change the lighting to daylight" through ffmpeg and Whisper, a "which one?" question answered, ambient chat ignored, voice undo, phone undo, a plan move of the commode, end-session). Every reply and broadcast was as expected, and Unreal's log shows each change applied (moves: 163 placed, 0 not found). Then the owner used a real phone and the TV: everything worked.
+
+**Finding (not from this phase): Unreal died after about 12 minutes**, and the pages showed "no streamers available". Its log stops mid-session with no crash report. At the same time Windows logged a low virtual memory event: UnrealEditor.exe was using 50.7 GB, WSL/Docker (`vmmem`) 11.6 GB and an unrelated Python 3.4 GB, against a 73.4 GB limit (64 GB RAM + a 9.5 GB page file). The control server, the signalling server and the tunnel kept running. Still open: whether Unreal's memory grows during a session (a leak, e.g. per variant change or per stream viewer) or is that high from the start. Next run: log its memory over a session.
 
 **Notes for phase 6 (`voice/intent/` split):**
 - `intent.ts` (335 lines) and `intent.test.ts` now sit in `voice/intent/`; only `voice.service.ts` imports them (`handle`, `addressed`, `describe`, `Pending`). Keep `intent.test.ts` unchanged while splitting.
