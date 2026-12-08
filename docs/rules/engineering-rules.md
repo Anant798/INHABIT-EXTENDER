@@ -203,7 +203,7 @@ feature map for Inhabit is in the overview (§9.2).
 
 ## 6. Configuration and secrets
 
-- **Config comes from environment variables, read only in `core/config`** (today `src/config.ts`): every
+- **Config comes from environment variables, read only in `core/config`** (`control-server/src/core/config.ts`): every
   variable declared with its type and default; a bad value **stops start-up** with a message naming it.
   No `process.env` / `os.environ` anywhere else.
 - **No hardcoded site specifics:** ports, paths, hostnames, room sizes and credentials come from config.

@@ -28,8 +28,8 @@ export class ConfigError extends Error {}
 
 type Env = Record<string, string | undefined>;
 
-// The repository's tools/ folder, from control-server/dist (compiled) or control-server/src (ts-node).
-const DEFAULT_TOOLS = path.join(__dirname, "..", "..", "tools");
+// The repository's tools/ folder, from control-server/dist/core (compiled) or control-server/src/core (ts-node).
+const DEFAULT_TOOLS = path.join(__dirname, "..", "..", "..", "tools");
 
 export function loadConfig(env: Env = process.env): Config {
   const problems: string[] = [];

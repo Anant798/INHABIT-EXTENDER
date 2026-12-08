@@ -14,8 +14,8 @@ import { WebSocketServer, WebSocket } from "ws";
 import { handle, addressed, describe, Pending, Action } from "./intent";
 import { transcribe, speak, sttAvailable, ttsAvailable } from "./voice";
 import { CATALOGUE, CATEGORIES, OPTIONS, NAMES, optionName, type Category } from "./catalogue";
-import { config } from "./config";
-import { componentLogger, reportError } from "./logger";
+import { config } from "./core/config";
+import { componentLogger, reportError } from "./core/logger";
 
 const layoutLog = componentLogger("layout");
 const headtrackLog = componentLogger("headtrack");
