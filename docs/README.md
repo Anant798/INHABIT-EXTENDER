@@ -1,15 +1,34 @@
 # Docs
 
-The full team brief (scope, specs, timeline, owners, acceptance checklist) lives in the
-project's shared doc, not in this repo:
-https://claude.ai/artifact/L2ERUewwvti8AzPpzXzVbL
+Start here. Which document answers which question, and where new documents go.
 
-This repo is the code and assets that doc describes.
+## For the team: getting started
 
-In this folder:
+1. Read [`../README.md`](../README.md): what the prototype does, how to set up a PC and run the demo.
+2. Read [`architecture/overview.md`](architecture/overview.md): how the pieces fit, the target
+   architecture, what's planned.
+3. Before changing code, read [`rules/engineering-rules.md`](rules/engineering-rules.md) and
+   [`../CLAUDE.md`](../CLAUDE.md) (its hard rules apply to people too).
+4. Check [`plans/`](plans/) for work in progress before starting something new.
 
-- `architecture/command-protocol.md`: the JSON messages between the phone, the TV, Unreal and the control server.
-- `rules/engineering-rules.md`: general engineering rules (`CLAUDE.md` adds the Inhabit-specific ones).
-- `plans/`: work plans with progress and decisions, e.g. `plans/2026-12-modular-refactor.md` (tech stack, target structure, differences from the original design).
+The full team brief (scope, specs, timeline, owners, acceptance checklist) lives in the project's shared
+doc: https://claude.ai/artifact/L2ERUewwvti8AzPpzXzVbL. A PDF/Word copy is in this folder
+(`inhabit-team-brief.pdf`, `.docx`).
 
-The original design plan is `docs/architecture/overview.md`. Where the code differs from it, the code is the source of truth.
+## Index
+
+| Folder / file | What it is | Kind |
+|---|---|---|
+| `architecture/overview.md` | How Inhabit works today, the target, planned and future scope | Living: updated with every architecture change |
+| `architecture/command-protocol.md` | Every message between the phone, TV, Unreal and the control server | Living: the contract |
+| `architecture/deployment-proposal.md` | How Inhabit could run at many client sites (edge + control plane, security, roadmap) | Proposal: direction only, not being built |
+| `rules/engineering-rules.md` | How code is written and changed here, plus known gaps | Living |
+| `plans/` | Dated work plans: progress, decisions, handoff | Status |
+| `costing-brief.md`, `*.html`, `*.jpg`, `*.png`, `*.pdf`, `moods/`, `variants/`, `sample-plans/` | Client sheets, costing, mood and variant images, sample floor plans | Reference material |
+
+## Where new documents go
+
+- How something works or should work → `architecture/` (and link it from `overview.md`).
+- A rule for writing code → a section in `rules/engineering-rules.md`, not a new file.
+- A piece of work with steps and progress → `plans/YYYY-MM-<topic>.md`.
+- Hard rules every chat must see → `../CLAUDE.md`, kept short.
