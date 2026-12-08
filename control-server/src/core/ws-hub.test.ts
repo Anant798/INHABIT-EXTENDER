@@ -4,6 +4,8 @@ import * as http from "http";
 import type { AddressInfo } from "net";
 import WebSocket from "ws";
 import { createWsHub, type WsHub } from "./ws-hub";
+import { MessageRefused } from "./errors";
+import type { WsError } from "../generated/common/ws-error";
 
 // A hub on a real HTTP server (random port), with a client that queues every message it gets.
 async function setup(t: test.TestContext, wire: (hub: WsHub) => void = () => {}) {
@@ -94,6 +96,40 @@ test("ws-hub: one handler per type", () => {
   const hub = createWsHub();
   hub.on("set", () => {});
   assert.throws(() => hub.on("set", () => {}), /already has a handler/);
+});
+
+// Any schema in schema/ will do: the WebSocket error reply is one, with "type" fixed to "error".
+const SAMPLE_SCHEMA = "common/ws-error.schema.json";
+
+test("ws-hub: with a schema, only matching messages reach the handler; the rest are answered bad_command", async (t) => {
+  const seen: unknown[] = [];
+  const { connect } = await setup(t, (hub) =>
+    hub.on<WsError>("error", (ws, msg) => { seen.push(msg); hub.send(ws, { type: "ok", reason: msg.reason }); }, SAMPLE_SCHEMA));
+  const a = await connect();
+  a.ws.send(JSON.stringify({ type: "error", reason: "nope", extra: 1 }));
+  assert.deepEqual(await a.next(), { type: "error", reason: "bad_command", received: { type: "error", reason: "nope", extra: 1 } });
+  a.ws.send(JSON.stringify({ type: "error", reason: "bad_json" }));
+  assert.deepEqual(await a.next(), { type: "ok", reason: "bad_json" });
+  assert.deepEqual(seen, [{ type: "error", reason: "bad_json" }]);
+});
+
+test("ws-hub: a schema id that doesn't exist fails when registering, not on the first message", () => {
+  assert.throws(() => createWsHub().on("x", () => {}, "nope/nope.schema.json"), /No schema "nope\/nope\.schema\.json"/);
+});
+
+test("ws-hub: a handler refuses with MessageRefused: the sender gets the reason (bad_command echoes the message)", async (t) => {
+  const { connect } = await setup(t, (hub) => {
+    hub.on("undo", () => { throw new MessageRefused("nothing_to_undo"); });
+    hub.on("set", () => { throw new MessageRefused("bad_command"); });
+  });
+  const a = await connect();
+  const b = await connect();
+  a.ws.send(JSON.stringify({ type: "undo" }));
+  assert.deepEqual(await a.next(), { type: "error", reason: "nothing_to_undo" });
+  a.ws.send(JSON.stringify({ type: "set", value: "Z" }));
+  assert.deepEqual(await a.next(), { type: "error", reason: "bad_command", received: { type: "set", value: "Z" } });
+  b.ws.send(JSON.stringify({ type: "undo" })); // b got nothing of a's: its first message is its own error
+  assert.deepEqual(await b.next(), { type: "error", reason: "nothing_to_undo" });
 });
 
 test("ws-hub: upgrades under a registered path go to its handler, not the hub", async (t) => {

@@ -1,7 +1,7 @@
 // Checks data against the shared message contract in schema/ (rules §5): JSON Schema draft 2020-12, with Ajv.
 // Every *.schema.json under schema/ is loaded once, by its $id (its path there, e.g.
-// "catalogue/catalogue.schema.json"). Used for files read from disk now; HTTP bodies and WebSocket messages
-// are checked the same way as their features move (phase 3 onwards).
+// "catalogue/catalogue.schema.json"). Used for files read from disk and for WebSocket messages (the hub checks
+// each registered type against its schema); HTTP bodies are checked the same way once a migrated route has one.
 import * as fs from "fs";
 import * as path from "path";
 import Ajv2020, { type ErrorObject } from "ajv/dist/2020";
@@ -44,12 +44,19 @@ const describe = (e: ErrorObject) =>
     ? `${e.instancePath || "(top)"} has unknown "${(e.params as { additionalProperty: string }).additionalProperty}"`
     : `${e.instancePath || "(top)"} ${e.message ?? "is invalid"}`;
 
-// Returns data typed as T when it matches the schema; throws SchemaError naming every problem otherwise.
-// `what` says what was checked, for the message ("catalogue.json").
-export function validate<T>(schemaId: string, data: unknown, what: string): T {
+// A checker for one schema, looked up now, so a wrong id fails at start-up rather than on the first message.
+// The checker returns data typed as T when it matches; throws SchemaError naming every problem otherwise.
+// `what` says what was checked, for the message ("catalogue.json", "a set message").
+export function schemaCheck<T>(schemaId: string, what: string): (data: unknown) => T {
   shared ??= createAjv();
   const check = shared.getSchema(schemaId);
   if (!check) throw new Error(`No schema "${schemaId}" in ${SCHEMA_DIR}`);
-  if (!check(data)) throw new SchemaError((check.errors ?? []).map(describe), what);
-  return data as T;
+  return (data) => {
+    if (!check(data)) throw new SchemaError((check.errors ?? []).map(describe), what);
+    return data as T;
+  };
+}
+
+export function validate<T>(schemaId: string, data: unknown, what: string): T {
+  return schemaCheck<T>(schemaId, what)(data);
 }
