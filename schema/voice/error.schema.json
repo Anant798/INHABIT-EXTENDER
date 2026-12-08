@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "voice/error.schema.json",
+  "title": "VoiceError",
+  "description": "The error replies of POST /voice, kept from before the refactor (the pages read them; newer routes use common/error.schema.json). 400 bad_json, text_required, empty_audio; 413 too_large; 422 transcription_failed; 503 whisper_not_installed; 500 internal.",
+  "type": "object",
+  "properties": {
+    "error": {
+      "enum": ["bad_json", "text_required", "empty_audio", "too_large", "transcription_failed", "whisper_not_installed", "internal"]
+    },
+    "detail": { "type": "string", "description": "transcription_failed: why the speech tools failed." },
+    "fix": { "type": "string", "description": "whisper_not_installed: what to run." }
+  },
+  "required": ["error"],
+  "additionalProperties": false
+}

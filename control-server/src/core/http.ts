@@ -1,8 +1,8 @@
 // HTTP helpers every feature may use. Replies are written exactly as the server wrote them before Express
 // (same status, headers and bytes), so the pages and Unreal can't tell the difference.
 import type { IncomingMessage, ServerResponse } from "http";
-import { Router } from "express";
-import { PayloadTooLarge } from "./errors";
+import { Router, type RequestHandler } from "express";
+import { PayloadTooLarge, oldReply } from "./errors";
 
 export const MAX_BODY = 10 * 1024 * 1024; // 10 MB: a minute of compressed audio is far less
 
@@ -37,4 +37,19 @@ export function readBody(req: IncomingMessage, limit = MAX_BODY): Promise<Buffer
     req.on("end", () => resolve(Buffer.concat(chunks)));
     req.on("error", reject);
   });
+}
+
+// Middleware for a route that takes a body: reads it whole, whatever its type, into req.body as a Buffer; the
+// route checks it next. Past the limit: PayloadTooLarge, answered with `tooLarge` when the route had its own
+// reply for that before Express.
+export function rawBody(options: { limit?: number; tooLarge?: Record<string, unknown> } = {}): RequestHandler {
+  return (req, _res, next) => {
+    readBody(req, options.limit).then(
+      (body) => {
+        req.body = body;
+        next();
+      },
+      (err: unknown) => next(err instanceof PayloadTooLarge && options.tooLarge ? oldReply(err, options.tooLarge) : err),
+    );
+  };
 }

@@ -5,7 +5,7 @@ Unreal exchange, plus the content files the server checks (`catalogue.json`). Th
 [`docs/architecture/command-protocol.md`](../docs/architecture/command-protocol.md); the two must agree.
 
 - **One file per message, one folder per feature** of the control server (`catalogue/`, `health/`, `room/`, `view/`,
-  `layout/`, later `voice/`, ...). Shared shapes go in `common/`.
+  `layout/`, `voice/`, later `headtrack/`, ...). Shared shapes go in `common/`.
 - **`$id` is the file's path from this folder** (`catalogue/catalogue.schema.json`); a `$ref` to another file
   uses that path.
 - **`title` names the generated type** (`Catalogue`, `ErrorBody`).

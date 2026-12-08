@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as http from "http";
 import type { AddressInfo } from "net";
-import { readBody, sendJson, notFound } from "./http";
+import type express from "express";
+import { rawBody, readBody, sendJson, notFound } from "./http";
 import { PayloadTooLarge } from "./errors";
 
 // A real server on a random port with one handler, closed after the test.
@@ -41,4 +42,20 @@ test("readBody: the whole body under the limit; PayloadTooLarge past it", async 
   await fetch(base, { method: "POST", body: "0123456789" });
   await fetch(base, { method: "POST", body: "01234567890" }).catch(() => undefined); // the server may cut it off
   assert.deepEqual(results, [10, "too_large"]);
+});
+
+test("rawBody: the body as a Buffer in req.body, whatever its type; past the limit the route's old reply", async (t) => {
+  const seen: unknown[] = [];
+  const middleware = rawBody({ limit: 10, tooLarge: { error: "too_large" } });
+  const base = await serve(t, (req, res) => {
+    middleware(req as express.Request, res as express.Response, (err?: unknown) => {
+      seen.push(err === undefined ? (req as express.Request).body : err);
+      res.end();
+    });
+  });
+  await fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: "0123456789" });
+  await fetch(base, { method: "POST", body: "01234567890" }).catch(() => undefined); // the server may cut it off
+  assert.deepEqual(seen[0], Buffer.from("0123456789"));
+  assert.ok(seen[1] instanceof PayloadTooLarge);
+  assert.deepEqual(seen[1].reply, { error: "too_large" });
 });
