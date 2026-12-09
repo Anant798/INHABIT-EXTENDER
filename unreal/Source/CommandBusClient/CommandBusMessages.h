@@ -23,6 +23,14 @@ struct FCommandBusCamera
 	TOptional<double> Pitch; // tilt, up +
 };
 
+// schema/fixtures/angle.schema.json (and the state message's angle): the shower head's angle, degrees from how it was
+// placed. Either may come alone.
+struct FCommandBusAngle
+{
+	TOptional<double> Pitch; // tilt, up +
+	TOptional<double> Yaw; // swivel about the vertical
+};
+
 // schema/headtrack/head.schema.json: cm of real head movement from the starting pose. bLost: no face, keep the view.
 struct FCommandBusHead
 {
@@ -62,6 +70,7 @@ struct FCommandBusState
 	TOptional<TArray<FCommandBusMove>> Moves;
 	TOptional<bool> Water; // the shower running
 	TOptional<bool> Tap; // the basin tap running
+	TOptional<FCommandBusAngle> Angle; // the shower head's angle
 	TArray<FCommandBusSet> Choices; // schema/room/choices.schema.json: item -> option, in the message's order
 };
 
@@ -77,6 +86,7 @@ enum class ECommandBusMessageType : uint8
 	State,
 	Water, // schema/fixtures/water.schema.json: the shower on or off (bOn)
 	Tap, // schema/fixtures/tap.schema.json: the basin tap on or off (bOn)
+	Angle, // schema/fixtures/angle.schema.json: the shower head's angle
 };
 
 // One message; only the member named by Type is filled in.
@@ -89,6 +99,7 @@ struct FCommandBusMessage
 	FCommandBusLayout Layout;
 	TArray<FCommandBusMove> Moves;
 	FCommandBusState State;
+	FCommandBusAngle Angle;
 	bool bOn = false; // Water, Tap: running (missing or not a boolean: off)
 };
 

@@ -1,11 +1,12 @@
 // Connects to the control server (control-server/, protocol in docs/architecture/command-protocol.md, messages in
 // schema/) and applies what it says: every {"type":"set"} to the level's Variant Sets, every {"type":"moves"} to the
-// objects moved on the floor plan, water and tap to the running water, and camera, layout and head to the TV camera. Voice and the tablet page both send
-// through the server; this component is the one place Unreal listens.
+// objects moved on the floor plan, water and tap to the running water, angle to the shower heads, and camera, layout and
+// head to the TV camera. Voice and the tablet page both send through the server; this component is the one place Unreal
+// listens.
 //   CommandBusConnection  the WebSocket (and the GET /state backup)
 //   CommandBusMessages    parsing into structs that mirror schema/
-//   CommandBusVariants, CommandBusMoves, CommandBusWater, CommandBusView   applying them
-//   CommandBusActors      the level's actors by name, for the moves and the water
+//   CommandBusVariants, CommandBusMoves, CommandBusWater, CommandBusShowerHead, CommandBusView   applying them
+//   CommandBusActors      the level's actors by name and where they were placed, for the moves, the water and the heads
 #pragma once
 
 #include "CoreMinimal.h"
@@ -14,6 +15,7 @@
 #include "CommandBusActors.h"
 #include "CommandBusConnection.h"
 #include "CommandBusMoves.h"
+#include "CommandBusShowerHead.h"
 #include "CommandBusView.h"
 #include "CommandBusWater.h"
 #include "CommandBusClient.generated.h"
@@ -53,6 +55,7 @@ private:
 	FCommandBusActors Actors;
 	FCommandBusMover Mover;
 	FCommandBusWater Water;
+	FCommandBusShowerHead ShowerHead;
 	FCommandBusView View;
 	TOptional<FRotator> BaseRotation; // the camera's pose as placed in the level
 	TOptional<FVector> BaseLocation;

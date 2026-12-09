@@ -22,7 +22,9 @@ void FCommandBusMover::Apply(UWorld* World, FCommandBusActors& Actors, const TAr
 			if (AActor* Actor = Actors.Find(World, Name))
 			{
 				const FTransform* Built = Actors.BuiltPose(Actor);
-				Actor->SetActorTransform(Built ? *Built * Placement : Placement); // built pose first, then the move
+				const FTransform Pose = Built ? *Built * Placement : Placement; // built pose first, then the move
+				Actors.Place(Actor, Pose);
+				Actor->SetActorTransform(Pose);
 				++Placed;
 			}
 			else

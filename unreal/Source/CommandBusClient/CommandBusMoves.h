@@ -14,6 +14,7 @@ COMMANDBUSCLIENT_API FTransform CommandBusPlacement(const FCommandBusMove& Move)
 class COMMANDBUSCLIENT_API FCommandBusMover
 {
 public:
-	// Places every object named in Moves, on top of where it was built, and logs how many were placed and not found.
+	// Places every object named in Moves, on top of where it was built (and tells Actors), and logs how many were placed
+	// and not found. A shower head's angle is lost: the caller aims the heads again.
 	void Apply(UWorld* World, FCommandBusActors& Actors, const TArray<FCommandBusMove>& Moves);
 };

@@ -20,6 +20,21 @@ namespace
 		return Camera;
 	}
 
+	FCommandBusAngle ReadAngle(const FJsonObject& Json)
+	{
+		FCommandBusAngle Angle;
+		double Value;
+		if (Json.TryGetNumberField(TEXT("pitch"), Value))
+		{
+			Angle.Pitch = Value;
+		}
+		if (Json.TryGetNumberField(TEXT("yaw"), Value))
+		{
+			Angle.Yaw = Value;
+		}
+		return Angle;
+	}
+
 	FCommandBusLayout ReadLayout(const FJsonObject& Json)
 	{
 		FCommandBusLayout Layout;
@@ -101,6 +116,11 @@ namespace
 		{
 			State.Tap = bOn;
 		}
+		const TSharedPtr<FJsonObject>* Angle;
+		if (Json.TryGetObjectField(TEXT("angle"), Angle))
+		{
+			State.Angle = ReadAngle(**Angle);
+		}
 		const TSharedPtr<FJsonObject>* Choices;
 		if (Json.TryGetObjectField(TEXT("state"), Choices))
 		{
@@ -171,6 +191,11 @@ FCommandBusMessage ParseCommandBusMessage(const FString& Text)
 	{
 		Message.Type = Type == TEXT("water") ? ECommandBusMessageType::Water : ECommandBusMessageType::Tap;
 		Json->TryGetBoolField(TEXT("on"), Message.bOn);
+	}
+	else if (Type == TEXT("angle"))
+	{
+		Message.Type = ECommandBusMessageType::Angle;
+		Message.Angle = ReadAngle(*Json);
 	}
 	else if (Type == TEXT("state"))
 	{

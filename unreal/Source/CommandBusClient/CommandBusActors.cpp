@@ -37,3 +37,16 @@ const FTransform* FCommandBusActors::BuiltPose(AActor* Actor) const
 {
 	return Built.Find(Actor);
 }
+
+FTransform FCommandBusActors::PlacedPose(AActor* Actor) const
+{
+	if (const FTransform* Put = Placed.Find(Actor))
+	{
+		return *Put;
+	}
+	if (const FTransform* Was = Built.Find(Actor))
+	{
+		return *Was;
+	}
+	return Actor ? Actor->GetActorTransform() : FTransform::Identity;
+}

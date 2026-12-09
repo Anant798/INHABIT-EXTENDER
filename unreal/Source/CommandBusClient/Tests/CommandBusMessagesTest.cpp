@@ -121,6 +121,19 @@ bool FCommandBusParseWaterTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCommandBusParseAngleTest, "Inhabit.CommandBus.Messages.Angle", Flags)
+bool FCommandBusParseAngleTest::RunTest(const FString&)
+{
+	const FCommandBusMessage M = ParseCommandBusMessage(TEXT(R"({"type":"angle","pitch":12.5,"yaw":-30})"));
+	TestTrue(TEXT("an angle"), M.Type == EType::Angle);
+	TestEqual(TEXT("pitch"), M.Angle.Pitch.Get(0), 12.5);
+	TestEqual(TEXT("yaw"), M.Angle.Yaw.Get(0), -30.0);
+	const FCommandBusMessage Alone = ParseCommandBusMessage(TEXT(R"({"type":"angle","yaw":5})"));
+	TestFalse(TEXT("pitch didn't come"), Alone.Angle.Pitch.IsSet());
+	TestFalse(TEXT("text for a pitch: didn't come"), ParseCommandBusMessage(TEXT(R"({"type":"angle","pitch":"up"})")).Angle.Pitch.IsSet());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCommandBusParseStateTest, "Inhabit.CommandBus.Messages.State", Flags)
 bool FCommandBusParseStateTest::RunTest(const FString&)
 {
@@ -128,7 +141,7 @@ bool FCommandBusParseStateTest::RunTest(const FString&)
 	const FCommandBusMessage M = ParseCommandBusMessage(TEXT(R"({"type":"state",
 		"state":{"tap":"B","lighting":"Daylight","bad":{},"none":null},
 		"camera":{"yaw":10,"pitch":-5},"view":"3d","layout":{"camera":{"dx":100,"dy":0}},"room":null,"headtrack":false,"water":true,"tap":false,
-		"moves":[{"objects":["SM_Commode_A"],"x":1,"y":2,"yaw":0,"sx":1,"sy":1}]})"));
+		"angle":{"pitch":-10,"yaw":20},"moves":[{"objects":["SM_Commode_A"],"x":1,"y":2,"yaw":0,"sx":1,"sy":1}]})"));
 	TestTrue(TEXT("a state"), M.Type == EType::State);
 	const FCommandBusState& S = M.State;
 	TestEqual(TEXT("camera yaw"), S.Camera.IsSet() ? S.Camera->Yaw.Get(0) : -1.0, 10.0);
@@ -136,6 +149,7 @@ bool FCommandBusParseStateTest::RunTest(const FString&)
 	TestEqual(TEXT("moves"), S.Moves.IsSet() ? S.Moves->Num() : -1, 1);
 	TestTrue(TEXT("the shower running"), S.Water.Get(false));
 	TestTrue(TEXT("the tap not"), S.Tap.IsSet() && !S.Tap.GetValue());
+	TestEqual(TEXT("the head's swivel"), S.Angle.IsSet() ? S.Angle->Yaw.Get(0) : -1.0, 20.0);
 	if (TestEqual(TEXT("text choices only: an object or null is left out"), S.Choices.Num(), 2))
 	{
 		TestEqual(TEXT("first choice"), S.Choices[0].Category + TEXT("=") + S.Choices[0].Value, FString(TEXT("tap=B")));
@@ -148,6 +162,7 @@ bool FCommandBusParseStateTest::RunTest(const FString&)
 	TestFalse(TEXT("no layout"), Http.State.Layout.IsSet());
 	TestFalse(TEXT("no moves"), Http.State.Moves.IsSet());
 	TestFalse(TEXT("the water left as it is"), Http.State.Water.IsSet() || Http.State.Tap.IsSet());
+	TestFalse(TEXT("the head left as it is"), Http.State.Angle.IsSet());
 	TestEqual(TEXT("the choice"), Http.State.Choices.Num(), 1);
 	return true;
 }
