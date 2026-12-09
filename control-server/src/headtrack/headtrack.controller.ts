@@ -8,7 +8,9 @@ import type { HeadTracker } from "./headtrack.service";
 export type HeadtrackController = ReturnType<typeof headtrackController>;
 
 export function headtrackController(tracker: HeadTracker<WebSocket>, hub: Pick<WsHub, "broadcast">) {
-  const tell = (msg: HeadtrackMessage | null) => { if (msg) hub.broadcast(msg); };
+  const tell = (msg: HeadtrackMessage | null) => {
+    if (msg) hub.broadcast(msg);
+  };
 
   return {
     /** Head tracking's part of the state a screen gets when it connects. */

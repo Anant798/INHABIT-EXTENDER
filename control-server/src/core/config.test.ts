@@ -19,11 +19,18 @@ test("config: defaults when nothing is set", () => {
 
 test("config: every variable overrides its default; tool paths follow INHABIT_TOOLS", () => {
   const c = loadConfig({
-    PORT: "9000", STREAM_PORT: "9001", INHABIT_TOOLS: "/opt/tools", WHISPER_BIN: "/w", WHISPER_MODEL: "/m",
-    FFMPEG_BIN: "/ff", LOG_LEVEL: "debug",
+    PORT: "9000",
+    STREAM_PORT: "9001",
+    INHABIT_TOOLS: "/opt/tools",
+    WHISPER_BIN: "/w",
+    WHISPER_MODEL: "/m",
+    FFMPEG_BIN: "/ff",
+    LOG_LEVEL: "debug",
   });
-  assert.deepEqual([c.port, c.streamPort, c.toolsDir, c.whisperBin, c.whisperModel, c.ffmpegBin, c.logLevel],
-    [9000, 9001, "/opt/tools", "/w", "/m", "/ff", "debug"]);
+  assert.deepEqual(
+    [c.port, c.streamPort, c.toolsDir, c.whisperBin, c.whisperModel, c.ffmpegBin, c.logLevel],
+    [9000, 9001, "/opt/tools", "/w", "/m", "/ff", "debug"],
+  );
   assert.equal(c.python, path.join("/opt/tools", "bin", "python", "python.exe"));
   assert.equal(loadConfig({ INHABIT_PYTHON: "/py", PIPER_BIN: "/p", PIPER_VOICE: "/v" }).python, "/py");
 });
@@ -42,8 +49,13 @@ test("config: silent under the test runner unless LOG_LEVEL says otherwise", () 
 
 test("config: bad values stop start-up, naming every one", () => {
   for (const bad of ["abc", "0", "70000", "80.5", "-1"]) {
-    assert.throws(() => loadConfig({ PORT: bad }), (e: Error) => e instanceof ConfigError && e.message.includes(`PORT must be`) && e.message.includes(`"${bad}"`));
+    assert.throws(
+      () => loadConfig({ PORT: bad }),
+      (e: Error) => e instanceof ConfigError && e.message.includes(`PORT must be`) && e.message.includes(`"${bad}"`),
+    );
   }
-  assert.throws(() => loadConfig({ STREAM_PORT: "x", LOG_LEVEL: "loud" }), (e: Error) =>
-    e instanceof ConfigError && e.message.includes("STREAM_PORT") && e.message.includes("LOG_LEVEL"));
+  assert.throws(
+    () => loadConfig({ STREAM_PORT: "x", LOG_LEVEL: "loud" }),
+    (e: Error) => e instanceof ConfigError && e.message.includes("STREAM_PORT") && e.message.includes("LOG_LEVEL"),
+  );
 });

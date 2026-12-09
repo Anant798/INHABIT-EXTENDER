@@ -23,7 +23,10 @@ test("logger: below the level is dropped; silent drops everything", () => {
   const warn = capture("warn");
   warn.log.info("hidden");
   warn.log.warn("shown");
-  assert.deepEqual(warn.lines.map((l) => l.msg), ["shown"]);
+  assert.deepEqual(
+    warn.lines.map((l) => l.msg),
+    ["shown"],
+  );
   const silent = capture("silent");
   silent.log.error("hidden");
   assert.equal(silent.lines.length, 0);

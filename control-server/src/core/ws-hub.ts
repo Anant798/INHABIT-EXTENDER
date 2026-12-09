@@ -47,7 +47,10 @@ export function createWsHub(): WsHub {
   const send = (ws: WebSocket, payload: unknown) => ws.send(JSON.stringify(payload));
 
   function refuse(ws: WebSocket, reason: MessageRefused["reason"], received: unknown) {
-    send(ws, (reason === "bad_command" ? { type: "error", reason, received } : { type: "error", reason }) satisfies WsError);
+    send(
+      ws,
+      (reason === "bad_command" ? { type: "error", reason, received } : { type: "error", reason }) satisfies WsError,
+    );
   }
 
   // Other errors from a handler are not caught: they surface as they did before the hub (rules §5: never swallowed).
@@ -79,7 +82,9 @@ export function createWsHub(): WsHub {
 
   wss.on("connection", (ws) => {
     for (const fn of connectHooks) fn(ws);
-    ws.on("close", () => { for (const fn of closeHooks) fn(ws); });
+    ws.on("close", () => {
+      for (const fn of closeHooks) fn(ws);
+    });
     ws.on("message", (raw, isBinary) => onMessage(ws, raw, isBinary));
   });
 

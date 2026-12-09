@@ -36,7 +36,9 @@ export class HeadTracker<Owner> {
           if (out.error) this.log.warn({ reason: out.error }, "Head tracker reported an error");
           this.tell(out.message);
         },
-        drain: () => { this.busy = false; },
+        drain: () => {
+          this.busy = false;
+        },
         exit: () => this.stopped(t),
         // A tracker that can't start never exits (Node reports only the error): it counts as stopped.
         error: (e) => {

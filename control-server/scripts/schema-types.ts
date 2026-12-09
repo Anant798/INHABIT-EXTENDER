@@ -25,7 +25,9 @@ async function main() {
   }
 
   const have = fs.existsSync(OUT_DIR)
-    ? (fs.readdirSync(OUT_DIR, { recursive: true }) as string[]).filter((f) => f.endsWith(".ts")).map((f) => f.split(path.sep).join("/"))
+    ? (fs.readdirSync(OUT_DIR, { recursive: true }) as string[])
+        .filter((f) => f.endsWith(".ts"))
+        .map((f) => f.split(path.sep).join("/"))
     : [];
   const problems: string[] = [];
   for (const [rel, ts] of want) {
@@ -43,7 +45,9 @@ async function main() {
     else fs.rmSync(path.join(OUT_DIR, rel));
   }
   if (problems.length) {
-    process.stderr.write(`Generated types don't match schema/ (run npm run schema:types):\n  ${problems.join("\n  ")}\n`);
+    process.stderr.write(
+      `Generated types don't match schema/ (run npm run schema:types):\n  ${problems.join("\n  ")}\n`,
+    );
     process.exit(1);
   }
 }

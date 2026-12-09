@@ -26,7 +26,10 @@ export class RoomSession {
   // One entry per command; a command can change two items (the pairing rule).
   private readonly history: Undone[][] = [];
 
-  constructor(private readonly catalogue: CatalogueView, private readonly maxHistory = MAX_HISTORY) {}
+  constructor(
+    private readonly catalogue: CatalogueView,
+    private readonly maxHistory = MAX_HISTORY,
+  ) {}
 
   /** A copy of the choices so far (items never chosen are absent). */
   choices(): Choices {
@@ -44,7 +47,8 @@ export class RoomSession {
   /** Chooses an option; the pairing rule may change a second item, in the same undo step. Returns the set
    *  messages to send and the pairing's note (null when it didn't apply). */
   set(choice: Choice): { messages: SetMessage[]; note: string | null } {
-    if (!this.isOption(choice.category, choice.value)) throw new RangeError(`"${choice.value}" isn't a ${choice.category} option`);
+    if (!this.isOption(choice.category, choice.value))
+      throw new RangeError(`"${choice.value}" isn't a ${choice.category} option`);
     const pair = pairing(choice, { tap: this.shown("tap"), washbasin: this.shown("washbasin") }, this.catalogue.name);
     const changes = pair ? [choice, pair.change] : [choice];
     this.history.push(changes.map((c) => ({ category: c.category, previous: this.chosen[c.category] })));

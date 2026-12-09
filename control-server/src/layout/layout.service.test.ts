@@ -8,10 +8,17 @@ import type { PlanCode, PlanSource } from "./plan-files";
 // A stand-in for plan.js + plan.json: one commode, moved by the layout; the plan remembers the room it was resized to.
 type FakePlan = { size: RoomSize | null };
 const code: PlanCode = {
-  moves3d: (plan, choices, layout) => [{
-    objects: [`SM_Commode_${(choices as { commode?: string }).commode ?? "A"}`],
-    a: 1, b: 0, c: 0, d: 1, tx: (layout.commode?.dx ?? 0) + ((plan as FakePlan).size ? 1000 : 0), ty: 0,
-  }],
+  moves3d: (plan, choices, layout) => [
+    {
+      objects: [`SM_Commode_${(choices as { commode?: string }).commode ?? "A"}`],
+      a: 1,
+      b: 0,
+      c: 0,
+      d: 1,
+      tx: (layout.commode?.dx ?? 0) + ((plan as FakePlan).size ? 1000 : 0),
+      ty: 0,
+    },
+  ],
   resize: (_plan, size) => ({ size }),
   doorLayout: (_plan, door) => ({ dx: door.at - 1520, dy: 0 }), // the door's middle was 1520 mm along
 };
@@ -36,7 +43,10 @@ test("layout session: a new room replaces the layout with the door's move, or wi
   const { s } = session();
   s.setLayout({ commode: { dx: 300, dy: 0 } });
   const withDoor = s.setRoom({ w: 3300, d: 2600, h: 2700.4, door: { wall: "S", at: 1100 } });
-  assert.deepEqual(withDoor, { room: { w: 3300, d: 2600, h: 2700, door: { wall: "S", at: 1100 } }, layout: { "door-0": { dx: -420, dy: 0 } } });
+  assert.deepEqual(withDoor, {
+    room: { w: 3300, d: 2600, h: 2700, door: { wall: "S", at: 1100 } },
+    layout: { "door-0": { dx: -420, dy: 0 } },
+  });
   assert.deepEqual(s.setRoom({ w: 3300, d: 2600, h: 2700 }).layout, {});
   assert.equal(s.anyMoves(), true); // a resized room alone needs moves
   assert.deepEqual(s.setRoom(null), { room: null, layout: {} });
@@ -46,13 +56,21 @@ test("layout session: a new room replaces the layout with the door's move, or wi
 test("layout session: moves for the chosen models, the layout and the resized room", () => {
   const { s } = session();
   s.setLayout({ commode: { dx: 300, dy: 0 } });
-  assert.deepEqual(s.moves({ commode: "B" }).map((m) => [m.objects[0], m.x]), [["SM_Commode_B", 30]]);
+  assert.deepEqual(
+    s.moves({ commode: "B" }).map((m) => [m.objects[0], m.x]),
+    [["SM_Commode_B", 30]],
+  );
   s.setRoom({ w: 3300, d: 2600, h: 2700 });
-  assert.deepEqual(s.moves({}).map((m) => [m.objects[0], m.x]), [["SM_Commode_A", 100]]); // the layout went; the room moved it
+  assert.deepEqual(
+    s.moves({}).map((m) => [m.objects[0], m.x]),
+    [["SM_Commode_A", 100]],
+  ); // the layout went; the room moved it
 });
 
 test("layout session: when the plan can't be read, no moves and a warning, never a throw", () => {
-  const { s, warnings } = session(() => { throw new Error("no plan.json"); });
+  const { s, warnings } = session(() => {
+    throw new Error("no plan.json");
+  });
   assert.deepEqual(s.moves({}), []);
   assert.deepEqual(warnings, ["Can't work out the 3D moves"]);
   const none = session(() => ({ code: null, plan: {} })).s; // plan.js defines no plan code

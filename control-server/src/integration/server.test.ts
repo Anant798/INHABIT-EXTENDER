@@ -17,9 +17,18 @@ test("Express keeps today's replies: no X-Powered-By or ETag, plain JSON type, e
     assert.equal(r.headers.get("etag"), null, url);
     await r.arrayBuffer();
   }
-  for (const url of ["/state", "/catalogue"]) assert.equal((await fetch(base + url)).headers.get("content-type"), "application/json", url);
+  for (const url of ["/state", "/catalogue"])
+    assert.equal((await fetch(base + url)).headers.get("content-type"), "application/json", url);
 
-  for (const [method, url] of [["GET", "/nope"], ["GET", "/Catalogue"], ["GET", "/catalogue/"], ["GET", "/State"], ["HEAD", "/catalogue"], ["POST", "/catalogue"], ["DELETE", "/state"]]) {
+  for (const [method, url] of [
+    ["GET", "/nope"],
+    ["GET", "/Catalogue"],
+    ["GET", "/catalogue/"],
+    ["GET", "/State"],
+    ["HEAD", "/catalogue"],
+    ["POST", "/catalogue"],
+    ["DELETE", "/state"],
+  ]) {
     const r = await fetch(base + url, { method });
     assert.equal(r.status, 404, `${method} ${url}`);
     assert.equal(r.headers.get("content-type"), null, `${method} ${url}`);
@@ -31,7 +40,10 @@ test("WebSocket: bad JSON is answered with bad_json to the sender, and the conne
   const server = createServer().listen(0);
   const port = (server.address() as { port: number }).port;
   const a = await openClient(port);
-  t.after(() => { a.ws.close(); server.close(); });
+  t.after(() => {
+    a.ws.close();
+    server.close();
+  });
   await a.next();
   a.ws.send("{not json");
   assert.deepEqual(await a.next(), { type: "error", reason: "bad_json" });

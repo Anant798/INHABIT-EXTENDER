@@ -10,7 +10,16 @@ test("plan types: PDF, PNG and JPEG uploads, by Content-Type, parameters ignored
 });
 
 test("plan types: anything else is refused, including a missing type and a different case", () => {
-  for (const t of [undefined, "", "image/gif", "text/plain", "IMAGE/PNG", "application/json", "constructor", "toString"]) {
+  for (const t of [
+    undefined,
+    "",
+    "image/gif",
+    "text/plain",
+    "IMAGE/PNG",
+    "application/json",
+    "constructor",
+    "toString",
+  ]) {
     assert.equal(planExtension(t), undefined, String(t));
   }
 });

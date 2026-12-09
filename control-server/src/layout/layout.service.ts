@@ -14,7 +14,10 @@ export class LayoutSession {
   private moved: Layout = {};
   private size: RoomSize | null = null;
 
-  constructor(private readonly plan: PlanSource, private readonly log: Pick<Logger, "warn">) {}
+  constructor(
+    private readonly plan: PlanSource,
+    private readonly log: Pick<Logger, "warn">,
+  ) {}
 
   layout(): Layout {
     return this.moved;

@@ -3,15 +3,24 @@
 // Pure function: the caller keeps `pending` between turns and applies the returned action.
 import { OPTIONS, NAMES, type Category } from "../../catalogue";
 import { fuzzyCategories, findFuzzyValue } from "./fuzzy";
-import { categoryForValue, describe, exactCategories, findValue, list, ownersOf, resolve, toFinish, valueIn, type State } from "./resolve";
+import {
+  categoryForValue,
+  describe,
+  exactCategories,
+  findValue,
+  list,
+  ownersOf,
+  resolve,
+  toFinish,
+  valueIn,
+  type State,
+} from "./resolve";
 import { FINISH_OF, HELP_WORDS, ITEMS, NO, UNDO, WAKE, YES, hasPhrase, words } from "./vocabulary";
 
 export type Action = { type: "set"; category: Category; value: string } | { type: "undo" };
 
 export type Pending =
-  | { kind: "confirm"; action: Action }
-  | { kind: "which"; value: string | null; candidates: Category[] }
-  | null;
+  { kind: "confirm"; action: Action } | { kind: "which"; value: string | null; candidates: Category[] } | null;
 
 export interface Turn {
   reply: string;
@@ -32,15 +41,22 @@ function apply(category: Category, value: string | null, state: State): Turn {
     }
     return { reply: r.reply, pending: null };
   }
-  if ((state[category] ?? OPTIONS[category][0]) === r.value) { // nothing chosen yet = the default shown
+  if ((state[category] ?? OPTIONS[category][0]) === r.value) {
+    // nothing chosen yet = the default shown
     return { reply: describe(category, r.value).replace(" now ", " already "), pending: null };
   }
-  return { reply: `Done. ${describe(category, r.value)}`, action: { type: "set", category, value: r.value }, pending: null };
+  return {
+    reply: `Done. ${describe(category, r.value)}`,
+    action: { type: "set", category, value: r.value },
+    pending: null,
+  };
 }
 
 export function handle(text: string, pending: Pending, state: State): Turn {
   const all = words(text);
-  const ws = all.filter((w, i) => !WAKE.includes(w) && !(w === "in" && all[i + 1] === "habit") && !(w === "habit" && all[i - 1] === "in"));
+  const ws = all.filter(
+    (w, i) => !WAKE.includes(w) && !(w === "in" && all[i + 1] === "habit") && !(w === "habit" && all[i - 1] === "in"),
+  );
   const norm = ws.join(" ");
   if (!norm && all.length) {
     return { reply: "Yes? What would you like to change?", pending: { kind: "which", value: null, candidates: ITEMS } };

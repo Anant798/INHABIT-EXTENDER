@@ -8,9 +8,20 @@ export class StreamUpstream {
   constructor(private readonly port: number) {}
 
   /** GET what was asked for under /stream. `onError` when the stream server can't be reached (or fails later). */
-  get(url: string, headers: http.IncomingHttpHeaders, onResponse: (r: http.IncomingMessage) => void, onError: () => void): void {
+  get(
+    url: string,
+    headers: http.IncomingHttpHeaders,
+    onResponse: (r: http.IncomingMessage) => void,
+    onError: () => void,
+  ): void {
     const up = http.request(
-      { host: STREAM_HOST, port: this.port, method: "GET", path: upstreamPath(url), headers: upstreamHeaders(headers, this.port) },
+      {
+        host: STREAM_HOST,
+        port: this.port,
+        method: "GET",
+        path: upstreamPath(url),
+        headers: upstreamHeaders(headers, this.port),
+      },
       onResponse,
     );
     up.on("error", onError);

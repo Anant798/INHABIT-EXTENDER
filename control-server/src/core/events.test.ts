@@ -20,6 +20,8 @@ test("events: listeners get the payload, in the order they subscribed, only for 
 test("events: no listener is fine; a listener's error reaches the emitter", () => {
   const bus = createEventBus<Sample>();
   bus.emit("ended", {});
-  bus.on("ended", () => { throw new Error("listener broke"); });
+  bus.on("ended", () => {
+    throw new Error("listener broke");
+  });
   assert.throws(() => bus.emit("ended", {}), /listener broke/);
 });

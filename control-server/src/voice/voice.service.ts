@@ -37,12 +37,18 @@ export class VoiceService {
   /** What was said in the audio. Throws ServiceUnavailable without speech-to-text, Unprocessable when it fails. */
   async transcribe(audio: Buffer): Promise<string> {
     if (!this.speech.sttAvailable()) {
-      throw oldReply(new ServiceUnavailable("Speech-to-text isn't installed."), { error: "whisper_not_installed", fix: "run tools/setup.ps1" });
+      throw oldReply(new ServiceUnavailable("Speech-to-text isn't installed."), {
+        error: "whisper_not_installed",
+        fix: "run tools/setup.ps1",
+      });
     }
     try {
       return await this.speech.transcribe(audio);
     } catch (e) {
-      throw oldReply(new Unprocessable("The audio couldn't be transcribed."), { error: "transcription_failed", detail: (e as Error).message });
+      throw oldReply(new Unprocessable("The audio couldn't be transcribed."), {
+        error: "transcription_failed",
+        detail: (e as Error).message,
+      });
     }
   }
 

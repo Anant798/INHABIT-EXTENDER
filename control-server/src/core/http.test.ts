@@ -35,8 +35,14 @@ test("readBody: the whole body under the limit; PayloadTooLarge past it", async 
   const results: Array<number | string> = [];
   const base = await serve(t, (req, res) => {
     readBody(req, 10).then(
-      (b) => { results.push(b.length); res.end(); },
-      (e) => { results.push(e instanceof PayloadTooLarge ? "too_large" : String(e)); res.end(); },
+      (b) => {
+        results.push(b.length);
+        res.end();
+      },
+      (e) => {
+        results.push(e instanceof PayloadTooLarge ? "too_large" : String(e));
+        res.end();
+      },
     );
   });
   await fetch(base, { method: "POST", body: "0123456789" });

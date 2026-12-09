@@ -11,7 +11,7 @@ test("tracker lines: a frame is its length (4 bytes, big-endian) then the JPEG",
 
 test("tracker lines: whole lines go out, a partial one waits for the next chunk", () => {
   assert.deepEqual(splitLines("", '{"x":1}\n{"x"'), { lines: ['{"x":1}'], rest: '{"x"' });
-  assert.deepEqual(splitLines('{"x"', ':2}\n'), { lines: ['{"x":2}'], rest: "" });
+  assert.deepEqual(splitLines('{"x"', ":2}\n"), { lines: ['{"x":2}'], rest: "" });
   assert.deepEqual(splitLines("", "no end"), { lines: [], rest: "no end" });
 });
 
@@ -23,7 +23,10 @@ test("tracker lines: a position or a lost face is a head message; an error turns
   assert.deepEqual(lost, { message: { type: "head", lost: true } });
   validate("headtrack/head.schema.json", lost!.message, "a lost message");
   const failed = trackerLine('{"error": "no camera model"}');
-  assert.deepEqual(failed, { message: { type: "headtrack", on: false, error: "no camera model" }, error: "no camera model" });
+  assert.deepEqual(failed, {
+    message: { type: "headtrack", on: false, error: "no camera model" },
+    error: "no camera model",
+  });
   validate("headtrack/headtrack.schema.json", failed!.message, "a headtrack message");
 });
 

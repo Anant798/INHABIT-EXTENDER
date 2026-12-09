@@ -14,7 +14,11 @@ export type LayoutController = ReturnType<typeof layoutController>;
 /** The plan's part of the state a screen gets when it connects; moves only when something is moved. */
 export type LayoutState = { layout: Layout; room: RoomSize | null; moves?: UnrealMove[] };
 
-export function layoutController(session: LayoutSession, room: Pick<RoomCommands, "choices">, hub: Pick<WsHub, "broadcast">) {
+export function layoutController(
+  session: LayoutSession,
+  room: Pick<RoomCommands, "choices">,
+  hub: Pick<WsHub, "broadcast">,
+) {
   const tellLayout = () => hub.broadcast({ type: "layout", layout: session.layout() } satisfies LayoutMessage);
   const tellRoom = () => hub.broadcast({ type: "room", room: session.room() } satisfies RoomMessage);
   const tellMoves = () => hub.broadcast({ type: "moves", moves: session.moves(room.choices()) } satisfies MovesMessage);

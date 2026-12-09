@@ -18,7 +18,13 @@ async function setup(t: test.TestContext) {
   const launch = (events: TrackerEvents) => {
     const p = { events, written: [] as Buffer[] };
     procs.push(p);
-    return { write: (d: Buffer) => { p.written.push(d); return true; }, kill: () => setImmediate(() => events.exit()) };
+    return {
+      write: (d: Buffer) => {
+        p.written.push(d);
+        return true;
+      },
+      kill: () => setImmediate(() => events.exit()),
+    };
   };
   const headtrack = headtrackController(new HeadTracker(launch, hub.broadcast, createLogger("silent")), hub);
   headtrackRoutes(headtrack, hub);
@@ -28,7 +34,10 @@ async function setup(t: test.TestContext) {
   await new Promise((r) => server.once("listening", r));
   const url = `ws://localhost:${(server.address() as AddressInfo).port}`;
   const clients: WebSocket[] = [];
-  t.after(() => { for (const c of clients) c.close(); server.close(); });
+  t.after(() => {
+    for (const c of clients) c.close();
+    server.close();
+  });
   const connect = async () => {
     const ws = new WebSocket(url);
     clients.push(ws);
@@ -61,7 +70,10 @@ test("headtrack: on is told to every screen; the owner's frames reach the tracke
   tv.send({ type: "headtrack", on: true }); // the same, for the owner's frame
   await tv.next();
   await phone.next();
-  assert.deepEqual(procs[0].written.map((b) => b.subarray(4).toString()), ["jpeg"]);
+  assert.deepEqual(
+    procs[0].written.map((b) => b.subarray(4).toString()),
+    ["jpeg"],
+  );
   procs[0].events.line('{"x": 1, "y": 0, "z": 0}');
   assert.deepEqual(await phone.next(), { type: "head", x: 1, y: 0, z: 0 });
 });

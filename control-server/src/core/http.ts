@@ -49,7 +49,8 @@ export function rawBody(options: { limit?: number; tooLarge?: Record<string, unk
         req.body = body;
         next();
       },
-      (err: unknown) => next(err instanceof PayloadTooLarge && options.tooLarge ? oldReply(err, options.tooLarge) : err),
+      (err: unknown) =>
+        next(err instanceof PayloadTooLarge && options.tooLarge ? oldReply(err, options.tooLarge) : err),
     );
   };
 }

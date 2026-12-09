@@ -7,8 +7,17 @@ export type Category = keyof Catalogue;
 
 // The items, in the order the voice replies list them. A test checks this is exactly the schema's list.
 export const CATEGORIES = [
-  "tap", "commode", "washbasin", "showerhead", "walltile", "lighting",
-  "tapfinish", "showerheadfinish", "commodefinish", "washbasinfinish", "screenfinish",
+  "tap",
+  "commode",
+  "washbasin",
+  "showerhead",
+  "walltile",
+  "lighting",
+  "tapfinish",
+  "showerheadfinish",
+  "commodefinish",
+  "washbasinfinish",
+  "screenfinish",
 ] as const satisfies readonly Category[];
 
 // A piece's finish is its own item, named "<piece>finish"; everything else is an item with models or looks.

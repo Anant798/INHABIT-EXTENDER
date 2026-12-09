@@ -20,7 +20,10 @@ async function setup(t: test.TestContext, options: { speech?: Partial<Speech>; r
   const errors: Array<Record<string, unknown>> = [];
   const log = createLogger("error", { write: (s: string) => void errors.push(JSON.parse(s)) });
   const hub = { broadcast: (m: unknown) => void sent.push(m) };
-  const room = { ...roomController(new RoomSession({ options: OPTIONS, name: optionName }), hub, createEventBus<RoomEvents>()), ...options.room };
+  const room = {
+    ...roomController(new RoomSession({ options: OPTIONS, name: optionName }), hub, createEventBus<RoomEvents>()),
+    ...options.room,
+  };
   const speech: Speech = {
     sttAvailable: () => true,
     transcribe: async () => "brass tap",
@@ -49,8 +52,10 @@ test("POST /voice: text is answered, spoken, and shown on every screen", async (
   const r = await post(JSON.stringify({ text: "brass tap" }), json);
   assert.equal(r.status, 200);
   assert.deepEqual(r.body, {
-    transcript: "brass tap", reply: "Done. The tap finish is now brushed brass.",
-    command: { type: "set", category: "tapfinish", value: "Brass" }, audio: Buffer.from("wav").toString("base64"),
+    transcript: "brass tap",
+    reply: "Done. The tap finish is now brushed brass.",
+    command: { type: "set", category: "tapfinish", value: "Brass" },
+    audio: Buffer.from("wav").toString("base64"),
   });
   validate("voice/reply.schema.json", r.body, "the reply");
   assert.deepEqual(sent, [
@@ -67,7 +72,10 @@ test("POST /voice: audio is transcribed; the session comes from X-Session, or fr
   assert.equal(audio.body.transcript, "brass tap");
 
   // A question asked to one phone is answered by that phone only: the header and the body field name it.
-  assert.match(String((await post(JSON.stringify({ text: "show me option c" }), { ...json, "X-Session": "a" })).body.reply), /^Which one/);
+  assert.match(
+    String((await post(JSON.stringify({ text: "show me option c" }), { ...json, "X-Session": "a" })).body.reply),
+    /^Which one/,
+  );
   const other = await post(JSON.stringify({ text: "the tap", session: "b" }), { ...json, "X-Session": "a" });
   assert.deepEqual(other.body.command, { type: "set", category: "tap", value: "B" }); // b had no question
   const same = await post(JSON.stringify({ text: "the tap", session: 5 }), { ...json, "X-Session": "a" }); // not a string: the header counts
@@ -110,19 +118,39 @@ test("POST /voice: bad input keeps its old error replies", async (t) => {
 
 test("POST /voice: speech tools missing (503) or failing (422)", async (t) => {
   const missing = await setup(t, { speech: { sttAvailable: () => false } });
-  assert.deepEqual(await missing.post(Buffer.from("RIFF"), { "Content-Type": "audio/wav" }),
-    { status: 503, body: { error: "whisper_not_installed", fix: "run tools/setup.ps1" } });
+  assert.deepEqual(await missing.post(Buffer.from("RIFF"), { "Content-Type": "audio/wav" }), {
+    status: 503,
+    body: { error: "whisper_not_installed", fix: "run tools/setup.ps1" },
+  });
 
-  const broken = await setup(t, { speech: { transcribe: async () => { throw new Error("whisper-cli.exe exited 3: bad file"); } } });
+  const broken = await setup(t, {
+    speech: {
+      transcribe: async () => {
+        throw new Error("whisper-cli.exe exited 3: bad file");
+      },
+    },
+  });
   const r = await broken.post(Buffer.from("RIFF"), { "Content-Type": "audio/wav" });
-  assert.deepEqual(r, { status: 422, body: { error: "transcription_failed", detail: "whisper-cli.exe exited 3: bad file" } });
+  assert.deepEqual(r, {
+    status: 422,
+    body: { error: "transcription_failed", detail: "whisper-cli.exe exited 3: bad file" },
+  });
   validate("voice/error.schema.json", r.body, "the error");
   assert.equal(broken.errors.length, 0); // a client's bad audio is not a server error
 });
 
 test("POST /voice: an unexpected failure answers 500 {error: internal} and is reported", async (t) => {
-  const { post, errors } = await setup(t, { room: { choices: () => { throw new Error("boom"); } } });
-  assert.deepEqual(await post(JSON.stringify({ text: "brass tap" }), json), { status: 500, body: { error: "internal" } });
+  const { post, errors } = await setup(t, {
+    room: {
+      choices: () => {
+        throw new Error("boom");
+      },
+    },
+  });
+  assert.deepEqual(await post(JSON.stringify({ text: "brass tap" }), json), {
+    status: 500,
+    body: { error: "internal" },
+  });
   assert.equal(errors.length, 1);
   assert.equal(errors[0].msg, "Voice request failed");
 });

@@ -14,11 +14,14 @@ const TOOLS = config.toolsDir;
 // (whisper-cuda: about 1 s a sentence). Without them: the CPU build and the small US/UK-trained base.en model.
 const firstFile = (...p: string[]) => p.find((f) => fs.existsSync(f)) || p[p.length - 1];
 const WHISPER_GPU = path.join(TOOLS, "bin", "whisper-cuda", "Release", "whisper-cli.exe");
-const WHISPER = config.whisperBin ?? firstFile(WHISPER_GPU, path.join(TOOLS, "bin", "whisper", "Release", "whisper-cli.exe"));
-const WHISPER_MODEL = config.whisperModel ??
+const WHISPER =
+  config.whisperBin ?? firstFile(WHISPER_GPU, path.join(TOOLS, "bin", "whisper", "Release", "whisper-cli.exe"));
+const WHISPER_MODEL =
+  config.whisperModel ??
   firstFile(path.join(TOOLS, "models", "ggml-large-v3-turbo-q5_0.bin"), path.join(TOOLS, "models", "ggml-base.en.bin"));
 // The big model on the CPU build: flash attention and beam search off, or it can't get its working memory.
-const WHISPER_FLAGS = WHISPER !== WHISPER_GPU && WHISPER_MODEL.includes("large") ? ["-nfa", "-bs", "1", "-bo", "1", "-t", "4"] : [];
+const WHISPER_FLAGS =
+  WHISPER !== WHISPER_GPU && WHISPER_MODEL.includes("large") ? ["-nfa", "-bs", "1", "-bo", "1", "-t", "4"] : [];
 const PIPER = config.piperBin;
 const PIPER_VOICE = config.piperVoice;
 const FFMPEG = config.ffmpegBin;
@@ -38,7 +41,9 @@ function run(cmd: string, args: string[], stdin?: string): Promise<string> {
     p.stdout.on("data", (d) => (out += d));
     p.stderr.on("data", (d) => (err += d));
     p.on("error", reject);
-    p.on("close", (code) => (code === 0 ? resolve(out) : reject(new Error(`${path.basename(cmd)} exited ${code}: ${err.slice(-300)}`))));
+    p.on("close", (code) =>
+      code === 0 ? resolve(out) : reject(new Error(`${path.basename(cmd)} exited ${code}: ${err.slice(-300)}`)),
+    );
     if (stdin !== undefined) p.stdin.end(stdin);
   });
 }
@@ -56,9 +61,24 @@ export async function transcribe(audio: Buffer): Promise<string> {
   try {
     fs.writeFileSync(input, audio);
     await run(FFMPEG, ["-y", "-loglevel", "error", "-i", input, "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", wav]);
-    const text = await run(WHISPER, ["-m", WHISPER_MODEL, "-f", wav, "-nt", "-np", "-l", "en", ...WHISPER_FLAGS, "--prompt", VOCAB_HINT]);
+    const text = await run(WHISPER, [
+      "-m",
+      WHISPER_MODEL,
+      "-f",
+      wav,
+      "-nt",
+      "-np",
+      "-l",
+      "en",
+      ...WHISPER_FLAGS,
+      "--prompt",
+      VOCAB_HINT,
+    ]);
     // Whisper marks silence/noise as "[BLANK_AUDIO]" or "(music)"; treat as nothing heard.
-    return text.replace(/\[[^\]]*\]|\([^)]*\)/g, "").replace(/\s+/g, " ").trim();
+    return text
+      .replace(/\[[^\]]*\]|\([^)]*\)/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
   } finally {
     fs.rmSync(input, { force: true });
     fs.rmSync(wav, { force: true });
@@ -70,12 +90,29 @@ export async function transcribe(audio: Buffer): Promise<string> {
 export function warmUp() {
   if (!sttAvailable()) return;
   const wav = tmp("wav");
-  run(FFMPEG, ["-y", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=16000:cl=mono", "-t", "1", "-c:a", "pcm_s16le", wav])
+  run(FFMPEG, [
+    "-y",
+    "-loglevel",
+    "error",
+    "-f",
+    "lavfi",
+    "-i",
+    "anullsrc=r=16000:cl=mono",
+    "-t",
+    "1",
+    "-c:a",
+    "pcm_s16le",
+    wav,
+  ])
     .then(() => run(WHISPER, ["-m", WHISPER_MODEL, "-f", wav, "-nt", "-np", "-l", "en", ...WHISPER_FLAGS]))
-    .then(() => log.info("Speech-to-text warmed up"), (e) => log.warn({ err: e }, "Speech-to-text warm-up failed"))
+    .then(
+      () => log.info("Speech-to-text warmed up"),
+      (e) => log.warn({ err: e }, "Speech-to-text warm-up failed"),
+    )
     .finally(() => fs.rmSync(wav, { force: true }));
 }
-export const sttModel = () => `${path.basename(WHISPER_MODEL)} on ${WHISPER === WHISPER_GPU ? "the graphics card" : "the processor"}`;
+export const sttModel = () =>
+  `${path.basename(WHISPER_MODEL)} on ${WHISPER === WHISPER_GPU ? "the graphics card" : "the processor"}`;
 
 export async function speak(text: string): Promise<Buffer> {
   const wav = tmp("wav");

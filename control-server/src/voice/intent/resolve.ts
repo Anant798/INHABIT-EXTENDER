@@ -1,7 +1,17 @@
 // What a sentence names: the items (exact words), the value ("B", a colour, a mood, "toggle"), and how a value
 // turns into a concrete catalogue option for one item. Also the sentences that describe a choice.
 import { OPTIONS, NAMES, optionName, modelNumber, type Category } from "../../catalogue";
-import { ALL, CATEGORY_WORDS, FINISH_OF, FINISH_WORDS, ITEMS, NUMBERED, OPTION_WORDS, VALUE_WORDS, hasPhrase } from "./vocabulary";
+import {
+  ALL,
+  CATEGORY_WORDS,
+  FINISH_OF,
+  FINISH_WORDS,
+  ITEMS,
+  NUMBERED,
+  OPTION_WORDS,
+  VALUE_WORDS,
+  hasPhrase,
+} from "./vocabulary";
 
 export type State = Partial<Record<Category, string>>;
 
@@ -17,7 +27,8 @@ export function findValue(norm: string): string | null {
   }
   // "option 2", "model two", and the models' own numbers as the catalogue shows them: "tap 2", "commode three",
   // "shower head 1", "basin number 3" (no "to"/"for": "change the tap to vive" isn't tap 2).
-  const num = (n: string) => new RegExp(`(^| )(option|model|version|number|design|no|${NUMBERED})( number)? (${n})( |$)`).test(norm);
+  const num = (n: string) =>
+    new RegExp(`(^| )(option|model|version|number|design|no|${NUMBERED})( number)? (${n})( |$)`).test(norm);
   if (num("a|1|one") || hasPhrase(norm, ["first", "original"])) return "A";
   if (num("b|2|two") || hasPhrase(norm, ["second"])) return "B";
   if (num("c|3|three") || hasPhrase(norm, ["third"])) return "C";
@@ -57,14 +68,17 @@ export function resolve(category: Category, value: string | null, state: State):
   if (value === "B") return { value: second };
   const letter = "CDE".indexOf(value) + 2; // option C, D, or past the last ("tap 5")
   if (letter >= 2 && value.length === 1)
-    return opts[letter] ? { value: opts[letter] } : { reply: `The ${NAMES[category]} only has ${["", "", "two", "three", "four"][opts.length]} options.` };
+    return opts[letter]
+      ? { value: opts[letter] }
+      : { reply: `The ${NAMES[category]} only has ${["", "", "two", "three", "four"][opts.length]} options.` };
   if (OPTIONS[category].includes(value)) return { value };
   return { reply: `The ${NAMES[category]} doesn't come in ${value.toLowerCase()}.` };
 }
 
 // Items a colour or mood belongs to ("grey" -> wall tiles, "black" -> four finishes); A/B: none.
 export function ownersOf(value: string | null): Category[] {
-  if (!value || value === "A" || value === "B" || value === "C" || value === "D" || value === "E" || value === "toggle") return [];
+  if (!value || value === "A" || value === "B" || value === "C" || value === "D" || value === "E" || value === "toggle")
+    return [];
   return ALL.filter((c) => OPTIONS[c].includes(value));
 }
 

@@ -57,10 +57,14 @@ export function createServer(): http.Server {
   // Head tracking and the floor plan reader: Python tools (tools/headtrack/, tools/floorplan/).
   const headtrackLog = componentLogger("headtrack");
   const headtrack = headtrackController(
-    new HeadTracker(launchTracker(config.python, config.toolsDir), hub.broadcast, headtrackLog), hub);
+    new HeadTracker(launchTracker(config.python, config.toolsDir), hub.broadcast, headtrackLog),
+    hub,
+  );
   headtrackRoutes(headtrack, hub);
   const floorplanLog = componentLogger("floorplan");
-  const floorplan = floorplanController(new FloorplanService(planReader(config.python, config.toolsDir), os.tmpdir(), randomUUID));
+  const floorplan = floorplanController(
+    new FloorplanService(planReader(config.python, config.toolsDir), os.tmpdir(), randomUUID),
+  );
   app.use(floorplanRouter(floorplan, floorplanLog));
 
   // Listeners run in this order, and so do their messages: on end-session voice forgets its questions (it sends
@@ -72,7 +76,12 @@ export function createServer(): http.Server {
   roomEvents.on("changed", layout.onChanged);
 
   // A screen that connects gets the whole state once, from each feature's part.
-  const snapshot = new SnapshotService({ choices: room.choices, view: view.state, layout: layout.state, headtrack: headtrack.state });
+  const snapshot = new SnapshotService({
+    choices: room.choices,
+    view: view.state,
+    layout: layout.state,
+    headtrack: headtrack.state,
+  });
   snapshotRoutes(snapshotController(snapshot, hub), hub);
 
   // The pages, and the room's picture (Pixel Streaming's player page and signalling) passed through.

@@ -17,7 +17,10 @@ async function setup(t: test.TestContext, wire: (hub: WsHub) => void = () => {})
   await new Promise((r) => server.once("listening", r));
   const port = (server.address() as AddressInfo).port;
   const clients: WebSocket[] = [];
-  t.after(() => { for (const c of clients) c.close(); server.close(); });
+  t.after(() => {
+    for (const c of clients) c.close();
+    server.close();
+  });
   const connect = async () => {
     const ws = new WebSocket(`ws://localhost:${port}`);
     clients.push(ws);
@@ -72,8 +75,14 @@ test("ws-hub: connection hooks run first, in order; close and binary hooks get t
   const { connect } = await setup(t, (hub) => {
     hub.onConnection((ws) => hub.send(ws, { type: "first" }));
     hub.onConnection((ws) => hub.send(ws, { type: "second" }));
-    hub.onBinary((ws, data) => { events.push(`binary ${data.length}`); hub.send(ws, { type: "got" }); });
-    hub.onClose(() => { events.push("close"); closed(); });
+    hub.onBinary((ws, data) => {
+      events.push(`binary ${data.length}`);
+      hub.send(ws, { type: "got" });
+    });
+    hub.onClose(() => {
+      events.push("close");
+      closed();
+    });
   });
   const a = await connect();
   assert.deepEqual(await a.next(), { type: "first" });
@@ -97,10 +106,22 @@ const SAMPLE_SCHEMA = "common/ws-error.schema.json";
 test("ws-hub: with a schema, only matching messages reach the handler; the rest are answered bad_command", async (t) => {
   const seen: unknown[] = [];
   const { connect } = await setup(t, (hub) =>
-    hub.on<WsError>("error", (ws, msg) => { seen.push(msg); hub.send(ws, { type: "ok", reason: msg.reason }); }, SAMPLE_SCHEMA));
+    hub.on<WsError>(
+      "error",
+      (ws, msg) => {
+        seen.push(msg);
+        hub.send(ws, { type: "ok", reason: msg.reason });
+      },
+      SAMPLE_SCHEMA,
+    ),
+  );
   const a = await connect();
   a.ws.send(JSON.stringify({ type: "error", reason: "nope", extra: 1 }));
-  assert.deepEqual(await a.next(), { type: "error", reason: "bad_command", received: { type: "error", reason: "nope", extra: 1 } });
+  assert.deepEqual(await a.next(), {
+    type: "error",
+    reason: "bad_command",
+    received: { type: "error", reason: "nope", extra: 1 },
+  });
   a.ws.send(JSON.stringify({ type: "error", reason: "bad_json" }));
   assert.deepEqual(await a.next(), { type: "ok", reason: "bad_json" });
   assert.deepEqual(seen, [{ type: "error", reason: "bad_json" }]);
@@ -112,8 +133,12 @@ test("ws-hub: a schema id that doesn't exist fails when registering, not on the 
 
 test("ws-hub: a handler refuses with MessageRefused: the sender gets the reason (bad_command echoes the message)", async (t) => {
   const { connect } = await setup(t, (hub) => {
-    hub.on("undo", () => { throw new MessageRefused("nothing_to_undo"); });
-    hub.on("set", () => { throw new MessageRefused("bad_command"); });
+    hub.on("undo", () => {
+      throw new MessageRefused("nothing_to_undo");
+    });
+    hub.on("set", () => {
+      throw new MessageRefused("bad_command");
+    });
   });
   const a = await connect();
   const b = await connect();
@@ -127,7 +152,12 @@ test("ws-hub: a handler refuses with MessageRefused: the sender gets the reason 
 
 test("ws-hub: upgrades under a registered path go to its handler, not the hub", async (t) => {
   const paths: string[] = [];
-  const { port } = await setup(t, (hub) => hub.upgrade("/stream-ws", (req, socket) => { paths.push(req.url || ""); socket.destroy(); }));
+  const { port } = await setup(t, (hub) =>
+    hub.upgrade("/stream-ws", (req, socket) => {
+      paths.push(req.url || "");
+      socket.destroy();
+    }),
+  );
   const ws = new WebSocket(`ws://localhost:${port}/stream-ws?x=1`);
   await new Promise((r) => ws.once("error", r)); // the handler closed it: no WebSocket here
   assert.deepEqual(paths, ["/stream-ws?x=1"]);

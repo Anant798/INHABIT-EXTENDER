@@ -20,7 +20,10 @@ async function setup(t: test.TestContext) {
   const seen: string[] = []; // the events, as "name categories"
   events.on("changed", ({ categories }) => seen.push(`changed ${categories.join(",")}`));
   // A listener that tells the screens something, as headtrack/ does: it must arrive before session-ended.
-  events.on("session-ended", () => { seen.push("session-ended"); hub.broadcast({ type: "listener" }); });
+  events.on("session-ended", () => {
+    seen.push("session-ended");
+    hub.broadcast({ type: "listener" });
+  });
   const room = roomController(new RoomSession({ options: OPTIONS, name: optionName }), hub, events);
   const app = express();
   app.use(roomRouter(room, hub));
@@ -31,7 +34,10 @@ async function setup(t: test.TestContext) {
   await new Promise((r) => server.once("listening", r));
   const base = `localhost:${(server.address() as AddressInfo).port}`;
   const clients: WebSocket[] = [];
-  t.after(() => { for (const c of clients) c.close(); server.close(); });
+  t.after(() => {
+    for (const c of clients) c.close();
+    server.close();
+  });
   const connect = async () => {
     const ws = new WebSocket(`ws://${base}`);
     clients.push(ws);
@@ -67,7 +73,12 @@ test("room: GET /state is plain JSON; GET only, exact path", async (t) => {
   assert.equal(r.status, 200);
   assert.equal(r.headers.get("content-type"), "application/json");
   assert.equal(await r.text(), "{}");
-  for (const [method, url] of [["HEAD", "/state"], ["POST", "/state"], ["GET", "/state/"], ["GET", "/State"]]) {
+  for (const [method, url] of [
+    ["HEAD", "/state"],
+    ["POST", "/state"],
+    ["GET", "/state/"],
+    ["GET", "/State"],
+  ]) {
     assert.equal((await fetch(`http://${base}${url}`, { method })).status, 404, `${method} ${url}`);
   }
 });
