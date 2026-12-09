@@ -12,7 +12,9 @@
     "schema:types": "ts-node scripts/schema-types.ts",
     "schema:check": "ts-node scripts/schema-types.ts --check",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "lint": "eslint --max-warnings=0 .",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "ajv": "^8.20.0",
@@ -21,13 +23,17 @@
     "ws": "^8.18.0"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/express": "^5.0.6",
     "@types/node": "^22.14.0",
     "@types/ws": "^8.5.14",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.2.0",
     "json-schema-to-typescript": "^15.0.4",
     "pino-pretty": "^13.2.0",
     "prettier": "^3.10.2",
     "ts-node": "^10.9.2",
-    "typescript": "^5.7.3"
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.75.0"
   }
 }
