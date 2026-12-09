@@ -112,6 +112,14 @@
 | 2026-12-09 | `voice/intent/` = `vocabulary.ts` (word lists, `ALL`, `ITEMS`, `words()`, `hasPhrase()`), `fuzzy.ts` (`editDistance`, `near`, `findFuzzyValue`, `fuzzyCategories`), `resolve.ts` (`exactCategories`, `findValue`, `valueIn`, `toFinish`, `resolve`, `ownersOf`, `categoryForValue`, `list`, `describe`), `handle.ts` (`Action`, `Pending`, `Turn`, `HELP`, `handle`), `addressed.ts` (its own `REQUEST_START`, `CHAT`, `MAX_REQUEST_WORDS`). `intent.ts` stays as the folder's front door (re-exports) | `intent.test.ts` imports `./intent` and must stay unchanged; `voice.service.ts` keeps its import. Code moved as it was; the only edits are the old `findCategories` split into `exactCategories` + `fuzzyCategories` (fuzzy still only when no exact word) and the help phrases named `HELP_WORDS` |
 | 2026-12-09 | Equivalence checked by running the phase 5 build's `intent.js` and the new one on a generated corpus (35,891 sentences × 6 open questions × 3 room states: 861,472 comparisons, 0 differences). The script isn't kept in the repo | A one-off proof for a pure move; the unit tests stay |
 
+| 2026-12-09 | Phase 7 branches from `main` (phases 4–6 merged) | — |
+| 2026-12-09 | `headtrack/` = `tracker-lines.ts` (pure: `encodeFrame`, `splitLines`, `trackerLine`, `MAX_FRAME`), `tracker-process.ts` (`launchTracker(python, toolsDir)`: spawns `head_track.py`, splits its stdout into lines), `headtrack.service.ts` (`HeadTracker<Owner>`: one process, the camera owner, the busy flag; `turn`, `frame`, `left`, `isOn`), controller (`state`, `onHeadtrack`, `onFrame`, `onClose`, `onSessionEnded`), `headtrack.routes.ts` (`headtrack` on the hub with its schema, binary frames, close), `index.ts` | Layers as rules §4.1. The owner is a type parameter so the service never sees a socket; the process is injected (`LaunchTracker`) so it is tested without Python. What the tracker reports on its own (positions, stopping) goes to a `tell` function passed in (`hub.broadcast` in `app.ts`); what a command answers is returned to the controller |
+| 2026-12-09 | `floorplan/` = `plan-types.ts` (pure: `planExtension`), `plan-reader.ts` (`planReader(python, toolsDir)`: `read_plan.py` with `execFile`, never rejects), `floorplan.service.ts` (`FloorplanService`: temp file, read, remove; reader, temp folder and ids passed in), controller, `floorplan.routes.ts` (`floorplanRouter`: type check → `rawBody` → controller; its own `errorHandler`), `index.ts` | As the phase 5 note planned; the 415 still comes before the body is read |
+| 2026-12-09 | Schemas: `headtrack/headtrack` is "both ways", `additionalProperties` open, `error` only from the server; `headtrack/head` (server-only, closed, `{x,y,z}` or `{lost:true}`), `floorplan/plan` (the 200 reply, closed) and `floorplan/error` (closed) describe what the Python tools print. The server passes the tools' output on unchecked, as before; tests validate stand-in output against them | Checking the tools' output at run time would change replies; the schemas document the contract for the pages and Unreal |
+| 2026-12-09 | `server.ts` no longer has a hub fallback: every WebSocket message type belongs to a feature, and the hub answers unknown types `bad_command` itself (same reply). `hub.fallback()` stays in `core/ws-hub.ts` unused until phase 8 removes it with `server.ts` | — |
+| 2026-12-09 | Accepted differences: `POST /floorplan?x=1` is answered (was 404), as `/voice` was; an upload whose connection fails mid-body (not over 10 MB) now answers 500 instead of 413 (nobody is left to read it); a `Content-Type` naming an `Object` property (`constructor`, `toString`) answers 415 (was a crash or a garbage file name); the 500's log line carries `method` and `path` | Failure paths only |
+| 2026-12-09 | Equivalence checked with phase 6's build (`main`) and the new one side by side on spare ports, against stand-in `head_track.py` and `read_plan.py` (real child processes, canned output): 80 lines of replies and broadcasts, identical except the random temp-file names. The stand-ins and script aren't kept | No Python with OpenCV or torch on this PC |
+
 ## Target structure
 
 The feature map, dependency directions and page structure are in `docs/architecture/overview.md` §9.2;
@@ -205,7 +213,7 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 | 4 | `refactor/view-layout` | **`view/`** (camera, view) and **`layout/`** (layout, room, 3D moves; listens to room events) | Done, awaiting review: **138 tests, 138 pass** (114 before + 24 new), build clean, schema types current |
 | 5 | `refactor/voice` | **`voice/`**: POST /voice, dialogue memory, `speech/` (Whisper, Piper, ffmpeg), `intent/` (moved whole) | Done, awaiting review: **154 tests, 154 pass** (138 before + 16 new), build clean, schema types current |
 | 6 | `refactor/intent` | `voice/intent/` split into vocabulary, fuzzy, resolve, handle, addressed; `intent.test.ts` unchanged | Done, awaiting review: **170 tests, 170 pass** (154 before + 16 new), build clean, schema types current |
-| 7 | `refactor/headtrack-floorplan` | **`headtrack/`** and **`floorplan/`** | Not started |
+| 7 | `refactor/headtrack-floorplan` | **`headtrack/`** and **`floorplan/`** | Done, awaiting review: **191 tests, 191 pass** (170 before + 21 new), build clean, schema types current |
 | 8 | `refactor/pages-stream` | **`pages/`** and **`stream/`**; `server.ts` deleted; `test.ts` split by feature | Not started |
 | 9 | `chore/tooling-foundations` | ESLint + Prettier (+ Ruff), one `npm run check`, coverage floors, request ids + request logging + security headers, `.gitattributes` for LF; each in its own commit | Not started |
 | 10 | `refactor/plan-core` | Split `plan.js` into `plan-core.js` (maths) and the drawing / editing code; server loads only the core | Not started |
@@ -354,4 +362,30 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 
 **Phase 6 not verified:** the demo smoke test with Unreal and a real phone (nothing outside `voice/intent/` changed).
 
-**Next:** phase 7, `refactor/headtrack-floorplan`, in a new chat. Phases 4, 5 and 6 await review (stacked: merge 4, then 5, then 6).
+**Phases 4–6 merged** into `main` (PRs #5, #7, #8).
+
+**Done:** Phase 7 (`refactor/headtrack-floorplan`, from `main`):
+- `headtrack/` is a complete feature: `HeadTracker` (one tracker, the camera owner, frames dropped while busy or over 2 MB; exit puts the head back and says off), `launchTracker()`, pure line and frame rules, controller, routes (`headtrack` message, binary frames, close), `index.ts`.
+- `floorplan/` is a complete feature: `FloorplanService` (temp file → reader → removed), `planReader()`, `planExtension()`, controller, `floorplanRouter` (415 before the body, 413, 422, 500 with the old shapes), `index.ts`.
+- `schema/headtrack/` (`headtrack`, `head`) and `schema/floorplan/` (`plan`, `error`); types in `src/generated/headtrack/` and `src/generated/floorplan/`.
+- `app.ts` builds both, passing `config.python` and `config.toolsDir`; head tracking's `session-ended` listener is subscribed between voice's and view's, so the end-session order is unchanged (`app.test.ts`).
+- `server.ts` is 127 lines (was 246): pages, assets, the stream pass-through and the connect-time `state` (head tracking's part from `headtrack.state()`). `createLegacy(hub, room, view, layout, headtrack)` no longer takes the room's events and registers no WebSocket handler.
+- New tests: `headtrack/tracker-lines.test.ts` (4), `headtrack/headtrack.service.test.ts` (6), `headtrack/headtrack.routes.test.ts` (3), `floorplan/plan-types.test.ts` (2), `floorplan/floorplan.service.test.ts` (2), `floorplan/floorplan.routes.test.ts` (4).
+
+**Phase 7 verified:**
+- `npm test`: 191 tests, 191 pass; `src/test.ts` unchanged.
+- Old (`main`) and new builds side by side with stand-in Python tools (see Decisions): bad `headtrack`s, off when off, on, owner's and others' frames, a lost face, a late screen's `state`, another screen taking over, a tracker error, a non-owner leaving, off, the tracker exiting by itself, on then end-session, the owner leaving; `POST /floorplan` PNG, PDF with a parameter, JPEG, a plan the reader refuses, a reader with no answer, a crashing reader, GIF, no type, `IMAGE/PNG`, an empty body, 11 MB (both reset the connection), `GET /floorplan` 404. Identical. The same with a Python that doesn't exist, and the log lines match.
+- The ts-node path answers `POST /floorplan` (415) and `/health`.
+
+**Phase 7 not verified:**
+- The real tracker and plan reader (no Python with OpenCV / torch on this PC), and the demo smoke test with Unreal, a phone and the TV's camera.
+
+**Finding (not from this phase, unchanged):** when the tracker's Python can't be started (e.g. `tools/bin/python` missing), Node reports only `error`, never `exit`, so head tracking stays "on" for good: every screen is told `on: true` and a late screen's `state` says `headtrack: true`, until the server restarts. Fixing it (treat a start error like an exit) changes what the TV shows, so it needs the owner's go-ahead: a one-line change in `HeadTracker`, with a test.
+
+**Notes for phase 8 (`pages/`, `stream/`):**
+- What's left in `server.ts`: the two pages, `serveAsset` (flat folder, extension allow-list, `Range`), `proxyStream`, `proxyStreamSocket` (already given to `hub.upgrade` in `app.ts`) and the connect-time `state` (room, view, layout and headtrack parts). Decide where that message lives (e.g. `app.ts` or a small `session/` feature merging the parts).
+- Remove `hub.fallback()` from `core/ws-hub.ts` (and its test) when `server.ts` goes; nothing calls it now.
+- `app.ts` and `server.ts` each hold the `tablet/assets` path; `pages/` should take it from `app.ts`.
+- Split `test.ts` by feature (the plan's phase 8 row).
+
+**Next:** phase 8, `refactor/pages-stream`, in a new chat. Phase 7 awaits review.
