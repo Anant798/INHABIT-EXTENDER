@@ -13,7 +13,7 @@ the schemas must agree. Described so far: `GET /catalogue` (`schema/catalogue/`)
 (`schema/health/`), `set`, `undo`, `end-session`, `session-ended` and the `GET /state` reply
 (`schema/room/`), `camera` and `view` (`schema/view/`), `layout`, `room` and `moves` (`schema/layout/`),
 `POST /voice`'s JSON body, its answer and error replies and the `voice` caption (`schema/voice/`), `headtrack` and
-`head` (`schema/headtrack/`), `water`, `tap` and `flush` (`schema/fixtures/`), `POST /floorplan`'s answer and error replies (`schema/floorplan/`), the connect-time
+`head` (`schema/headtrack/`), `water`, `tap`, `flush` and `angle` (`schema/fixtures/`), `POST /floorplan`'s answer and error replies (`schema/floorplan/`), the connect-time
 `state` message (`schema/snapshot/`), the WebSocket `error` reply and the new-style HTTP error body (`schema/common/`).
 The pages, their assets and the stream pass-through aren't JSON and have no schema. The server checks each incoming message that has
 a schema before acting on it; one that doesn't match is answered `bad_command`, as before.
@@ -58,12 +58,13 @@ from now on answer errors as `{"message": "A sentence.", "code": "STABLE_CODE", 
 | `{"type":"water","on":true}` | The shower on / off: Unreal plays the baked water at the chosen shower head, the TV page plays its sound. Not undone; `end-session` turns it off |
 | `{"type":"tap","on":true}` | The basin tap on / off: the baked stream for the chosen tap and basin, its sound on the TV page. Not undone; `end-session` turns it off |
 | `{"type":"flush"}` | Flush the commode. A moment, not a state: passed on to every screen (the lids are closed, so it is only heard, on the TV page) |
+| `{"type":"angle","pitch":10,"yaw":-5}` | Aim the shower head, degrees from how it was placed: `pitch` tilts it (up +), `yaw` swivels it about the vertical (the room's right as seen from the shower +); either may come alone. Each is kept to -30 .. 30 and rounded to 0.1. Not undone; `end-session` straightens it |
 
 ## Messages the server sends
 
 | Message | When | What a client does |
 | --- | --- | --- |
-| `{"type":"state","state":{"tap":"B",...},"camera":{"yaw":0,"pitch":0},"view":"3d","layout":{},"room":null,"headtrack":false,"water":false,"tap":false}` (+ `"moves":[...]` when something is moved or the room is resized) | Once, right after connecting | Apply everything. Items absent from `state` show their first option |
+| `{"type":"state","state":{"tap":"B",...},"camera":{"yaw":0,"pitch":0},"view":"3d","layout":{},"room":null,"headtrack":false,"water":false,"tap":false,"angle":{"pitch":0,"yaw":0}}` (+ `"moves":[...]` when something is moved or the room is resized) | Once, right after connecting | Apply everything. Items absent from `state` show their first option |
 | `{"type":"set","category":"tap","value":"B"}` | Every change and every undo, to every client (an undo back to "never chosen" sends the first option) | Apply it |
 | `{"type":"camera","yaw":-45,"pitch":10}` | After every `camera`, and after `end-session` | Turn and tilt the view (Unreal eases into it) |
 | `{"type":"view","mode":"plan"}` | After every `view`, and after `end-session` | The TV page shows that view; phones update their button |
@@ -74,8 +75,9 @@ from now on answer errors as `{"message": "A sentence.", "code": "STABLE_CODE", 
 | `{"type":"headtrack","on":true}` | When tracking turns on or off; `{"type":"headtrack","on":false,"error":"..."}` when the tracker fails (a tracker that can't start at all: `head` 0,0,0 and `headtrack` off right after the `on`) | The TV page shows the button state |
 | `{"type":"water","on":true}`, `{"type":"tap","on":true}` | After every `water` / `tap`, and after `end-session` (off) | Unreal plays or stops the baked water (it follows the chosen shower head, tap and basin, and their moves on the plan); the TV page plays or stops the sound; every screen shows the button |
 | `{"type":"flush"}` | After every `flush` (extra fields dropped) | The TV page plays the flush sound; Unreal does nothing |
+| `{"type":"angle","pitch":10,"yaw":-5}` | After every `angle` (both angles), and after `end-session` (0, 0) | Unreal turns the shower heads about the end of their arms, and the water turns with them (the baked floor splash too, so it floats or sinks a little near the limits); phones move their sliders |
 | `{"type":"voice","transcript":"...","reply":"..."}` | After every spoken request that was acted on or answered; also with `"transcript":""` when a phone tap triggered the pairing rule, to say why | Show the caption |
-| `{"type":"session-ended"}` | After `end-session` (preceded by a `set` for every category, `headtrack`, `water`, `tap`, `camera`, `view`, `layout`, `room` and `moves`) | Phones switch the microphone off and show "Session ended" |
+| `{"type":"session-ended"}` | After `end-session` (preceded by a `set` for every category, `headtrack`, `angle`, `water`, `tap`, `camera`, `view`, `layout`, `room` and `moves`) | Phones switch the microphone off and show "Session ended" |
 | `{"type":"error","reason":"bad_json"}` | Only to the sender: the frame wasn't JSON | Log it |
 | `{"type":"error","reason":"bad_command","received":{...}}` | Only to the sender: unknown type or invalid fields | Log it |
 | `{"type":"error","reason":"nothing_to_undo"}` | Only to the sender: `undo` with an empty history | Ignore or show it |
@@ -162,6 +164,7 @@ VariantSetsActor->SwitchOnVariantByName(Category, Value);
 ```
 
 `CommandBusClient` handles `state`, `set`, `camera`, `head`, `layout` (its `camera` key), `moves`, `water` and
-`tap` (`CommandBusWater`: one actor shows the baked frames placed hidden in the level, 30 a second), and ignores
+`tap` (`CommandBusWater`: one actor shows the baked frames placed hidden in the level, 30 a second), `angle`
+(`CommandBusShowerHead`: each head turns about its arm tip, on top of any move on the plan), and ignores
 the rest (a `flush` too); `CommandBusMessages.h` has a C++ struct for each, mirroring its schema. It reads
 `GET /state` on start, reconnects every 2 s if the server drops, and never sends messages. It compiles against UE 5.7.

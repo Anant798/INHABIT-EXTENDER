@@ -68,8 +68,8 @@ shadows (the long cove strips need area shadows), no baked lighting.
 
 ## Test
 
-**Unit tests, no level needed.** The listener's parsing and camera maths (16 automation tests,
-`Inhabit.CommandBus`: messages, moves, view, water timing, frame cap), headless after a build:
+**Unit tests, no level needed.** The listener's parsing and camera maths (19 automation tests,
+`Inhabit.CommandBus`: messages, moves, view, water timing, frame cap, shower head angle), headless after a build:
 
 ```powershell
 & "C:\Program Files\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\Inhabit.uproject" -ExecCmds="Automation RunTests Inhabit.CommandBus;Quit" -nullrhi -unattended -nosplash
