@@ -149,5 +149,5 @@ VariantSetsActor->SwitchOnVariantByName(Category, Value);
 ```
 
 `CommandBusClient` handles `state`, `set`, `camera`, `head`, `layout` (its `camera` key) and `moves`, and
-ignores the rest. It reads `GET /state` on start, reconnects every 2 s if the server drops, and never
-sends messages. It compiles against UE 5.7.
+ignores the rest; `CommandBusMessages.h` has a C++ struct for each, mirroring its schema. It reads
+`GET /state` on start, reconnects every 2 s if the server drops, and never sends messages. It compiles against UE 5.7.
