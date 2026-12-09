@@ -1,0 +1,8 @@
+# Build output and installed packages
+dist/
+node_modules/
+# Generated from schema/ by npm run schema:types; never hand-edited (CLAUDE.md rule 9)
+src/generated/
+package-lock.json
+# Product content, edited by hand in its own compact layout (one option per line)
+src/catalogue/catalogue.json
