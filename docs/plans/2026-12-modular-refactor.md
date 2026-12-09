@@ -149,6 +149,15 @@
 | 2026-12-09 | The old page's `body.idle` / `body.planview` classes sit on the page's `.tv` wrapper (same rules otherwise, same cascade order); the server's tests use a stand-in TV build (`createServer({ tvBuild })`); `/tv` before the build answers 503 with a plain note and the server logs it at start-up (`pages` logger) | React owns its root, not `<body>`; the server must not need the page built to be tested |
 | 2026-12-09 | Kept as the old page did: a failed plan fetch is only logged in the browser console (`eslint-disable` with the reason), not shown on screen | Showing a message is a visible change: for the owner, with phase 12 |
 | 2026-12-09 | Ruff 0.17.6 pinned in `ruff.toml` (repo root), run with `uvx` (nothing installed in the project); 120 columns, `py311`, rules E, F, I, UP, B. Excluded: `unreal/Samples`, `tools/bin`, `tools/models`, and `tools/floorplan/xplor_predict.py` (XPLOR's code, kept unchanged). E741 off for `blender/` (`O = bpy.data.objects`); `spawn()`'s defaults keep a `noqa: B008`. mypy not added (Appendix B) | Format sweep checked by comparing each file's `ast.dump` before and after |
+| 2026-12-09 | Phase 12 (owner): when the plan's geometry (`plan.json`) fails to load, **both pages stay console-only** and keep the last drawing, as before | No visible change in the refactor; an on-screen message is a small follow-up |
+| 2026-12-09 | Phase 12 (owner): `tablet/assets/intro.js` **deleted**; both pages use the React intro (`features/intro`, which takes the video's accessible name as `label`: each page kept its own) | Nothing loads it any more (rules §3: no dead code) |
+| 2026-12-09 | The phone page is Vite's second input (`index.html`), served from `tablet/dist` like `/tv`: `PagesDirs.phone` is gone, both pages answer 503 with a note before the build, both are `no-cache`, each has its policy from `pagePolicy(page, host)`. The phone's adds `media-src data:` (spoken replies are `data:` WAVs) and `connect-src blob:` (three.js fetches the models' textures from `blob:` URLs) and has `frame-src 'none'`. What both pages share is one chunk named `app/shared-*.js`. The server tests' option is now `pagesBuild` | One way to serve both pages (rules §14); every host a page needs is listed on purpose (rules §8) |
+| 2026-12-09 | Phone features: `catalogue/` (`fittings.ts` pure: `FITTINGS`, `CHIP_SECTIONS`, `numbered`, `chosen`, `chipTitle`, `dotBackground`; `catalogue.tsx`), `viewer3d/` (`model-script.ts`: typed front of the generated `model3d.js`, loaded once on first use; `model-stage.ts`: `ModelStage`, one model and its finish; `viewer.tsx`), `voice/` (`detector.ts` `SpeechDetector` and `wav.ts` `toWav`, pure; `microphone.ts` `Microphone` with the browser passed in; `reply-player.ts`; `voice.tsx` `VoiceBar`), `status/` (`ConnectionStatus`). `look/` adds the dial (`dial.ts` pure + `LookThrottle`; `dial-look.tsx` `DialSession`, `DialLookControls`); `plan/` adds `PlanSheet` and `ScreenViewButton`; `session/` adds `useSessionEnded` (the TV's `SessionEnded` uses it too) and the phone's `SessionOver`; `UploadButton` takes `id`, `className`, `title` | Layers as rules §4.1 for the pages; the parts that can't run in jsdom (WebGL, the microphone) are behind small fronts with stand-ins in `test/fakes.ts` |
+| 2026-12-09 | Each page keeps its own look-around and view-switch behaviour: the phone sends at once and then at most every 66 ms, with the last position 70 ms after the last move (`LookThrottle`); the TV keeps `LookController` (60 ms). The phone's "2D plan on the screen" only asks the server (the TV's switch also works locally when the server is down) | As the old pages did |
+| 2026-12-09 | `core/`: `Connection.onStatus()` (the phone's badge), `RoomState.synced` (nothing is ticked before the server's `state`, as before), the `voice` caption in `ServerMessage`, `set` in `ClientMessage`, `postVoice()` in `api.ts`. The phone opens its WebSocket only once the catalogue is in, as before | Only `core/` talks to the network; the store stays one pure `reduce()` |
+| 2026-12-09 | Accepted differences on the phone: the 3D viewer's finish chips follow every `set` of that finish from any screen (the old page repainted the model but left the old chip ticked); the slider's "10° up" text follows the finger at once (the old page updated it with each send, up to 66 ms later: React keeps the input in step); the dial and slider have `aria-valuetext` from the start (old: after the first change); the closed viewer leaves the DOM (old: hidden); `/` before the build answers 503 (it always existed before) | None changes a message; checked side by side (below) |
+| 2026-12-09 | Equivalence checked with `main`'s build (old phone page) and the new one side by side on spare ports, with the same tools folder, each driven by the same script in headless Chrome 390x844 (intro, Skip, a fitting in 3D, a finish, arrow keys, Close, three chips, dial keys, tilt keys, a dial drag, Centre, the TV's view twice, the floor plan with a drag, Undo, Reset, Close, two typed requests (one a question), the upload card, end-session from another client): the **same 30 messages sent in the same order**, the same 54 received, the same visible state at all 18 checkpoints, the same console output, no exceptions, **no CSP violation**. 12 screenshots: 9 pixel-identical (the full 2,742-px page twice); the intro (another video frame), the 3D viewer twice (WebGL shading caught at another moment) and the plan (7 pixels, 1 level of anti-aliasing) differ. The script isn't kept | — |
+| 2026-12-09 | Tablet coverage floors raised to 97 % lines, 90 % branches, 92 % functions (measured 98.37 / 91.03 / 93.1) | Rules §9: raise as coverage grows |
 
 ## Target structure
 
@@ -249,7 +258,7 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 | 9 | `chore/tooling-foundations` | ESLint + Prettier (+ Ruff), one `npm run check`, coverage floors, request ids + request logging + security headers, `.gitattributes` for LF; each in its own commit | Done, awaiting review: **219 tests, 219 pass** (212 before + 7 new), `npm run check` clean (zero lint warnings), coverage 94.17 % lines / 90.88 % branches / 86.54 % functions (floors 93 / 90 / 85), Ruff clean. No CSP yet (owner: with the React pages) |
 | 10 | `refactor/plan-core` | Split `plan.js` into `plan-core.js` (maths) and the drawing / editing code; server loads only the core | Done, awaiting review: **221 tests, 221 pass** (219 before + 2 new), `npm run check` clean, coverage 94.93 % lines / 90.58 % branches / 88.56 % functions. `LayoutSession.moves()` 420–520 ms → ~60 ms |
 | 11 | `refactor/tablet-react-tv` | Vite + React + TS set-up in `tablet/`, served by Express; **TV page** rebuilt as features; Vitest + Testing Library | Done, awaiting review: server **226 tests, 226 pass** (221 before + 5 new), `npm run check` clean, coverage 94.96 / 90.58 / 88.41 %; tablet **36 tests, 36 pass**, `npm run check` clean, coverage 97.54 % lines / 90.35 % branches / 89.92 % functions (floors 96 / 88 / 87). CSP on the TV page |
-| 12 | `refactor/tablet-react-phone` | **Phone page** rebuilt as features (catalogue, 3D viewer, look dial, plan, voice) | Not started |
+| 12 | `refactor/tablet-react-phone` | **Phone page** rebuilt as features (catalogue, 3D viewer, look dial, plan, voice) | Done, awaiting review: server **227 tests, 227 pass** (226 before + 1 new), `npm run check` clean, coverage 95.04 / 90.65 / 88.41 %; tablet **76 tests, 76 pass** (36 before + 40 new), `npm run check` clean, coverage 98.37 % lines / 91.03 % branches / 93.1 % functions (floors raised to 97 / 90 / 92). CSP on both pages |
 | 13 | `refactor/python-tools` | Head tracker and floor-plan reader split + unit tests | Not started |
 | 14 | `refactor/unreal` | `build_level.py` package; `CommandBusClient` split, message structs matching `schema/` | Not started |
 
@@ -573,4 +582,48 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
   way for both with the owner.
 - `showerFit`'s unused `room` parameter and the HEAD routes (phase 8/10 notes) are still untouched.
 
-**Next:** phase 12, `refactor/tablet-react-phone`, in a new chat.
+**Phase 11 merged** into `main` (PR #14).
+
+**Done:** Phase 12 (`refactor/tablet-react-phone`, from `main`):
+- The phone page in React: `tablet/index.html` is Vite's second entry; `src/phone/` (`PhoneApp`, `main.tsx`,
+  `phone.css`: the old page's styles, unchanged); new features `catalogue`, `viewer3d`, `voice`, `status`; `look`,
+  `plan`, `session`, `intro`, `upload` and `core/` extended (see Decisions). `assets/intro.js` deleted.
+- Server `pages/`: `/` and `/index.html` from `tablet/dist`, never cached, with the phone's
+  Content-Security-Policy (`pagePolicy`); 503 with a note before the build, like `/tv`.
+- `start-demo.ps1` and `make-package.ps1` need `tablet/dist/index.html` too; the package no longer copies
+  `tablet/index.html`. `npm run dev` serves the phone page at `/` (the WebSocket there still goes to the server) and
+  passes `/voice` through.
+- New tests: tablet 40 (the phone page as a visitor sees it 16, dial rules and throttle 6, catalogue rules 2, model
+  stage 3, model script 2, speech detection and WAV 3, microphone and reply player 8); server `pages/csp.test.ts`
+  (+1), the page route tests reworked for both pages.
+- Docs: `CLAUDE.md`, `README.md`, overview §4 and §9.2, protocol (`/`, `/app/*`), rules Appendix B (the phone's CSP
+  and page tests are no longer gaps).
+
+**Phase 12 verified:**
+- Server `npm run check`: **227 tests, 227 pass**, coverage 95.04 / 90.65 / 88.41 %. Tablet `npm run check`:
+  typecheck, lint, format clean, **76 tests, 76 pass**, coverage 98.37 / 91.03 / 93.1 %, build clean
+  (`phone-*.js` 13.9 kB, `tv-*.js` 5.6 kB, `shared-*.js` 236.5 kB / 74.1 kB gzipped, `phone-*.css` 8.5 kB).
+- Old and new phone pages side by side in headless Chrome (see Decisions): the same messages, states and console,
+  no CSP violation; 9 of 12 screenshots pixel-identical, the rest explained.
+- `/` headers on the running build (no-cache, the phone's CSP with its own ws/wss). `npm run dev`: Vite serves `/`
+  and `/tv.html`, its WebSocket at `/` got the server's `state`, `/catalogue` and `POST /voice` answered.
+
+**Phase 12 not verified:**
+- A real phone (incl. iPad Safari), its real microphone (headless Chrome had none: both pages showed "Microphone
+  blocked"), wake lock, the intro's sound, pinch-zoom on the plan, the 3D viewer on a phone's GPU, and the demo
+  smoke test with Unreal and the TV.
+- `tools/make-package.ps1` end to end (needs the cooked Unreal build); `start-demo.ps1` not run.
+
+**Finding (not from this phase, same in the old page):** the dial follows every `camera` message from the server
+while no finger is on it, including the echo of its own earlier sends. Arrow keys pressed faster than the echo
+comes back (seen in the side-by-side run, keys sent back to back by the script) can jump back a step; with 150 ms between keys
+both pages behave. Not visible with a finger (held while dragging). A fix (ignore echoes of this phone's own
+recent sends) would be a behaviour change: for the owner.
+
+**Notes for phase 13 (Python tools):**
+- Open question (top of this plan): `unittest` or `pytest`. Nothing in `tablet/` or `control-server/` should need
+  to change; the server's `headtrack/` and `floorplan/` stand-in tests describe what the tools print
+  (`schema/headtrack/head`, `schema/floorplan/plan`).
+- Still untouched from earlier notes: `showerFit`'s unused `room` parameter, the HEAD routes helper.
+
+**Next:** phase 13, `refactor/python-tools`, in a new chat.
