@@ -33,8 +33,9 @@ export function findValue(norm: string): string | null {
   if (num("b|2|two") || hasPhrase(norm, ["second"])) return "B";
   if (num("c|3|three") || hasPhrase(norm, ["third"])) return "C";
   if (num("d|4|four") || hasPhrase(norm, ["fourth"])) return "D";
-  if (num("[5-9]|five|six|seven|eight|nine") || hasPhrase(norm, ["fifth"])) return "E"; // more than any item has: says so
-  const tail = / (a|b|c|d)$/.exec(norm); // "tap b", "show me commode a", "basin c"
+  if (num("5|five") || hasPhrase(norm, ["fifth"])) return "E";
+  if (num("[6-9]|six|seven|eight|nine")) return "F"; // more than any item has: says so
+  const tail = / (a|b|c|d|e)$/.exec(norm); // "tap b", "show me commode a", "basin c"
   if (tail) return tail[1].toUpperCase();
   if (hasPhrase(norm, ["other", "another", "different", "next", "change", "switch", "swap"])) return "toggle";
   return null;
@@ -66,18 +67,27 @@ export function resolve(category: Category, value: string | null, state: State):
   }
   if (value === "A") return { value: first };
   if (value === "B") return { value: second };
-  const letter = "CDE".indexOf(value) + 2; // option C, D, or past the last ("tap 5")
+  const letter = "CDEF".indexOf(value) + 2; // option C, D, E, or past the last ("commode 6")
   if (letter >= 2 && value.length === 1)
     return opts[letter]
       ? { value: opts[letter] }
-      : { reply: `The ${NAMES[category]} only has ${["", "", "two", "three", "four"][opts.length]} options.` };
+      : { reply: `The ${NAMES[category]} only has ${["", "", "two", "three", "four", "five"][opts.length]} options.` };
   if (OPTIONS[category].includes(value)) return { value };
   return { reply: `The ${NAMES[category]} doesn't come in ${value.toLowerCase()}.` };
 }
 
 // Items a colour or mood belongs to ("grey" -> wall tiles, "black" -> four finishes); A/B: none.
 export function ownersOf(value: string | null): Category[] {
-  if (!value || value === "A" || value === "B" || value === "C" || value === "D" || value === "E" || value === "toggle")
+  if (
+    !value ||
+    value === "A" ||
+    value === "B" ||
+    value === "C" ||
+    value === "D" ||
+    value === "E" ||
+    value === "F" ||
+    value === "toggle"
+  )
     return [];
   return ALL.filter((c) => OPTIONS[c].includes(value));
 }

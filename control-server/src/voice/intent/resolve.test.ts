@@ -25,6 +25,9 @@ test("findValue: colours and moods, letters and numbers, ordinals, a trailing le
     ["basin number 3", "C"],
     ["the fourth one", "D"],
     ["tap 5", "E"],
+    ["the fifth one", "E"],
+    ["commode 6", "F"], // past the last of any item: says so
+    ["show me commode e", "E"],
     ["show me commode a", "A"],
     ["the original", "A"],
     ["show me something different", "toggle"],
@@ -54,7 +57,8 @@ test("resolve: toggle wraps, letters pick, too far or the wrong colour says so",
   assert.deepEqual(resolve("tap", null, {}), { value: "B" });
   assert.deepEqual(resolve("tap", "toggle", { tap: "D" }), { value: "A" });
   assert.deepEqual(resolve("commode", "C", {}), { value: "C" });
-  assert.deepEqual(resolve("commode", "D", {}), { reply: "The commode only has three options." });
+  assert.deepEqual(resolve("commode", "E", {}), { value: "E" });
+  assert.deepEqual(resolve("commode", "F", {}), { reply: "The commode only has five options." });
   assert.deepEqual(resolve("tap", "E", {}), { reply: "The tap only has four options." });
   assert.deepEqual(resolve("lighting", "Night", {}), { value: "Night" });
   assert.deepEqual(resolve("lighting", "Grey", {}), { reply: "The lighting doesn't come in grey." });
@@ -63,9 +67,9 @@ test("resolve: toggle wraps, letters pick, too far or the wrong colour says so",
 test("ownersOf and categoryForValue: which items a colour or mood belongs to", () => {
   assert.deepEqual(ownersOf("Grey"), ["walltile"]);
   assert.equal(categoryForValue("Grey"), "walltile");
-  assert.equal(ownersOf("Black").length, 5);
+  assert.equal(ownersOf("Black").length, 6); // five finishes and the commode lid
   assert.equal(categoryForValue("Black"), null);
-  for (const v of [null, "A", "B", "C", "D", "E", "toggle"]) assert.deepEqual(ownersOf(v), [], String(v));
+  for (const v of [null, "A", "B", "C", "D", "E", "F", "toggle"]) assert.deepEqual(ownersOf(v), [], String(v));
 });
 
 test("list and describe: the sentences the replies are made of", () => {

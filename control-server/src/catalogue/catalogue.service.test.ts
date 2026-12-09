@@ -9,7 +9,7 @@ const CERAMIC = ["White", "Biscuit", "Dune", "Black"];
 test("catalogue: options from the JSON match the list the voice used to hard-code, in the same order", () => {
   assert.deepEqual(OPTIONS, {
     tap: ["A", "B", "C", "D"],
-    commode: ["A", "B", "C"],
+    commode: ["A", "B", "C", "D", "E"],
     washbasin: ["A", "B", "C"],
     showerhead: ["A", "B", "C"],
     walltile: ["Beige", "Grey", "Calacatta", "Emerald", "BlackGold"],
@@ -17,6 +17,7 @@ test("catalogue: options from the JSON match the list the voice used to hard-cod
     tapfinish: METAL,
     showerheadfinish: METAL,
     commodefinish: CERAMIC,
+    commodelidfinish: CERAMIC,
     washbasinfinish: CERAMIC,
     screenfinish: METAL,
   });
@@ -32,7 +33,7 @@ test("catalogue: names and numbers", () => {
 });
 
 test("catalogue: GET /catalogue's object is the file as written (keys in file order)", () => {
-  assert.deepEqual(Object.keys(CATALOGUE).slice(-3), ["screenfinish", "commodefinish", "washbasinfinish"]);
+  assert.deepEqual(Object.keys(CATALOGUE).slice(-3), ["commodefinish", "washbasinfinish", "commodelidfinish"]);
 });
 
 test("parseCatalogue: refuses a catalogue the server can't use, naming the problem", () => {

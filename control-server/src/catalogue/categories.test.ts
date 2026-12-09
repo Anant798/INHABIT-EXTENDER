@@ -12,11 +12,12 @@ test("categories: CATEGORIES is exactly the schema's list of items", () => {
   assert.deepEqual(Object.keys(schema.properties).sort(), [...schema.required].sort());
 });
 
-test("categories: finishes are the five *finish items; the rest have models or looks", () => {
+test("categories: finishes are the six *finish items; the rest have models or looks", () => {
   assert.deepEqual(CATEGORIES.filter(isFinish), [
     "tapfinish",
     "showerheadfinish",
     "commodefinish",
+    "commodelidfinish",
     "washbasinfinish",
     "screenfinish",
   ]);

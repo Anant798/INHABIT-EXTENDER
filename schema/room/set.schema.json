@@ -9,11 +9,11 @@
     "category": {
       "enum": [
         "tap", "commode", "washbasin", "showerhead", "walltile", "lighting",
-        "tapfinish", "showerheadfinish", "commodefinish", "washbasinfinish", "screenfinish"
+        "tapfinish", "showerheadfinish", "commodefinish", "commodelidfinish", "washbasinfinish", "screenfinish"
       ],
       "description": "The item: one of the catalogue's items (schema/catalogue/catalogue.schema.json)."
     },
-    "value": { "type": "string", "description": "The option's value in catalogue.json: a model letter (A-D), a look or a finish name." }
+    "value": { "type": "string", "description": "The option's value in catalogue.json: a model letter (A-E), a look or a finish name." }
   },
   "required": ["type", "category", "value"]
 }

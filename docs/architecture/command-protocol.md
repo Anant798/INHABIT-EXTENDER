@@ -91,13 +91,13 @@ numbers, swatches); this table summarises it and must be updated with it.
 | category | values |
 | --- | --- |
 | `tap` | `A` Purist tall deck, `B` Purist wall-mount, `C` Vive tall deck, `D` Vive wall-mount |
-| `commode` | `A` Veil compact, `B` Veil one-piece, `C` Brazn rimless |
+| `commode` | `A` Veil compact, `B` Veil one-piece, `C` Brazn rimless, `D` Studio two-piece, `E` Studio wall-hung round (D and E are Inhabit concept shapes, no Kohler SKU, each with a separate lid) |
 | `washbasin` | `A` Veil oval vessel, `B` Vox round vessel, `C` Vox rectangle vessel |
 | `showerhead` | `A` Purist single-spray, `B` Purist 2-in-1 combo, `C` Contemporary 10" rainhead |
 | `walltile` | `Beige`, `Grey`, `Calacatta`, `Emerald`, `BlackGold` |
 | `lighting` | `Warm`, `Daylight`, `Evening` (downlights off: cove, niches, mirror glow, slat wash), `Night` (under-vanity glow and dimmed niches) |
 | `tapfinish`, `showerheadfinish`, `screenfinish` | `Black`, `Chrome`, `Brass`, `Bronze` (Kohler -BL, -CP, -2MB, -BV; `screenfinish` is the shower screen's frame) |
-| `commodefinish`, `washbasinfinish` | `White`, `Biscuit`, `Dune`, `Black` (Kohler -0, -96, -NY, -7) |
+| `commodefinish`, `washbasinfinish`, `commodelidfinish` | `White`, `Biscuit`, `Dune`, `Black` (Kohler -0, -96, -NY, -7; `commodelidfinish` is the lid and seat of commodes `D` and `E`, coloured apart from their base, which takes `commodefinish`; the other commodes ignore it) |
 
 **Pairing rule:** the deck taps (`tap` `A` Purist, `C` Vive) can't serve the Vox rectangle basin
 (`washbasin` `C`, which covers the counter where they stand). Setting the basin to `C` while the tap is

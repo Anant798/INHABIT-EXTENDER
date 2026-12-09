@@ -23,6 +23,7 @@ export const CATEGORY_WORDS: Record<Category, string[]> = {
   tapfinish: [],
   showerheadfinish: [],
   commodefinish: [],
+  commodelidfinish: ["lid", "lids", "seat", "cover"], // the lid and seat of commodes D and E, apart from their base
   washbasinfinish: [],
   screenfinish: ["frame", "screen", "partition", "enclosure", "glass"],
 };
@@ -69,6 +70,8 @@ export const OPTION_WORDS: Partial<Record<Category, Record<string, string[]>>> =
     A: ["compact"],
     B: ["one piece", "onepiece", "1 piece", "floor", "floor standing", "floor mounted", "skirted", "with tank", "tank"],
     C: ["rimless", "brazn", "brazen"],
+    D: ["two piece", "twopiece", "2 piece", "square", "close coupled"],
+    E: ["round", "round front", "oval"],
   },
   showerhead: {
     A: ["single spray", "single function", "single"],
