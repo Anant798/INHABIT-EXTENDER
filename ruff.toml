@@ -10,3 +10,7 @@ extend-exclude = ["unreal/Samples", "tools/bin", "tools/models", "tools/floorpla
 [lint]
 # pycodestyle errors, pyflakes, import order, pyupgrade, bugbear
 select = ["E", "F", "I", "UP", "B"]
+
+[lint.per-file-ignores]
+# O = bpy.data.objects: the Blender scripts' shorthand, used on almost every line.
+"blender/*.py" = ["E741"]

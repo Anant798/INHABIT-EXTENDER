@@ -125,7 +125,7 @@ def find_door(mask, gray, room, mmpx):
     # Where the model put door pixels, per wall: (pixel count, their middle along the wall).
     seen = {}
     ys, xs = np.nonzero(mask == DOOR)
-    for x, y in zip(xs, ys):
+    for x, y in zip(xs, ys, strict=False):
         g = {"W": abs(x - x0), "E": abs(x - x1), "N": abs(y - y0), "S": abs(y - y1)}
         wall = min(g, key=g.get)
         if g[wall] * mmpx < 1000 and x0 - probe * 3 <= x <= x1 + probe * 3 and y0 - probe * 3 <= y <= y1 + probe * 3:

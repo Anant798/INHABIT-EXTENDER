@@ -1,7 +1,9 @@
 # Renders every fixture in every finish for the client variant sheet (docs/variant-sheet.html).
 # blender -b room/room_shell.blend --python render_variants.py  ->  ../docs/variants/<item>-<model>-<finish>.png
 # Finish colours are the Unreal ones (unreal/Scripts/build_level.py MATS), like the thumbnails' studio set-up.
-import bpy, os
+import os
+
+import bpy
 from mathutils import Vector
 
 OUT = os.path.join(os.path.dirname(bpy.data.filepath), "..", "..", "docs", "variants")

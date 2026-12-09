@@ -6,8 +6,10 @@
 # importer, and its legacy importer drops the towels as "degenerate".)
 # Inputs: ../blender/export/room_shell.fbx (export it from room_shell.blend, see blender/README.md)
 #         ../blender/textures/*.jpg
+import json
 import math
 import os
+
 import unreal
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -94,11 +96,11 @@ def texparam(mat, name, tex, sampler, x, y):
 
 
 def lerp(mat, a, a_out, b, b_out, alpha, x, y):
-    l = expr(mat, unreal.MaterialExpressionLinearInterpolate, x, y)
-    MEL.connect_material_expressions(a, a_out, l, "A")
-    MEL.connect_material_expressions(b, b_out, l, "B")
-    MEL.connect_material_expressions(alpha, "", l, "Alpha")
-    return l
+    node = expr(mat, unreal.MaterialExpressionLinearInterpolate, x, y)
+    MEL.connect_material_expressions(a, a_out, node, "A")
+    MEL.connect_material_expressions(b, b_out, node, "B")
+    MEL.connect_material_expressions(alpha, "", node, "Alpha")
+    return node
 
 
 def mul(mat, a, a_out, b, b_out, x, y):
@@ -354,7 +356,7 @@ eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 les.new_level(MAP)
 
 
-def spawn(cls, loc=unreal.Vector(0, 0, 0), rot=unreal.Rotator(0, 0, 0), label=None):
+def spawn(cls, loc=unreal.Vector(0, 0, 0), rot=unreal.Rotator(0, 0, 0), label=None):  # noqa: B008 (only read, never changed)
     a = eas.spawn_actor_from_class(cls, loc, rot)
     if label:
         a.set_actor_label(label)
@@ -417,7 +419,8 @@ SPOTS = {
     "L_Down_Warmer": (2.70, 0.32),
 }
 
-# Per state watts (Blender inhabit_variants.py). Fill 200, not Blender's 350: Lumen's bounce is brighter than Cycles here.
+# Per state watts (Blender inhabit_variants.py). Fill 200, not Blender's 350: Lumen's bounce is brighter than
+# Cycles here.
 NICHE = {"L_Niche_Shower": 21.6, "L_Niche_West": 25.2}
 EVENING, NIGHT = (1.0, 0.72, 0.48), (1.0, 0.62, 0.38)
 STATES = {  # watts per group; downlights on in every mood (client). Daylight kept below white-out on the white marble;
@@ -446,7 +449,9 @@ def watts(name, s):
 
 
 def srgb(c):  # light colour is an sRGB FColor; Blender gives linear
-    f = lambda v: 1.055 * v ** (1 / 2.4) - 0.055 if v > 0.0031308 else 12.92 * v
+    def f(v):
+        return 1.055 * v ** (1 / 2.4) - 0.055 if v > 0.0031308 else 12.92 * v
+
     return unreal.Color(r=round(f(c[0]) * 255), g=round(f(c[1]) * 255), b=round(f(c[2]) * 255), a=255)
 
 
@@ -494,7 +499,6 @@ for name, a in LIGHTS.items():
     a.set_editor_property("tags", [unreal.Name(name)])
     p = a.get_actor_location()
     LIGHT_POS[name] = [round(p.x * 10), round(-p.y * 10), round(p.z * 10)]
-import json
 
 with open(os.path.join(ROOT, "tablet", "assets", "lights.json"), "w", encoding="utf8", newline="\n") as f:
     json.dump(LIGHT_POS, f, separators=(",", ":"))
@@ -704,5 +708,5 @@ variant_set(
 
 les.save_current_level()
 EAL.save_loaded_asset(lvs)
-unreal.log("INHABIT_BUILD_OK meshes=%d lights=%d" % (len(MESH), len(LIGHTS)))
+unreal.log(f"INHABIT_BUILD_OK meshes={len(MESH)} lights={len(LIGHTS)}")
 unreal.SystemLibrary.quit_editor()

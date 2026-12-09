@@ -6,7 +6,11 @@
 #
 # plan.json: millimetres, origin at the room's inside south-west corner, x east, y north. Every footprint is
 # the convex hull of the object's evaluated mesh (modifiers applied) seen from above: measured, not drawn.
-import bpy, json, os, datetime
+import datetime
+import json
+import os
+
+import bpy
 from mathutils import Vector
 
 HERE = os.path.dirname(bpy.data.filepath)
@@ -112,7 +116,10 @@ def hull(pts):  # Andrew's monotone chain, counter-clockwise, in mm
     pts = sorted(set((round(x * 1000), round(y * 1000)) for x, y in pts))
     if len(pts) < 3:
         return [list(p) for p in pts]
-    cross = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
     lo, up = [], []
     for p in pts:
         while len(lo) >= 2 and cross(lo[-2], lo[-1], p) <= 0:

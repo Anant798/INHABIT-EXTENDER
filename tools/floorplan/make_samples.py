@@ -30,7 +30,9 @@ def make(name, w, d, door_wall, door_c, door_w):
     # Room inside's south-west corner on the page (page y grows down; plan y north = up).
     ox = (595 - w * k) / 2
     oy = 842 / 2 + d * k / 2 + 20
-    P = lambda x, y: fitz.Point(ox + x * k, oy - y * k)
+
+    def P(x, y):
+        return fitz.Point(ox + x * k, oy - y * k)
 
     def rect(x0, y0, x1, y1):
         page.draw_rect(fitz.Rect(P(x0, y1), P(x1, y0)), color=(0, 0, 0), fill=(0.1, 0.1, 0.1), width=0)

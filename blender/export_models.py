@@ -2,7 +2,9 @@
 #   blender -b room/room_shell.blend --python export_models.py  ->  ../tablet/assets/model-<item>-<model>.glb
 # The finish surface (material slot 0, the one Unreal swaps) is exported as a material named "Finish": the
 # viewer gives it the chosen finish. Modifiers applied, smooth normals kept. The .blend is not saved.
-import bpy, os
+import os
+
+import bpy
 
 OUT = os.path.abspath(os.path.join(os.path.dirname(bpy.data.filepath), "..", "..", "tablet", "assets"))
 ITEMS = {"tap": "ABCD", "washbasin": "ABC", "commode": "ABC", "showerhead": "ABC"}
