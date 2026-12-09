@@ -8,15 +8,20 @@ from .settings import FBX, G
 from .variant_values import WALL_PIECES
 
 
-def import_meshes(tools, mi):
-    """{name: static mesh} from the FBX, each slot given the material instance of the same name."""
+def fbx_options():
+    """Static meshes, one per Blender object, no materials, textures, lightmap UVs or collision."""
     ui = unreal.FbxImportUI()
     ui.import_materials = ui.import_textures = ui.import_as_skeletal = False
     ui.static_mesh_import_data.combine_meshes = False
     ui.static_mesh_import_data.generate_lightmap_u_vs = False
     ui.static_mesh_import_data.auto_generate_collision = False
+    return ui
+
+
+def import_meshes(tools, mi):
+    """{name: static mesh} from the FBX, each slot given the material instance of the same name."""
     mesh = {}
-    for sm in import_file(tools, FBX, G + "/Meshes", ui):
+    for sm in import_file(tools, FBX, G + "/Meshes", fbx_options()):
         if not isinstance(sm, unreal.StaticMesh):
             continue
         name = sm.get_name().replace("room_shell_", "")

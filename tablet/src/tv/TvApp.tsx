@@ -1,7 +1,9 @@
 // The showroom TV / PC page, put together from its features: the intro plays, then the live room fills the
-// screen; buttons over it (full screen, plan or 3D, head tracking, end session) fade when the mouse rests.
+// screen; buttons over it (full screen, plan or 3D, head tracking, the water, end session) fade when the mouse rests.
+// The water's sounds play here, from the room's speakers.
 import { useEffect, useRef, useState } from "react";
 import { useRoom } from "../core/context";
+import { FixtureButtons, useFixtures, useWaterSounds, type MakeWaterSounds } from "../features/fixtures";
 import { HeadTrackButton, useHeadTracking, type StartCamera } from "../features/headtrack";
 import { Intro } from "../features/intro";
 import { Lookpad, useLook } from "../features/look";
@@ -12,14 +14,16 @@ import { RoomStream } from "../features/stream";
 import { UploadButton, uploadOpen } from "../features/upload";
 import { onTvKey, type TvKeyActions } from "./keys";
 
-/** `startCamera` is for tests: the camera stand-in (the page uses this screen's real camera). */
-export function TvApp({ startCamera }: { startCamera?: StartCamera }) {
+/** `startCamera` and `waterSounds` are for tests: stand-ins for this screen's real camera and Web Audio. */
+export function TvApp({ startCamera, waterSounds }: { startCamera?: StartCamera; waterSounds?: MakeWaterSounds }) {
   const { view } = useRoom();
   const idle = useIdle();
   const fullscreen = useFullscreen();
   const look = useLook();
   const toggleView = useToggleView();
   const head = useHeadTracking(startCamera);
+  const fixtures = useFixtures();
+  useWaterSounds(waterSounds);
   const [confirming, setConfirming] = useState(false);
   const endButton = useRef<HTMLButtonElement>(null);
   const plan = useRef<PlanController | null>(null);
@@ -34,6 +38,9 @@ export function TvApp({ startCamera }: { startCamera?: StartCamera }) {
       toggleFullscreen: fullscreen.toggle,
       toggleView,
       toggleHead: () => void head.toggle(),
+      toggleShower: fixtures.toggleShower,
+      toggleTap: fixtures.toggleTap,
+      flush: fixtures.flush,
       mode: view,
       plan: plan.current,
       move: (dYaw, dPitch) => look.move(dYaw, dPitch),
@@ -55,6 +62,7 @@ export function TvApp({ startCamera }: { startCamera?: StartCamera }) {
       <FullscreenButton on={fullscreen.on} onToggle={fullscreen.toggle} />
       <ViewToggle mode={view} onToggle={toggleView} />
       <HeadTrackButton on={head.on} error={head.error} onToggle={() => void head.toggle()} />
+      <FixtureButtons fixtures={fixtures} />
       <EndSessionButton ref={endButton} onClick={() => setConfirming(true)} />
       <PlanView controllerRef={plan}>
         <UploadButton className="plan-upload" title="Rebuild the room from a floor plan PDF" />

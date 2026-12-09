@@ -92,6 +92,15 @@ namespace
 		{
 			State.Moves = ReadMoves(*Moves);
 		}
+		bool bOn;
+		if (Json.TryGetBoolField(TEXT("water"), bOn))
+		{
+			State.Water = bOn;
+		}
+		if (Json.TryGetBoolField(TEXT("tap"), bOn))
+		{
+			State.Tap = bOn;
+		}
 		const TSharedPtr<FJsonObject>* Choices;
 		if (Json.TryGetObjectField(TEXT("state"), Choices))
 		{
@@ -157,6 +166,11 @@ FCommandBusMessage ParseCommandBusMessage(const FString& Text)
 			Message.Type = ECommandBusMessageType::Moves;
 			Message.Moves = ReadMoves(*Moves);
 		}
+	}
+	else if (Type == TEXT("water") || Type == TEXT("tap"))
+	{
+		Message.Type = Type == TEXT("water") ? ECommandBusMessageType::Water : ECommandBusMessageType::Tap;
+		Json->TryGetBoolField(TEXT("on"), Message.bOn);
 	}
 	else if (Type == TEXT("state"))
 	{

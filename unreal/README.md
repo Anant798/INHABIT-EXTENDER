@@ -8,6 +8,9 @@ Pixel Streaming 2. Builds from the command line without opening the editor:
 & "C:\Program Files\Epic Games\UE_5.7\Engine\Build\BatchFiles\Build.bat" InhabitEditor Win64 Development -Project="$PWD\Inhabit.uproject" -WaitMutex
 ```
 
+The commands here assume the engine's default install folder. If it is elsewhere (`D:\EpicGames\UE_5.7`, say), use
+that path; `tools/setup.ps1` and `tools/start-demo.ps1` read it from `UE_ROOT`.
+
 Message format: `../docs/architecture/command-protocol.md` and `../schema/`.
 
 ## The listener (`Source/CommandBusClient/`)
@@ -38,7 +41,10 @@ have unit tests (see Test).
 & "C:\Program Files\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor.exe" "$PWD\Inhabit.uproject" -ExecutePythonScript="$PWD\Scripts\build_level.py"
 ```
 
-Close the editor first. The editor opens, builds the level (about 2 minutes) and quits. Before
+Close the editor first. The editor opens, builds the level (about 8 minutes with the water) and quits. The log line
+`INHABIT_BUILD_OK meshes=... water=462 lights=...` says it finished and saved; the editor can then crash while it
+quits ("the level editor is not started up yet", exit code 3) because it quits before its window has opened: that
+happens after the save and doesn't affect the level. Before
 building, export `../blender/export/room_shell.fbx` from `../blender/room/room_shell.blend` (see
 `../blender/README.md`). It needs the full editor: the headless `-run=pythonscript` commandlet
 crashes in UE 5.7.4's FBX importer.
@@ -49,6 +55,7 @@ What it builds:
 | --- | --- |
 | Textures, materials | `/Game/Inhabit/Textures` from `../blender/textures`; one master `M_Inhabit` (plus `M_Inhabit_Glass`), an `MI_` instance per Blender material with the same values |
 | Meshes | `/Game/Inhabit/Meshes`, one actor per Blender object, all at the origin (vertices are in world space) |
+| Water | The running water's baked frames (`../blender/bake_water.py`), in `/Game/Inhabit/Meshes/Water`: 3 shower heads x (24 start + 60 loop) and 10 tap-and-basin pairs x (6 + 15), 462 meshes, each placed hidden at the origin. They are **not** rebuilt: the build keeps that folder, imports `../blender/export/water.fbx` over it only when a new bake is there, and gives every frame this build's `MI_Water` / `MI_WaterFilm`. `CommandBusWater` shows one frame at a time, 30 a second, on one actor that stands where the shower head or tap stands |
 | Lights | Blender's 12 lights as rect and spot lights, watts x 683 = lumens. Fixed exposure in the `PostProcess` volume (`EXPOSURE` in the script) |
 | `Camera_TV` | Between the door and the middle of the room (1.05, 0.70 m, height 1.50 m), 100° lens, looking diagonally at the shower; the commode and the door are a short turn away. Fixed in place; turns and tilts (±30°) with the phone's sliders or by dragging on `/tv` (`camera` message, eased in `CommandBusClient::TickComponent`). Auto-activates for player 0 |
 | `LVS_Bathroom` | Variant Sets `tap`, `commode`, `washbasin`, `showerhead` (`A`/`B` swap visibility; showerhead B has its own lower arm), `tapfinish`, `showerheadfinish`, `commodefinish`, `washbasinfinish` (swap the material on both models; the shower one also covers arms, mixer and drain), `walltile` (`Beige`/`Grey` swap wall materials), `lighting` (`Warm`/`Daylight` set every light's intensity and colour, and the LED strip material) |
@@ -60,8 +67,8 @@ shadows (the long cove strips need area shadows), no baked lighting.
 
 ## Test
 
-**Unit tests, no level needed.** The listener's parsing and camera maths (12 automation tests,
-`Inhabit.CommandBus`), headless after a build:
+**Unit tests, no level needed.** The listener's parsing and camera maths (15 automation tests,
+`Inhabit.CommandBus`: messages, moves, view, water timing), headless after a build:
 
 ```powershell
 & "C:\Program Files\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\Inhabit.uproject" -ExecCmds="Automation RunTests Inhabit.CommandBus;Quit" -nullrhi -unattended -nosplash

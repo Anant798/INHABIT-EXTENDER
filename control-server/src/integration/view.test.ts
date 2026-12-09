@@ -32,6 +32,8 @@ test("camera look-around: turns all the way round (wraps), tilt limited, either 
     layout: {},
     room: null,
     headtrack: false,
+    water: false,
+    tap: false,
   });
   a.ws.close();
   b.ws.close();

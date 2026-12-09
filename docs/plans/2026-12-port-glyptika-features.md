@@ -162,6 +162,12 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 | 2026-12-09 | Phase 2: `X-Listen` is a header, so it has no field in `voice/request.schema.json` (that schema is the JSON body); it is described there and in `command-protocol.md`. On the server `direct` is answered like no header, which is what his server did (only `ambient` was checked) | Headers aren't part of the body contract; same behaviour as his build |
 | 2026-12-09 | Phase 2: "engaged" counts from the last answered sentence of that phone session (typed or spoken), as his `dialogues` time did. On the phone, whether a stretch is direct is decided when it is sent, as his was (a stretch queued behind a slow answer may go out after the 10 s and so as ambient) | Same behaviour as his build |
 | 2026-12-09 | Phase 1: `how-inhabit-works.html` keeps his layout and text; only facts that changed were corrected (React pages, feature folders, file names, line counts, test counts, Whisper fallback, added a message-contract row and the server and page libraries). The PDF is printed from the HTML with Edge headless (`msedge --headless --no-pdf-header-footer --print-to-pdf=...`) | The code is the source of truth; the PDF must match the HTML |
+| 2026-12-10 | Phase 3: `water` and `tap` are **required** fields of the `state` message (the server always sends them, as his did). Old readers ignore extra fields; the pages treat a state without them as off | One shape, as `headtrack` |
+| 2026-12-10 | Phase 3: the TV page gets his Shower / Tap / Flush buttons (keys W / T / L, 3D only) and his Web Audio sounds, not only the phone pills | His build had them there; the sound has to come from the room's speakers |
+| 2026-12-10 | Phase 3: `build.clear()` deletes `/Game/Inhabit` asset by asset and keeps `Meshes/Water`; `water.py` loads the frames (or imports `blender/export/water.fbx` when a new bake is there) and sets `MI_Water` / `MI_WaterFilm` by slot name every build | The copied frames are the one exception to "generated is regenerated" and must survive a rebuild; their materials are rebuilt each time |
+| 2026-12-10 | Phase 3: the level's actor index moved out of `FCommandBusMover` into `CommandBusActors`, shared by the moves and the water; the water's frame timing is a pure `FCommandBusFlipbook` with tests | His code had one `FindActor` in the client; today's client is split into files |
+| 2026-12-10 | Phase 3: a missing water frame is logged once, not every frame (his logged it on every tick) | Same behaviour otherwise; a log flood helps nobody |
+| 2026-12-10 | Phase 3: `bake_water.py` ported with Ruff's style; the tap's frame function became a top-level `tap_frame(..., stream)` (Ruff B023). Same random numbers in the same order | Behaviour unchanged; a test bake made all 462 frames |
 
 ## Phases and progress
 
@@ -170,7 +176,7 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 | 0 | Get his work | — | Done (zip without `.git`) |
 | 1 | Docs: mockups, overview | `main` | Done (2026-12-09) |
 | 2 | Voice input | `feat/voice-input` | Done (2026-12-09, PR #18) |
-| 3 | Water, tap, flush | `feat/water` | Not started |
+| 3 | Water, tap, flush | `feat/water` | Done (2026-12-10, PR #19) |
 | 4 | Link drop, 30 fps | `fix/stream-link-drop` | Not started |
 | 5 | Shower angle | `feat/shower-angle` | Not started |
 | 6 | Commodes D and E | `feat/commodes-d-e` | Not started |
@@ -197,3 +203,20 @@ Whisper, base.en): silence gives nothing; Piper-spoken requests, an engaged foll
 the owner then checked real speech on a real phone and found it all good. Not checked: the new flags with the GPU
 Whisper and large-v3-turbo (not installed on this PC).
 Next: phase 3, `feat/water`.
+
+Phase 3 done (2026-12-10, `feat/water`, PR #19, not merged): messages `water`, `tap`, `flush`
+(`schema/fixtures/`, server feature `fixtures/`, `water` and `tap` in `state`, off at end-session, not undone).
+Unreal: `CommandBusWater` (his flipbook player, 30 fps, follows the chosen head, tap and basin and their plan moves),
+`CommandBusActors`, parsing and tests. Level step `inhabit_level/water.py` and `water_values.py`; `clear()` keeps
+`Meshes/Water`; his 462 frames copied (identical to the zip); `MI_Water`, `MI_WaterFilm` added. `blender/bake_water.py`
+ported (a test bake gave 462 frames in 99 s; its output was not used). Pages: `features/fixtures/` (phone pills, TV
+buttons, keys W / T / L, his sounds). Docs: `command-protocol.md`, `overview.md`, `unreal/README.md` (water, build
+time, the quit crash, `UE_ROOT`), `blender/README.md`.
+Tests: 240 server (was 232), 90 page (was 81), 70 Python (was 66), 15 C++ (was 12). Level rebuilt
+(`INHABIT_BUILD_OK meshes=126 water=462 lights=23`; the editor then crashed while quitting, after the save, see
+`unreal/README.md`). **Checked live** (room run windowed, driven over the WebSocket, screenshots): shower A and C on,
+the water follows the head; tap A over basin A and tap D over basin C; the stream follows a 300 mm vanity move;
+end-session turns both off. **Not checked:** the sounds (nothing to listen with here), the tray film's ripples
+(not visible in the screenshots), the TV and phone buttons in a real browser (only page tests), the packaged
+game (`make-package.ps1`) and the Pixel Streaming picture.
+Next: phase 4, `fix/stream-link-drop`.

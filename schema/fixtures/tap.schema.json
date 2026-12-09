@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fixtures/tap.schema.json",
+  "title": "TapMessage",
+  "description": "Both ways. The basin tap running or not. From a client: turn it on or off; from the server, to every client: after every tap message and after end-session (off). Unreal plays the baked stream for the chosen tap and basin, the TV page plays its sound. Not a design choice, so not undone. Extra fields from a client are ignored.",
+  "type": "object",
+  "properties": {
+    "type": { "const": "tap" },
+    "on": { "type": "boolean" }
+  },
+  "required": ["type", "on"]
+}

@@ -1,7 +1,7 @@
 // Generated from schema/snapshot/state.schema.json by `npm run schema:types`. Don't edit: change the schema and regenerate.
 
 /**
- * From the server, to one client, once, right after it connects: everything it needs to show the room as it is now. Apply all of it. Put together from the room's choices, the view's camera and mode, the layout's plan moves, room size and 3D moves, and whether head tracking is on.
+ * From the server, to one client, once, right after it connects: everything it needs to show the room as it is now. Apply all of it. Put together from the room's choices, the view's camera and mode, the layout's plan moves, room size and 3D moves, whether head tracking is on, and whether the shower and the basin tap are running.
  */
 export interface StateMessage {
   type: "state";
@@ -20,6 +20,14 @@ export interface StateMessage {
    * Whether head tracking is on.
    */
   headtrack: boolean;
+  /**
+   * Whether the shower is running, as the water message's on.
+   */
+  water: boolean;
+  /**
+   * Whether the basin tap is running, as the tap message's on.
+   */
+  tap: boolean;
   /**
    * Only when something is moved or the room is resized: where every object stands in the 3D room, as the moves message.
    */

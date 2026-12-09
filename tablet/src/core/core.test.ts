@@ -8,6 +8,8 @@ describe("parseServerMessage", () => {
   it("reads the messages the page knows", () => {
     expect(parseServerMessage('{"type":"camera","yaw":1,"pitch":2}')).toEqual({ type: "camera", yaw: 1, pitch: 2 });
     expect(parseServerMessage('{"type":"session-ended"}')).toEqual({ type: "session-ended" });
+    expect(parseServerMessage('{"type":"water","on":true}')).toEqual({ type: "water", on: true });
+    expect(parseServerMessage('{"type":"flush"}')).toEqual({ type: "flush" });
   });
   it("ignores other types, bad JSON and non-objects", () => {
     for (const text of ['{"type":"moves","moves":[]}', '{"type":"error"}', "{", "null", "3", '"state"', "{}"])
@@ -76,11 +78,27 @@ describe("reduce", () => {
       layout: { tap: { dx: 50, dy: 0 } },
       room: { w: 2000, d: 2000, h: 2700 },
       headtrack: true,
+      water: true,
+      tap: false,
     });
     expect(s.choices).toEqual({ tap: "B", lighting: "Daylight" });
     expect(s).toMatchObject({ view: "plan", viewSeq: 1, camera: { yaw: 10, pitch: -5 }, headtrack: { on: true } });
     expect(s.layout).toEqual({ tap: { dx: 50, dy: 0 } });
     expect(s.room).toEqual({ w: 2000, d: 2000, h: 2700 });
+    expect([s.water, s.tap]).toEqual([true, false]);
+  });
+
+  it("state from a server without the water: the shower and the tap off", () => {
+    const running = reduce({ ...INITIAL_STATE, water: true, tap: true }, {
+      type: "state",
+      state: {},
+      camera: { yaw: 0, pitch: 0 },
+      view: "3d",
+      layout: {},
+      room: null,
+      headtrack: false,
+    } as never);
+    expect([running.water, running.tap]).toEqual([false, false]);
   });
 
   it("each message changes its own part", () => {
@@ -97,6 +115,13 @@ describe("reduce", () => {
     expect(s.room).toBeNull();
     s = reduce(s, { type: "headtrack", on: false, error: "no face" });
     expect(s.headtrack).toEqual({ on: false, error: "no face", seq: 1 });
+    s = reduce(s, { type: "water", on: true });
+    s = reduce(s, { type: "tap", on: true });
+    s = reduce(s, { type: "water", on: false });
+    expect([s.water, s.tap]).toEqual([false, true]);
+    s = reduce(s, { type: "flush" });
+    s = reduce(s, { type: "flush" });
+    expect(s.flushSeq).toBe(2);
     s = reduce(s, { type: "session-ended" });
     expect(s.endedSeq).toBe(1);
   });

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "snapshot/state.schema.json",
   "title": "StateMessage",
-  "description": "From the server, to one client, once, right after it connects: everything it needs to show the room as it is now. Apply all of it. Put together from the room's choices, the view's camera and mode, the layout's plan moves, room size and 3D moves, and whether head tracking is on.",
+  "description": "From the server, to one client, once, right after it connects: everything it needs to show the room as it is now. Apply all of it. Put together from the room's choices, the view's camera and mode, the layout's plan moves, room size and 3D moves, whether head tracking is on, and whether the shower and the basin tap are running.",
   "type": "object",
   "properties": {
     "type": { "const": "state" },
@@ -25,12 +25,14 @@
       "description": "The uploaded room's size, or null for the room as built."
     },
     "headtrack": { "type": "boolean", "description": "Whether head tracking is on." },
+    "water": { "type": "boolean", "description": "Whether the shower is running, as the water message's on." },
+    "tap": { "type": "boolean", "description": "Whether the basin tap is running, as the tap message's on." },
     "moves": {
       "type": "array",
       "items": { "$ref": "../layout/moves.schema.json#/$defs/move" },
       "description": "Only when something is moved or the room is resized: where every object stands in the 3D room, as the moves message."
     }
   },
-  "required": ["type", "state", "camera", "view", "layout", "room", "headtrack"],
+  "required": ["type", "state", "camera", "view", "layout", "room", "headtrack", "water", "tap"],
   "additionalProperties": false
 }

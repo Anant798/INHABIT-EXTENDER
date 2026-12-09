@@ -10,6 +10,12 @@ and the Kohler fixtures, every option of each. After any change, export it with
 which writes both outputs from the same geometry: `export/room_shell.fbx` (git-ignored) for Unreal,
 and `../tablet/assets/plan.json`, the measured footprints (convex hull from above, mm) behind the
 PC display's **2D Floor Plan**. Then run `../unreal/Scripts/build_level.py` (see `../unreal/README.md`).
+The running water (the shower with the water collecting on the tray, and the basin tap) is baked separately:
+`blender -b room\room_shell.blend --python bake_water.py` writes `export/water.fbx` (462 meshes, a mesh per frame,
+about 2 minutes), which the next `build_level.py` imports; nothing is simulated live. Re-bake it if a shower head, tap,
+basin or the tray changes (the outlets and landing points are measured from the models). The frames in the Unreal
+project were baked on 6-7 Dec 2026 and are kept between builds; while `export/water.fbx` is there, every build
+imports it again (the same frames, only slower).
 The script unhides every object while it exports: Blender doesn't update a hidden object's position,
 so an exporter would write it at a stale spot. Door swings are read from the model too: hinged on
 the jamb away from the handle, opening to the handle's side.

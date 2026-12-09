@@ -34,6 +34,7 @@ bool FCommandBusParseOtherTest::RunTest(const FString&)
 	TestTrue(TEXT("not JSON"), ParseCommandBusMessage(TEXT("{type")).Type == EType::BadJson);
 	TestTrue(TEXT("not an object"), ParseCommandBusMessage(TEXT("[1,2]")).Type == EType::BadJson);
 	TestTrue(TEXT("a message Unreal doesn't act on"), ParseCommandBusMessage(TEXT(R"({"type":"view","mode":"plan"})")).Type == EType::None);
+	TestTrue(TEXT("a flush: only heard"), ParseCommandBusMessage(TEXT(R"({"type":"flush"})")).Type == EType::None);
 	TestTrue(TEXT("no type"), ParseCommandBusMessage(TEXT(R"({"category":"tap","value":"B"})")).Type == EType::None);
 	return true;
 }
@@ -104,19 +105,37 @@ bool FCommandBusParseMovesTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCommandBusParseWaterTest, "Inhabit.CommandBus.Messages.WaterAndTap", Flags)
+bool FCommandBusParseWaterTest::RunTest(const FString&)
+{
+	const FCommandBusMessage Shower = ParseCommandBusMessage(TEXT(R"({"type":"water","on":true})"));
+	TestTrue(TEXT("the shower"), Shower.Type == EType::Water);
+	TestTrue(TEXT("on"), Shower.bOn);
+	const FCommandBusMessage Tap = ParseCommandBusMessage(TEXT(R"({"type":"tap","on":false})"));
+	TestTrue(TEXT("the tap"), Tap.Type == EType::Tap);
+	TestFalse(TEXT("off"), Tap.bOn);
+	// Forgiving, as Unreal has always been: no "on" (the server never sends that) is off.
+	const FCommandBusMessage Bare = ParseCommandBusMessage(TEXT(R"({"type":"water"})"));
+	TestTrue(TEXT("no on: still the shower"), Bare.Type == EType::Water);
+	TestFalse(TEXT("no on: off"), Bare.bOn);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCommandBusParseStateTest, "Inhabit.CommandBus.Messages.State", Flags)
 bool FCommandBusParseStateTest::RunTest(const FString&)
 {
 	// As the server sends it on connect (schema/snapshot/state.schema.json).
 	const FCommandBusMessage M = ParseCommandBusMessage(TEXT(R"({"type":"state",
 		"state":{"tap":"B","lighting":"Daylight","bad":{},"none":null},
-		"camera":{"yaw":10,"pitch":-5},"view":"3d","layout":{"camera":{"dx":100,"dy":0}},"room":null,"headtrack":false,
+		"camera":{"yaw":10,"pitch":-5},"view":"3d","layout":{"camera":{"dx":100,"dy":0}},"room":null,"headtrack":false,"water":true,"tap":false,
 		"moves":[{"objects":["SM_Commode_A"],"x":1,"y":2,"yaw":0,"sx":1,"sy":1}]})"));
 	TestTrue(TEXT("a state"), M.Type == EType::State);
 	const FCommandBusState& S = M.State;
 	TestEqual(TEXT("camera yaw"), S.Camera.IsSet() ? S.Camera->Yaw.Get(0) : -1.0, 10.0);
 	TestEqual(TEXT("layout"), S.Layout.IsSet() ? S.Layout->CameraDx : -1.0, 100.0);
 	TestEqual(TEXT("moves"), S.Moves.IsSet() ? S.Moves->Num() : -1, 1);
+	TestTrue(TEXT("the shower running"), S.Water.Get(false));
+	TestTrue(TEXT("the tap not"), S.Tap.IsSet() && !S.Tap.GetValue());
 	if (TestEqual(TEXT("text choices only: an object or null is left out"), S.Choices.Num(), 2))
 	{
 		TestEqual(TEXT("first choice"), S.Choices[0].Category + TEXT("=") + S.Choices[0].Value, FString(TEXT("tap=B")));
@@ -128,6 +147,7 @@ bool FCommandBusParseStateTest::RunTest(const FString&)
 	TestFalse(TEXT("no camera"), Http.State.Camera.IsSet());
 	TestFalse(TEXT("no layout"), Http.State.Layout.IsSet());
 	TestFalse(TEXT("no moves"), Http.State.Moves.IsSet());
+	TestFalse(TEXT("the water left as it is"), Http.State.Water.IsSet() || Http.State.Tap.IsSet());
 	TestEqual(TEXT("the choice"), Http.State.Choices.Num(), 1);
 	return true;
 }

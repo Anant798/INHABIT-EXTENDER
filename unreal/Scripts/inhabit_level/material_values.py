@@ -92,6 +92,11 @@ def material_table(texture_names):
             (0.80, 0.92, 0.88),
         ),  # faint green, like real glass
         "M_Glass_Amber": (GLASS, dict(Opacity=0.7, Roughness=0.05), {}, (0.55, 0.22, 0.04)),
+        # The running water (water.py). The shower's streaks: glossy and solid, with a little glow. Each is about a
+        # pixel wide on the TV, so the see-through glass material made them vanish entirely.
+        "M_Water": (OPAQUE, dict(Roughness=0.05, Emissive=3), {}, (0.85, 0.92, 1.0)),
+        # The water collected on the shower tray: clear, showing itself only by its glancing reflections (the ripples).
+        "M_WaterFilm": (GLASS, dict(Opacity=0.06, EdgeOpacity=0.55, Roughness=0.01), {}, (0.9, 0.95, 1.0)),
     }
     for c in ("Beige", "Grey", "Calacatta", "Emerald"):
         # UseNormalTex < 1 flattens the relief: at 1 the cove's grazing light makes the tiles look rocky.

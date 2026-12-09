@@ -55,6 +55,8 @@ describe("LookController", () => {
       layout: {},
       room: null,
       headtrack: false,
+      water: false,
+      tap: false,
     });
     expect(look.current()).toEqual({ yaw: -30, pitch: 2 });
     off();
