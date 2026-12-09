@@ -193,7 +193,7 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 | 3 | Water, tap, flush | `feat/water` | Done (2026-12-10, PR #19 merged) |
 | 4 | Link drop, 30 fps | `fix/stream-link-drop` | Done (2026-12-10, PR #20 merged) |
 | 5 | Shower angle | `feat/shower-angle` | Done (2026-12-10, PR #21 merged) |
-| 6 | Commodes D and E | `feat/commodes-d-e` | Done (2026-12-10, PR not yet open) |
+| 6 | Commodes D and E | `feat/commodes-d-e` | Done (2026-12-10, PR #22) |
 | 7 | Lighting schedule | `feat/lighting-schedule` | Not started |
 | 8 | Tile studio | `feat/tile-studio` | Not started |
 | 9 | Mockups card | `feat/mockups-card` | Not started |
@@ -264,7 +264,7 @@ swings the spray west, the right of someone under the head facing into the room 
 **Not checked:** the sliders on a real phone (page tests only), the packaged game, the floor splash up close.
 Next: phase 6, `feat/commodes-d-e`.
 
-Phase 6 done (2026-12-10, `feat/commodes-d-e`): commodes D (Studio Two-Piece) and E (Studio Wall-Hung Round), concept
+Phase 6 done (2026-12-10, `feat/commodes-d-e`, PR #22, not merged): commodes D (Studio Two-Piece) and E (Studio Wall-Hung Round), concept
 shapes with no SKU, each with a separate lid, and the new item `commodelidfinish` (White, Biscuit, Dune, Black).
 Blender: his `room_shell.blend`; `add_commodes.py`, `thumb_commodes.py` ported; `export_models.py` exports a lid as
 material `Lid`, `export_room.py` moves it with its commode; re-exported `plan.json` (= his), `model-commode-D/E.glb`
