@@ -47,7 +47,7 @@ GROUPS = [  # (id, label, kind, objects); kind: builtin | fixture | shower | gla
     ("glass_fixed", "Fixed glass", "glass", ["SM_Shower_Glass"]),
     ("glass_return", "Return glass", "glass", ["SM_Shower_Glass_Return"]),
 ]
-OPTIONS = {"commode": "ABC", "washbasin": "ABC", "tap": "ABCD", "showerhead": "ABC"}
+OPTIONS = {"commode": "ABCDE", "washbasin": "ABC", "tap": "ABCD", "showerhead": "ABC"}
 # Moved with an item in the 3D room when it is moved on the plan, but not part of its footprint: what stands
 # on it or hangs from it, and the shower glass's frame. Names that start with these prefixes.
 CARRY = {
@@ -201,6 +201,8 @@ try:
             names = [f"SM_{cat.capitalize()}_{v}"]
             if cat == "showerhead":
                 names.append(f"SM_ShowerArm_{v}")
+            if f"{names[0]}_Lid" in O:  # a commode's own lid (D, E): moves with it, counts in its footprint
+                names.append(f"{names[0]}_Lid")
             poly, z = footprint(names)
             # Wholly above the 1.2 m cut plane (shower heads): drawn dashed, not floor space.
             kind = "above" if z[0] > 1200 else "fixture"
