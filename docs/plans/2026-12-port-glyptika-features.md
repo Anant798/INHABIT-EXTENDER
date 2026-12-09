@@ -186,7 +186,7 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 | 2 | Voice input | `feat/voice-input` | Done (2026-12-09, PR #18) |
 | 3 | Water, tap, flush | `feat/water` | Done (2026-12-10, PR #19 merged) |
 | 4 | Link drop, 30 fps | `fix/stream-link-drop` | Done (2026-12-10, PR #20 merged) |
-| 5 | Shower angle | `feat/shower-angle` | Done (2026-12-10, PR not yet opened) |
+| 5 | Shower angle | `feat/shower-angle` | Done (2026-12-10, PR #21) |
 | 6 | Commodes D and E | `feat/commodes-d-e` | Not started |
 | 7 | Lighting schedule | `feat/lighting-schedule` | Not started |
 | 8 | Tile studio | `feat/tile-studio` | Not started |
@@ -244,7 +244,7 @@ on this PC; the log line it matches was checked in the signalling server's log),
 RTX 40 card, a real network cable pulled between the TV and the PC.
 Next: phase 5, `feat/shower-angle`.
 
-Phase 5 done (2026-12-10, `feat/shower-angle`): message `angle` (`{"type":"angle","pitch","yaw"}`, each kept to ±30 and
+Phase 5 done (2026-12-10, `feat/shower-angle`, PR #21, not merged): message `angle` (`{"type":"angle","pitch","yaw"}`, each kept to ±30 and
 rounded to 0.1, either alone; `schema/fixtures/angle.schema.json`, `fixtures/angle.ts`, in `state`, straight at
 end-session, not undone). Unreal: `CommandBusShowerHead` turns each head about its arm tip (his pivots), on top of any
 move (`FCommandBusActors::Place`/`PlacedPose`); the water follows because it copies the head's transform. Phone:
