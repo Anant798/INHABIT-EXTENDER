@@ -176,7 +176,7 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 | 0 | Get his work | — | Done (zip without `.git`) |
 | 1 | Docs: mockups, overview | `main` | Done (2026-12-09) |
 | 2 | Voice input | `feat/voice-input` | Done (2026-12-09, PR #18) |
-| 3 | Water, tap, flush | `feat/water` | Done (2026-12-10, PR open) |
+| 3 | Water, tap, flush | `feat/water` | Done (2026-12-10, PR #19) |
 | 4 | Link drop, 30 fps | `fix/stream-link-drop` | Not started |
 | 5 | Shower angle | `feat/shower-angle` | Not started |
 | 6 | Commodes D and E | `feat/commodes-d-e` | Not started |
@@ -204,7 +204,7 @@ the owner then checked real speech on a real phone and found it all good. Not ch
 Whisper and large-v3-turbo (not installed on this PC).
 Next: phase 3, `feat/water`.
 
-Phase 3 done (2026-12-10, `feat/water`, PR open, not merged): messages `water`, `tap`, `flush`
+Phase 3 done (2026-12-10, `feat/water`, PR #19, not merged): messages `water`, `tap`, `flush`
 (`schema/fixtures/`, server feature `fixtures/`, `water` and `tap` in `state`, off at end-session, not undone).
 Unreal: `CommandBusWater` (his flipbook player, 30 fps, follows the chosen head, tap and basin and their plan moves),
 `CommandBusActors`, parsing and tests. Level step `inhabit_level/water.py` and `water_values.py`; `clear()` keeps
