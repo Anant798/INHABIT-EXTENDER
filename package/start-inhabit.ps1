@@ -1,5 +1,6 @@
 # Starts Inhabit on this PC: the control server, the picture-streaming server, the 3D room, the phone link,
-# and the room display full-screen. This window shows the phone link; closing it stops everything.
+# and the room display full-screen. This window shows the phone link; closing it stops everything. While it runs,
+# it restarts the 3D room if the room closes or loses its picture link (the watchdog at the end).
 # (The packaged counterpart of tools\start-demo.ps1; installed by setup.ps1, run from the desktop icon.)
 $ErrorActionPreference = 'Stop'
 $app = $PSScriptRoot
@@ -28,8 +29,14 @@ Start-Process $node -ArgumentList 'dist/main.js' -WorkingDirectory (Join-Path $a
 Start-Process $node -ArgumentList "dist/index.js --serve --http_root www --player_port 8080 --streamer_port 8888 --peer_options_file `"$app\tools\stream-peer-options.json`"" `
     -WorkingDirectory (Join-Path $app 'tools\bin\ps-web\SignallingWebServer') -WindowStyle Hidden `
     -RedirectStandardOutput (Join-Path $logs 'stream.log') -RedirectStandardError (Join-Path $logs 'stream-errors.log')
-Start-Process (Join-Path $app 'unreal\Inhabit.exe') -ArgumentList @(
-    '-RenderOffscreen', '-ResX=1920', '-ResY=1080', '-PixelStreamingConnectionURL=ws://localhost:8888', '-nosplash', '-unattended')
+# AV1: Pixel Streaming's default, H.264, leaked ~1.4 GB a minute while the room was watched, until Windows ran out
+# of memory. A card that can't encode AV1 (before RTX 40) makes the room fall back to VP8 by itself (more CPU).
+function Start-Room {
+    Start-Process (Join-Path $app 'unreal\Inhabit.exe') -ArgumentList @(
+        '-RenderOffscreen', '-ResX=1920', '-ResY=1080', '-PixelStreamingConnectionURL=ws://localhost:8888', '-nosplash', '-unattended',
+        '-PixelStreamingEncoderCodec=AV1')
+}
+Start-Room
 
 # The phone link: a Cloudflare quick tunnel, a new random https address each start (phones only allow the
 # microphone on https).
@@ -67,5 +74,30 @@ if ($url) {
 Write-Host ''
 Write-Host '  Room display: full screen on this PC (F11 or Alt+F4 to leave it).' -ForegroundColor Gray
 Write-Host ''
-Read-Host '  Press Enter here to stop Inhabit'
+Write-Host '  Press Enter here to stop Inhabit'
+
+# Watchdog. Once the 3D room lost its link to the picture server after 13 minutes and never came back, so every
+# screen, here and on the link, went blank while everything else kept running. If the room closes, or has no link
+# for 20 s, it is started again (the control server gives it the current design); logs\watchdog.log says which.
+$streamLog = Join-Path $logs 'stream.log'
+$graceUntil = (Get-Date).AddSeconds(60)  # the room's first start
+$lostSince = $null
+while ($true) {
+    if ([Console]::KeyAvailable -and [Console]::ReadKey($true).Key -eq 'Enter') { break }
+    Start-Sleep 1
+    if ((Get-Date) -lt $graceUntil) { continue }
+    $alive = [bool](Get-Process 'Inhabit-Win64-Shipping' -ErrorAction SilentlyContinue)
+    $last = (Select-String -Path $streamLog -Pattern 'New streamer connection|Streamer .* disconnected' -ErrorAction SilentlyContinue |
+            Select-Object -Last 1).Line
+    if ($alive -and $last -notmatch 'disconnected') { $lostSince = $null; continue }
+    if (-not $lostSince) { $lostSince = Get-Date }
+    if (((Get-Date) - $lostSince).TotalSeconds -lt 20) { continue }
+    "$(Get-Date -Format s)  3D room restarted: " + $(if ($alive) { 'it had lost the picture server' } else { 'it had closed' }) |
+        Out-File (Join-Path $logs 'watchdog.log') -Append
+    Get-Process 'Inhabit-Win64-Shipping', 'Inhabit' -ErrorAction SilentlyContinue | Stop-Process -Force
+    Start-Sleep 2
+    Start-Room
+    $graceUntil = (Get-Date).AddSeconds(60)
+    $lostSince = $null
+}
 & (Join-Path $app 'stop-inhabit.ps1')
