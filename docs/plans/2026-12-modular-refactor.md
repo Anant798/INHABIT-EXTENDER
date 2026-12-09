@@ -94,6 +94,13 @@
 | 2026-12-08 | `RoomSession.set` throws on a value the item doesn't have (the voice path only ever passes catalogue values) | Fail loudly rather than store a value Unreal has no variant for |
 | 2026-12-08 | Accepted differences: on end-session the `headtrack` off message now comes after the eleven `set`s instead of before them (still before `camera` … `session-ended`; with the tracker running it was already sent later, when the process exits); `/state?x=1` answers 200 (was 404), as `/catalogue` did in phase 2. `HEAD /state` stays 404 | No page or Unreal depends on that order or sends a query |
 | 2026-12-08 | The Express middleware for HTTP bodies waits for the first migrated route with a body (`POST /voice`, phase 5) | GET /state has no body; groundwork comes with the feature that needs it, as `events.ts` did |
+| 2026-12-09 | Phase 4 branches from `main` (phases 1–3 merged) | — |
+| 2026-12-09 | `view/` = `camera.ts` (pure: `look()`, `PITCH_MIN`/`PITCH_MAX`), `view.service.ts` (`ViewSession`: angles + mode), controller, `view.routes.ts` (`viewRoutes(controller, hub)`: WebSocket only, no Express router), `index.ts`. `layout/` = `normalise.ts` and `moves.ts` (pure: rounding; `toUnrealMove()`, `MOVING`), `plan-files.ts` (`planFiles(assetsDir)`: reads plan.js once in a sandbox, plan.json and lights.json on every call), `layout.service.ts` (`LayoutSession`: layout, room, `moves(choices)`), controller, routes, `index.ts` | Layers as rules §4.1; the plan files are injected (`PlanSource`) so the service is tested with a stand-in |
+| 2026-12-09 | Schemas: `view/camera`, `view/view`, `layout/layout`, `layout/room` are "both ways" with `additionalProperties` open (extra fields were always ignored); `layout/moves` is server-only and closed. Ranges, the 40-key limit and the key pattern are in the schema; rounding stays in code. Camera's "at least one angle" is an `anyOf` whose branches repeat the property (`"yaw": true`), as Ajv's `strictRequired` wants | All of today's checks fit in JSON Schema; `UnrealMove`, `RoomSize`, `Layout` are now generated types instead of hand-written ones |
+| 2026-12-09 | Listener order is set in `app.ts`: `createLegacy` subscribes to `session-ended` first (voice questions, headtrack), then `view`, then `layout`; `layout` also takes `changed`. `app.test.ts` pins the end-session message order | Subscription order is message order (phase 3 decision) |
+| 2026-12-09 | The connect-time `state` message stays one message, still put together in `server.ts`, from `view.state()` and `layout.state()` (each feature's part; layout adds `moves` only when something is moved) | Keeps the message byte-for-byte; where it finally lives is decided in phase 8 when `server.ts` goes |
+| 2026-12-09 | `app.ts` passes the assets folder (`tablet/assets`) to `planFiles()`; `server.ts` keeps its own copy of the path for `/assets` until `pages/` (phase 8) | One wiring place; no behaviour change |
+| 2026-12-09 | Bad `camera`, `view`, `layout` and `room` messages are refused by the hub's schema check instead of hand code in `server.ts`; no visible difference was found (same `bad_command` with `received`, same cases accepted). Unit tests pin 4 bad cameras, 10 bad layouts and 7 bad rooms | Same reply, one place |
 
 ## Target structure
 
@@ -185,7 +192,7 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 | 1 | `refactor/foundations` | Groundwork only, no feature folders yet: `config.ts`, `logger.ts` (pino), `catalogue/` with options from the JSON; `console.*` replaced; `main.ts` | Done, awaiting review: **61 tests, 61 pass** (47 existing + 14 new), build clean |
 | 2 | `refactor/express-core` | Express 5 app (`app.ts`), `core/` (config, logger moved; errors, validation, WebSocket hub, events), `schema/` set-up with Ajv and generated types; **`catalogue/` and `health/` as the first complete features** (GET /catalogue, new GET /health); old handler mounted behind them; boundary test | Done, awaiting review: **92 tests, 92 pass** (61 before + 31 new), build clean, schema types current. `events.ts` moved to phase 3 |
 | 3 | `refactor/room` | **`room/`**: choices, undo, pairing, end-session; GET /state; `set`, `undo`, `end-session` messages and schemas; `core/events.ts`; Ajv checks at the route / hub | Done, awaiting review: **114 tests, 114 pass** (92 before + 22 new), build clean, schema types current. Body middleware moved to phase 5 |
-| 4 | `refactor/view-layout` | **`view/`** (camera, view) and **`layout/`** (layout, room, 3D moves; listens to room events) | Not started |
+| 4 | `refactor/view-layout` | **`view/`** (camera, view) and **`layout/`** (layout, room, 3D moves; listens to room events) | Done, awaiting review: **138 tests, 138 pass** (114 before + 24 new), build clean, schema types current |
 | 5 | `refactor/voice` | **`voice/`**: POST /voice, dialogue memory, `speech/` (Whisper, Piper, ffmpeg), `intent/` (moved whole) | Not started |
 | 6 | `refactor/intent` | `voice/intent/` split into vocabulary, fuzzy, resolve, handle, addressed; `intent.test.ts` unchanged | Not started |
 | 7 | `refactor/headtrack-floorplan` | **`headtrack/`** and **`floorplan/`** | Not started |
@@ -280,4 +287,26 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 
 **Demo smoke test after the merge (2026-12-08, `main` at b1cfad7):** `tools/start-demo.ps1` with Unreal running and streaming; a script played the phone and TV over the WebSocket and `POST /voice`: tap B, "brass tap" as text, a Piper-spoken "change the lighting to daylight" through ffmpeg and Whisper, undo, a plan move of the commode, end-session. Every reply and broadcast was as expected, and Unreal's log shows each change applied (moves: 163 objects placed, 0 not found). Not covered: a real phone and looking at the picture on the TV. Note: a shell started before ffmpeg or `UE_ROOT` were installed doesn't see them; start the demo from a fresh window.
 
-**Next:** phase 4, `refactor/view-layout`, in a new chat.
+**Done:** Phase 4 (`refactor/view-layout`, from `main`):
+- `view/` is a complete feature: `look()` (wrap, clamp, round), `ViewSession`, controller (`state()`, `onCamera`, `onView`, `onSessionEnded`), `viewRoutes` (`camera`, `view` on the hub), `index.ts`.
+- `layout/` is a complete feature: `normaliseLayout`/`normaliseRoom`, `toUnrealMove`/`MOVING`, `planFiles()`, `LayoutSession`, controller (`state()`, `onLayout`, `onRoom`, `onChanged`, `onSessionEnded`), `layoutRoutes` (`layout`, `room` on the hub), `index.ts`. It reads the choices through `room`'s front door (layout → room).
+- `schema/view/` (`camera`, `view`) and `schema/layout/` (`layout`, `room`, `moves`); types in `src/generated/view/` and `src/generated/layout/`.
+- `app.ts` builds both, wires their room listeners after `createLegacy`'s, and gives `createLegacy` their `state()` for the connect message.
+- `server.ts` is 319 lines (was 472): head tracking, voice, floor-plan upload, pages, assets, stream and the connect-time `state`. Its fallback now handles only `headtrack`.
+- New tests: `view/camera.test.ts`, `view/view.routes.test.ts`, `layout/normalise.test.ts`, `layout/moves.test.ts`, `layout/layout.service.test.ts`, `layout/layout.routes.test.ts`, `app.test.ts` (end-session order).
+
+**Phase 4 verified:**
+- `npm test`: 138 tests, 138 pass; `src/test.ts` unchanged.
+- `dist/main.js` on a spare port: `camera` (190 → -170), `view`, `layout` (rounded) + `moves` (105 placements), `room` + door `layout` + `moves`, a too-small room and a bad `headtrack` answered `bad_command`, a `set` of a moved commode followed by `moves`; a late screen's `state` has the camera, view, room and moves; end-session sends the eleven `set`s, `headtrack`, `camera`, `view`, `layout`, `room`, `moves`, `session-ended`, and `/state` is `{}` after.
+- The ts-node path serves `/health` and the connect `state`.
+
+**Phase 4 not verified:**
+- The demo smoke test with Unreal, a phone, voice and a plan move (the 3D moves were checked as messages, not in Unreal).
+
+**Notes for phase 5 (`voice/`):**
+- `voice/` takes `POST /voice` (first route with a body: add the Express body middleware and Ajv on the JSON body), `onVoice`, `undoReply`, the dialogue memory and `PENDING_TTL_MS`, `voice.ts` → `voice/speech/`, `intent.ts` moved whole to `voice/intent/`.
+- It takes over the dialogue part of `server.ts`'s `session-ended` listener; subscribe it in `app.ts` where `createLegacy` subscribes now (before `view`), so the order stays (it sends nothing itself; headtrack does).
+- Error replies of `POST /voice` keep their old shapes (`{"error":"too_large"}`, ...).
+- The connect-time `state` is still put together in `server.ts`.
+
+**Next:** phase 5, `refactor/voice`, in a new chat.

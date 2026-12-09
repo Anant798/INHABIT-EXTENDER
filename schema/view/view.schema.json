@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "view/view.schema.json",
+  "title": "ViewMessage",
+  "description": "Both ways. What the TV page shows: the live 3D room or the 2D floor plan. From a client: switch; from the server, to every client: after every view message and after end-session (\"3d\"). Not a design choice, so not undone. Extra fields from a client are ignored.",
+  "type": "object",
+  "properties": {
+    "type": { "const": "view" },
+    "mode": { "enum": ["3d", "plan"] }
+  },
+  "required": ["type", "mode"]
+}

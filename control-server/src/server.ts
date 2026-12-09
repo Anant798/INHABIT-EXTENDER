@@ -1,12 +1,12 @@
 // The old request handler, being moved feature by feature into feature folders (docs/plans/2026-12-modular-refactor.md).
 // app.ts mounts it behind the migrated routers, and it takes every WebSocket message no feature has registered.
 // The visitor's choices and undo live in room/; this file changes them only through its commands and listens
-// to its events. Protocol: docs/architecture/command-protocol.md.
+// to its events. The camera and view live in view/, the plan moves and room size in layout/.
+// Protocol: docs/architecture/command-protocol.md.
 // POST /voice takes audio (or {"text":...}) and answers with a spoken reply.
 import * as http from "http";
 import * as fs from "fs";
 import * as path from "path";
-import * as vm from "vm";
 import * as os from "os";
 import * as net from "net";
 import { execFile, spawn, ChildProcess } from "child_process";
@@ -14,15 +14,16 @@ import { randomUUID } from "crypto";
 import type { WebSocket } from "ws";
 import { handle, addressed, describe, Pending, Action } from "./intent";
 import { transcribe, speak, sttAvailable, ttsAvailable } from "./voice";
-import { NAMES, type Category } from "./catalogue";
+import { NAMES } from "./catalogue";
+import type { LayoutController } from "./layout";
 import type { RoomCommands, RoomEvents } from "./room";
+import type { ViewController } from "./view";
 import { config } from "./core/config";
 import type { EventSource } from "./core/events";
 import { componentLogger, reportError } from "./core/logger";
 import { readBody, sendJson } from "./core/http";
 import type { WsHub } from "./core/ws-hub";
 
-const layoutLog = componentLogger("layout");
 const headtrackLog = componentLogger("headtrack");
 const voiceLog = componentLogger("voice");
 const floorplanLog = componentLogger("floorplan");
@@ -73,87 +74,7 @@ function serveAsset(req: http.IncomingMessage, res: http.ServerResponse) {
   res.writeHead(200, { "Content-Type": type, "Content-Length": size, "Accept-Ranges": "bytes" });
   fs.createReadStream(file).pipe(res);
 }
-// How far the view tilts from the camera's placed view (degrees, up +): Unreal stops it just short of straight up/down.
-export const PITCH_MIN = -75, PITCH_MAX = 100;
 const PENDING_TTL_MS = 60_000; // an unanswered "which one?" is forgotten after a minute
-
-// A 2D plan layout from a client: at most 40 short keys, each a finite offset within ±10 m and an optional
-// r of 0..3 quarter turns. Else null.
-export function parseLayout(v: unknown): Record<string, { dx: number; dy: number; r?: number }> | null {
-  if (typeof v !== "object" || v === null || Array.isArray(v)) return null;
-  const out: Record<string, { dx: number; dy: number; r?: number }> = {};
-  const entries = Object.entries(v as Record<string, unknown>);
-  if (entries.length > 40) return null;
-  for (const [k, o] of entries) {
-    if (!/^[a-z0-9_-]{1,32}$/i.test(k) || typeof o !== "object" || o === null) return null;
-    const { dx, dy, r } = o as { dx?: unknown; dy?: unknown; r?: unknown };
-    if (typeof dx !== "number" || typeof dy !== "number" || !Number.isFinite(dx) || !Number.isFinite(dy)) return null;
-    if (Math.abs(dx) > 10000 || Math.abs(dy) > 10000) return null;
-    if (r !== undefined && !(r === 0 || r === 1 || r === 2 || r === 3)) return null; // quarter turns (doors: swing)
-    out[k] = r ? { dx: Math.round(dx), dy: Math.round(dy), r } : { dx: Math.round(dx), dy: Math.round(dy) };
-  }
-  return out;
-}
-
-// A room size from an uploaded floor plan (inside width and depth, ceiling height, mm) and where its door is,
-// or null (the room as built). Sizes beyond what the 3D room can be stretched to are refused (undefined).
-type Wall = "S" | "N" | "W" | "E";
-export type Room = { w: number; d: number; h: number; door?: { wall: Wall; at: number } };
-export function parseRoom(v: unknown): Room | null | undefined {
-  if (v === null) return null;
-  if (typeof v !== "object" || v === undefined || Array.isArray(v)) return undefined;
-  const { w, d, h, door } = v as Record<string, unknown>;
-  const ok = (x: unknown, lo: number, hi: number) => typeof x === "number" && Number.isFinite(x) && x >= lo && x <= hi;
-  if (!ok(w, 1800, 6000) || !ok(d, 1500, 5000) || !ok(h, 2100, 3600)) return undefined;
-  const out: Room = { w: Math.round(w as number), d: Math.round(d as number), h: Math.round(h as number) };
-  if (door !== undefined && door !== null) {
-    const { wall, at } = door as { wall?: unknown; at?: unknown };
-    if (!["S", "N", "W", "E"].includes(wall as string) || !ok(at, 0, 6000)) return undefined;
-    out.door = { wall: wall as Wall, at: Math.round(at as number) };
-  }
-  return out;
-}
-
-// Moves on the 2D plan, for the 3D room: the plan's own code (tablet/assets/plan.js) works out where every
-// object goes, from plan.json (the room as exported), the chosen models and the layout, so the plan and the
-// room can't disagree. Each move becomes an Unreal placement: cm, Y flipped (as build_level.py's ue()), a
-// turn about the vertical (yaw) and a stretch (the shower glass and tray). Every mesh actor is built at the
-// origin with its shape in place, so this placement is its whole transform.
-type PlanMove = { objects: string[]; a: number; b: number; c: number; d: number; tx: number; ty: number; tz?: number; sz?: number };
-export type UnrealMove = { objects: string[]; x: number; y: number; yaw: number; sx: number; sy: number; z?: number; sz?: number };
-type PlanCode = { moves3d(plan: unknown, config: object, layout: object): PlanMove[]; resize(plan: unknown, size: object | null): unknown;
-  doorLayout(plan: unknown, door: object): { dx: number; dy: number } };
-let planCode: PlanCode | null = null;
-function loadPlan(room: Room | null): { code: PlanCode | null; plan: unknown } {
-  if (!planCode) {
-    const sandbox: { window: { InhabitPlan?: PlanCode } } = { window: {} };
-    vm.runInNewContext(fs.readFileSync(path.join(ASSETS, "plan.js"), "utf8"), sandbox);
-    planCode = sandbox.window.InhabitPlan ?? null;
-  }
-  const plan = JSON.parse(fs.readFileSync(path.join(ASSETS, "plan.json"), "utf8")); // re-read: a new export shows at once
-  // Where the 3D room's lights are (unreal/Scripts/build_level.py writes it): they go with a resized room.
-  try { plan.lights = JSON.parse(fs.readFileSync(path.join(ASSETS, "lights.json"), "utf8")); } catch { /* none: lights stay */ }
-  return { code: planCode, plan: room && planCode ? planCode.resize(plan, room) : plan };
-}
-export function movesFor(config: Partial<Record<Category, string>>, layout: object, room: Room | null = null): UnrealMove[] {
-  try {
-    const { code, plan } = loadPlan(room);
-    const r2 = (v: number) => Math.round(v * 100) / 100;
-    return (code?.moves3d(plan, config, layout) ?? []).map((m) => ({
-      objects: m.objects.map((n) => n.split(".").join("_")), // Unreal names assets with _ for . (SM_TowelBar_Post_0.18)
-      x: r2(m.tx / 10), y: r2(-m.ty / 10), // plan mm (y north) -> Unreal cm (y flipped)
-      yaw: r2((Math.atan2(-m.c, m.a) * 180) / Math.PI), // a quarter turn clockwise on the plan = yaw +90
-      sx: Math.round(Math.hypot(m.a, m.c) * 1000) / 1000,
-      // A mirror (a door hinged on its other side) is a negative stretch across.
-      sy: (Math.sign(m.a * m.d - m.b * m.c) || 1) * Math.round(Math.hypot(m.b, m.d) * 1000) / 1000,
-      // Wall blocks (the engine's 1 m cube) also sit and stretch in height.
-      ...(m.tz !== undefined ? { z: r2(m.tz / 10), sz: Math.round((m.sz ?? 1) * 1000) / 1000 } : {}),
-    }));
-  } catch (e) {
-    layoutLog.warn({ err: e }, "Can't work out the 3D moves"); // the plan still works
-    return [];
-  }
-}
 
 // An uploaded floor plan (PDF or image) read by tools/floorplan/read_plan.py (XPLOR's segmenter): the room's
 // inside size and its door, plus a preview. Python with torch: INHABIT_PYTHON, else tools/bin/python.
@@ -205,25 +126,19 @@ export function proxyStreamSocket(req: http.IncomingMessage, socket: import("str
 }
 
 // The old HTTP handler (mounted in app.ts after the feature routers) and its WebSocket messages (registered
-// on the hub). `roomCmd` changes the visitor's choices (room/). Returns the HTTP handler.
+// on the hub). `roomCmd` changes the visitor's choices (room/); `view` and `layout` give their parts of the state
+// a screen gets when it connects. Returns the HTTP handler. Subscribes to the room's session-ended first, so
+// headtrack goes out before the view's and the plan's resets (app.ts subscribes those after this).
 export function createLegacy(
   hub: WsHub,
   roomCmd: RoomCommands,
   roomEvents: EventSource<RoomEvents>,
+  view: Pick<ViewController, "state">,
+  layout: Pick<LayoutController, "state">,
 ): (req: http.IncomingMessage, res: http.ServerResponse) => void {
   // shortcut: dialogue state keyed by a client-sent session id; fine for one showroom, add auth for multi-tenant.
   const dialogues = new Map<string, { pending: Pending; at: number }>();
   const broadcast = hub.broadcast;
-  // Look-around: the camera turns all the way round (yaw -180 .. 180, wrapping) and tilts (pitch PITCH_MIN down ..
-  // PITCH_MAX up), in degrees from its placed view. Not a choice, so not undone.
-  const camera = { yaw: 0, pitch: 0 };
-  // What the PC display shows: the live 3D room or the 2D floor plan. Not a design choice, so not undone.
-  let view: "3d" | "plan" = "3d";
-  // Positions moved on the 2D floor plan: { key: { dx, dy } } in mm. 2D only (Unreal ignores it), not a
-  // design choice, so not undone here (the plan screens keep their own undo); cleared by end-session.
-  let layout: Record<string, { dx: number; dy: number; r?: number }> = {};
-  // The room's size from an uploaded floor plan (null: as built). Not undone; cleared by end-session.
-  let room: Room | null = null;
   // Head tracking (tools/headtrack/head_track.py) from the camera of the device showing the room: the screen that
   // turns it on sends its camera's frames (binary WebSocket messages, JPEG) and is the only one whose frames count.
   // Every head position goes to every client as {"type":"head","x","y","z"}; Unreal moves its camera with it.
@@ -274,30 +189,11 @@ export function createLegacy(
     broadcast({ type: "headtrack", on: tracker !== null });
   }
 
-  // Where every moved object now stands in the 3D room (Unreal applies it; the pages ignore it).
-  const MOVING: Category[] = ["tap", "commode", "washbasin", "showerhead"];
-  const sendMoves = () => broadcast({ type: "moves", moves: movesFor(roomCmd.choices(), layout, room) });
-  const anyMoves = () => Object.keys(layout).length > 0 || room !== null;
-
-  // A new model stands where the old one was moved to.
-  roomEvents.on("changed", ({ categories }) => {
-    if (anyMoves() && categories.some((c) => MOVING.includes(c))) sendMoves();
-  });
-
-  // End of a visitor's session (from the PC display): room/ has put every item back and sends session-ended
-  // after this; the rest goes back to the default view, nothing remembered, and every screen is told.
+  // End of a visitor's session (from the PC display): room/ has put every item back; open voice questions are
+  // forgotten and head tracking goes off. view/ and layout/ reset next, then room/ sends session-ended.
   roomEvents.on("session-ended", () => {
     dialogues.clear();
-    Object.assign(camera, { yaw: 0, pitch: 0 });
-    view = "3d";
-    layout = {};
-    room = null;
     setHeadtrack(false);
-    broadcast({ type: "camera", ...camera });
-    broadcast({ type: "view", mode: view });
-    broadcast({ type: "layout", layout });
-    broadcast({ type: "room", room });
-    sendMoves();
   });
 
   // Undoes the last change; returns the reply to speak.
@@ -416,56 +312,23 @@ export function createLegacy(
     res.writeHead(404).end();
   };
 
+  // The whole state, once, to a screen that connects: one message put together from every feature's part, in
+  // the order it always had.
   hub.onConnection((ws) => {
-    const state = roomCmd.choices();
-    ws.send(JSON.stringify({ type: "state", state, camera, view, layout, room, headtrack: tracker !== null, ...(anyMoves() ? { moves: movesFor(state, layout, room) } : {}) }));
+    const { camera, view: mode } = view.state();
+    const plan = layout.state();
+    ws.send(JSON.stringify({ type: "state", state: roomCmd.choices(), camera, view: mode, layout: plan.layout, room: plan.room,
+      headtrack: tracker !== null, ...(plan.moves ? { moves: plan.moves } : {}) }));
   });
   hub.onClose((ws) => { if (ws === cameraOwner) setHeadtrack(false); }); // its camera went with it
   hub.onBinary((ws, jpeg) => headFrame(ws, jpeg)); // a camera frame for head tracking
   hub.fallback((ws, msg) => {
-      const m = msg as { type?: unknown; yaw?: unknown; pitch?: unknown; mode?: unknown };
-      if (m && (m as { type?: unknown }).type === "layout") {
-        const next = parseLayout((m as { layout?: unknown }).layout);
-        if (!next) return ws.send(JSON.stringify({ type: "error", reason: "bad_command", received: msg }));
-        layout = next;
-        broadcast({ type: "layout", layout });
-        sendMoves();
-        return;
-      }
-      // A new room from an uploaded plan (or null: back to the room as built). Earlier plan moves were for the
-      // old room, so they go; the door goes where the plan has it.
-      if (m && m.type === "headtrack" && typeof (m as { on?: unknown }).on === "boolean") {
-        setHeadtrack((m as { on: boolean }).on, ws);
-        return;
-      }
-      if (m && m.type === "room") {
-        const next = parseRoom((m as { room?: unknown }).room);
-        if (next === undefined) return ws.send(JSON.stringify({ type: "error", reason: "bad_command", received: msg }));
-        room = next;
-        const { code, plan } = loadPlan(room);
-        layout = room?.door && code ? { "door-0": code.doorLayout(plan, room.door) } : {};
-        broadcast({ type: "room", room });
-        broadcast({ type: "layout", layout });
-        sendMoves();
-        return;
-      }
-      if (m && m.type === "view" && (m.mode === "3d" || m.mode === "plan")) {
-        view = m.mode;
-        broadcast({ type: "view", mode: view });
-        return;
-      }
-      const num = (v: unknown) => typeof v === "number" && Number.isFinite(v);
-      // Either axis may come alone (one slider moved); anything else is a bad command.
-      if (m && m.type === "camera" && (num(m.yaw) || num(m.pitch)) && [m.yaw, m.pitch].every((v) => v === undefined || num(v))) {
-        const r1 = (v: number) => Math.round(v * 10) / 10;
-        // Turning goes all the way round: any angle, kept as -180..180 (181 is -179).
-        if (num(m.yaw)) camera.yaw = r1(((((m.yaw as number) + 180) % 360) + 360) % 360 - 180);
-        // Tilt from the camera's placed view (12 degrees down): 75 down .. 100 up, so straight up is in reach.
-        if (num(m.pitch)) camera.pitch = r1(Math.max(PITCH_MIN, Math.min(PITCH_MAX, m.pitch as number)));
-        broadcast({ type: "camera", ...camera });
-        return;
-      }
-      ws.send(JSON.stringify({ type: "error", reason: "bad_command", received: msg }));
+    const m = msg as { type?: unknown; on?: unknown } | null;
+    if (m && m.type === "headtrack" && typeof m.on === "boolean") {
+      setHeadtrack(m.on, ws);
+      return;
+    }
+    ws.send(JSON.stringify({ type: "error", reason: "bad_command", received: msg }));
   });
 
   return handleHttp;
