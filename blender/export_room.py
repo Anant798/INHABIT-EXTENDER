@@ -1,6 +1,6 @@
 # Exports the room for Unreal and for the 2D floor plan, from the same geometry, so they can't drift apart:
 #   export/room_shell.fbx             -> unreal/Scripts/build_level.py
-#   ../tablet/assets/plan.json        -> the PC display's "2D Floor Plan" (tablet/assets/plan.js)
+#   ../tablet/assets/plan.json        -> the PC display's "2D Floor Plan" (tablet/assets/plan-core.js, plan.js)
 # Run after any change to the room:  blender -b room/room_shell.blend --python export_room.py
 # (or paste into Blender's Text Editor with the file open).
 #
@@ -225,7 +225,7 @@ try:
         },
     }
     # Everything else in the 3D room (walls, floor, ceiling, lights' fittings, props, the mirror), with its
-    # box [x0, x1, y0, y1, z0, z1] in mm: for a room resized from an uploaded floor plan (plan.js resize).
+    # box [x0, x1, y0, y1, z0, z1] in mm: for a room resized from an uploaded floor plan (plan-core.js resize).
     covered = {n for i in items for n in i["objects"]} | {n for ns in DOOR_OBJECTS.values() for n in ns}
     plan["shell"] = [
         {"name": o.name, "box": [mm(lo[0]), mm(hi[0]), mm(lo[1]), mm(hi[1]), mm(lo[2]), mm(hi[2])]}

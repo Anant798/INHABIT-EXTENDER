@@ -4,7 +4,7 @@ import type { RoomSize } from "../generated/layout/room";
 import { LayoutSession } from "./layout.service";
 import type { PlanCode, PlanSource } from "./plan-files";
 
-// A stand-in for plan.js + plan.json: one commode, moved by the layout; the plan remembers the room it was resized to.
+// A stand-in for plan-core.js + plan.json: one commode, moved by the layout; the plan remembers the room it was resized to.
 type FakePlan = { size: RoomSize | null };
 const code: PlanCode = {
   moves3d: (plan, choices, layout) => [
