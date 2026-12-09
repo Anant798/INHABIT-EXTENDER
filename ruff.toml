@@ -1,0 +1,11 @@
+# Ruff: lint and format for the repository's Python (rules §3): tools/ (head tracker, floor-plan reader),
+# blender/ and unreal/Scripts/. Run from the repo root:  uvx ruff@0.17.6 check .  and  uvx ruff@0.17.6 format --check .
+required-version = "==0.17.6"
+line-length = 120
+# The oldest Python that runs these scripts: Blender's and Unreal's bundled Python, and tools/bin/python.
+target-version = "py311"
+extend-exclude = ["unreal/Samples", "tools/bin", "tools/models"]
+
+[lint]
+# pycodestyle errors, pyflakes, import order, pyupgrade, bugbear
+select = ["E", "F", "I", "UP", "B"]
