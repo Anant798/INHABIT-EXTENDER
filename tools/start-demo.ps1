@@ -2,10 +2,17 @@
 # rendering offscreen into the stream, an HTTPS tunnel so a phone can use the tablet page with
 # its microphone, and the room display (intro video, then the live room) full-screen in Edge.
 # Stop it all with tools\stop-demo.ps1.
-#   powershell -ExecutionPolicy Bypass -File tools\start-demo.ps1 [-NoTv]
+#   powershell -ExecutionPolicy Bypass -File tools\start-demo.ps1 [-NoTv] [-Dx11]
 # Room (TV): http://localhost:8787/tv   Tablet on this PC: http://localhost:8787   Phone: the printed https link.
 # Needs: tools\setup.ps1 run once, control-server built (npm run build), the level built (unreal\README.md).
-param([switch]$NoTv)  # -NoTv: don't open the full-screen room display on this PC
+param(
+    [switch]$NoTv,  # don't open the full-screen room display on this PC
+    # Render with Direct3D 11 instead of the project's Direct3D 12. Only for a Pascal card (Quadro P6000,
+    # GTX 10xx): there, Pixel Streaming's H.264 encoder leaks memory under Direct3D 12 (~1.5 GB a minute per
+    # viewer, outside Unreal's own allocations) until Unreal dies and the TV shows "no streamers available".
+    # Direct3D 11 doesn't leak, but Lumen lighting looks visibly worse. Measured 2026-12-09, driver 582.99.
+    [switch]$Dx11
+)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $bin = Join-Path $PSScriptRoot 'bin'
@@ -19,9 +26,10 @@ Start-Process node -ArgumentList 'dist/main.js' -WorkingDirectory "$root\control
 Start-Process node -ArgumentList "dist/index.js --serve --http_root www --player_port 8080 --streamer_port 8888 --peer_options_file `"$PSScriptRoot\stream-peer-options.json`"" `
     -WorkingDirectory $web -WindowStyle Minimized
 $started = Get-Date
-Start-Process "$ue\Engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList @(
-    "`"$root\unreal\Inhabit.uproject`"", '-game', '-RenderOffscreen', '-ResX=1920', '-ResY=1080',
+$ueArgs = @("`"$root\unreal\Inhabit.uproject`"", '-game', '-RenderOffscreen', '-ResX=1920', '-ResY=1080',
     '-PixelStreamingConnectionURL=ws://localhost:8888', '-nosplash', '-unattended')
+if ($Dx11) { $ueArgs += '-dx11' }
+Start-Process "$ue\Engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList $ueArgs
 
 # Quick tunnel: no account, a new random https://*.trycloudflare.com link each start. Anyone with the link
 # can use the tablet page while this runs. cloudflared prints the link to stderr.
