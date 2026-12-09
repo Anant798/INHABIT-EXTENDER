@@ -1,0 +1,3 @@
+# Vite's output (npm run build) and test coverage
+dist/
+coverage/

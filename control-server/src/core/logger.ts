@@ -5,7 +5,7 @@ import pino from "pino";
 import { config } from "./config";
 
 export type Logger = pino.Logger;
-export type Component = "server" | "http" | "ws" | "voice" | "headtrack" | "floorplan" | "layout";
+export type Component = "server" | "http" | "ws" | "voice" | "headtrack" | "floorplan" | "layout" | "pages";
 
 export function createLogger(level: string, destination?: pino.DestinationStream): Logger {
   return pino({ level, base: { app: "control-server" } }, destination);

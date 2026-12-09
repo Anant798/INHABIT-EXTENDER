@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+import { parseServerMessage } from "./messages";
+import { socketUrl, RECONNECT_MS } from "./connection";
+import { INITIAL_STATE, reduce, RoomStore } from "./room-store";
+import { fakeConnection } from "../test/fakes";
+
+describe("parseServerMessage", () => {
+  it("reads the messages the page knows", () => {
+    expect(parseServerMessage('{"type":"camera","yaw":1,"pitch":2}')).toEqual({ type: "camera", yaw: 1, pitch: 2 });
+    expect(parseServerMessage('{"type":"session-ended"}')).toEqual({ type: "session-ended" });
+  });
+  it("ignores other types, bad JSON and non-objects", () => {
+    for (const text of ['{"type":"moves","moves":[]}', '{"type":"error"}', "{", "null", "3", '"state"', "{}"])
+      expect(parseServerMessage(text), text).toBeNull();
+  });
+});
+
+describe("socketUrl", () => {
+  it("ws on http, wss on https, the page's own host", () => {
+    expect(socketUrl({ protocol: "http:", host: "localhost:8787" })).toBe("ws://localhost:8787");
+    expect(socketUrl({ protocol: "https:", host: "x.trycloudflare.com" }, "/stream-ws")).toBe(
+      "wss://x.trycloudflare.com/stream-ws",
+    );
+  });
+});
+
+describe("Connection", () => {
+  it("sends only while open, and nothing is queued", () => {
+    const { connection, socket } = fakeConnection();
+    connection.start();
+    expect(connection.send({ type: "end-session" })).toBe(false);
+    expect(connection.sendBinary(new Blob(["x"]))).toBe(false);
+    socket().open();
+    expect(connection.send({ type: "end-session" })).toBe(true);
+    expect(connection.isOpen()).toBe(true);
+    expect(socket().sent).toEqual([{ type: "end-session" }]);
+  });
+
+  it("hands each message to every listener, skips binary and unknown ones, and stops after unsubscribe", () => {
+    const { connection, socket } = fakeConnection();
+    const seen: unknown[] = [];
+    const off = connection.subscribe((m) => seen.push(m));
+    connection.start();
+    socket().receive({ type: "view", mode: "plan" });
+    socket().onmessage?.({ data: new Blob() });
+    socket().receive('{"type":"nope"}');
+    off();
+    socket().receive({ type: "view", mode: "3d" });
+    expect(seen).toEqual([{ type: "view", mode: "plan" }]);
+  });
+
+  it("reconnects after the link drops, and the listeners carry on", () => {
+    const { connection, sockets, later, socket } = fakeConnection();
+    const seen: unknown[] = [];
+    connection.subscribe((m) => seen.push(m));
+    connection.start();
+    socket().drop();
+    expect(later).toHaveLength(1);
+    expect(RECONNECT_MS).toBe(1500);
+    later[0]();
+    expect(sockets).toHaveLength(2);
+    socket().receive({ type: "session-ended" });
+    expect(seen).toEqual([{ type: "session-ended" }]);
+    expect(connection.buffered()).toBe(0);
+  });
+});
+
+describe("reduce", () => {
+  it("state: merges the choices, takes the rest, counts a view and a headtrack change", () => {
+    const before = reduce(INITIAL_STATE, { type: "set", category: "tap", value: "B" });
+    const s = reduce(before, {
+      type: "state",
+      state: { lighting: "Daylight" },
+      camera: { yaw: 10, pitch: -5 },
+      view: "plan",
+      layout: { tap: { dx: 50, dy: 0 } },
+      room: { w: 2000, d: 2000, h: 2700 },
+      headtrack: true,
+    });
+    expect(s.choices).toEqual({ tap: "B", lighting: "Daylight" });
+    expect(s).toMatchObject({ view: "plan", viewSeq: 1, camera: { yaw: 10, pitch: -5 }, headtrack: { on: true } });
+    expect(s.layout).toEqual({ tap: { dx: 50, dy: 0 } });
+    expect(s.room).toEqual({ w: 2000, d: 2000, h: 2700 });
+  });
+
+  it("each message changes its own part", () => {
+    let s = reduce(INITIAL_STATE, { type: "camera", yaw: 30, pitch: 4 });
+    expect(s.camera).toEqual({ yaw: 30, pitch: 4 });
+    s = reduce(s, { type: "camera", yaw: 31 } as never);
+    expect(s.camera).toEqual({ yaw: 31, pitch: 4 });
+    s = reduce(s, { type: "view", mode: "plan" });
+    s = reduce(s, { type: "view", mode: "plan" });
+    expect([s.view, s.viewSeq]).toEqual(["plan", 2]);
+    s = reduce(s, { type: "layout", layout: { commode: { dx: 0, dy: 100 } } });
+    expect(s.layout).toEqual({ commode: { dx: 0, dy: 100 } });
+    s = reduce(s, { type: "room", room: null });
+    expect(s.room).toBeNull();
+    s = reduce(s, { type: "headtrack", on: false, error: "no face" });
+    expect(s.headtrack).toEqual({ on: false, error: "no face", seq: 1 });
+    s = reduce(s, { type: "session-ended" });
+    expect(s.endedSeq).toBe(1);
+  });
+
+  it("RoomStore tells its listeners after each message", () => {
+    const store = new RoomStore();
+    let calls = 0;
+    const off = store.subscribe(() => calls++);
+    store.apply({ type: "session-ended" });
+    off();
+    store.apply({ type: "session-ended" });
+    expect([calls, store.getState().endedSeq]).toEqual([1, 2]);
+  });
+});

@@ -2,11 +2,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "../app";
-import { openClient } from "./client";
+import { openClient, standInTvBuild } from "./client";
 
 // Express must not change replies (docs/plans/2026-12-modular-refactor.md): same headers, empty 404s, exact paths.
 test("Express keeps today's replies: no X-Powered-By or ETag, plain JSON type, empty 404s, exact paths, GET only", async (t) => {
-  const server = createServer().listen(0);
+  const server = createServer({ tvBuild: standInTvBuild(t) }).listen(0);
   t.after(() => server.close());
   const base = `http://localhost:${(server.address() as { port: number }).port}`;
 
@@ -58,16 +58,17 @@ test("every HTTP reply carries its own request id, whatever the route or status"
 });
 
 test("security headers on the server's own replies, none on the room's picture passed through", async (t) => {
-  const server = createServer().listen(0);
+  const server = createServer({ tvBuild: standInTvBuild(t) }).listen(0);
   t.after(() => server.close());
   const base = `http://localhost:${(server.address() as { port: number }).port}`;
-  for (const url of ["/", "/tv", "/state", "/catalogue", "/assets/logo.svg", "/nope"]) {
+  for (const url of ["/", "/tv", "/state", "/catalogue", "/assets/logo.svg", "/app/tv-test.js", "/nope"]) {
     const r = await fetch(base + url);
     await r.arrayBuffer();
     assert.equal(r.headers.get("x-content-type-options"), "nosniff", url);
     assert.equal(r.headers.get("x-frame-options"), "SAMEORIGIN", url);
     assert.equal(r.headers.get("referrer-policy"), "same-origin", url);
-    assert.equal(r.headers.get("content-security-policy"), null, url);
+    // Only the TV page has a Content-Security-Policy (the phone page still runs inline scripts).
+    assert.equal(r.headers.get("content-security-policy") !== null, url === "/tv", url);
   }
   const stream = await fetch(base + "/stream/"); // nothing streaming in tests: the pass-through's own 502
   await stream.arrayBuffer();

@@ -1,7 +1,7 @@
 # Builds the client download: E:\Projects\Inhabit\Package\Inhabit-Setup.zip
 # Needs the packaged room first (RunUAT BuildCookRun Shipping into ..\Package\Unreal, see README "Client package")
-# and the control server built (npm run build). No source code goes in: the server as compiled JavaScript,
-# the room as cooked .pak files.
+# and the control server and the TV page built (npm run build in control-server and in tablet). No source code goes
+# in: the server as compiled JavaScript, the TV page as Vite's build, the room as cooked .pak files.
 #   powershell -ExecutionPolicy Bypass -File tools\make-package.ps1
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
@@ -11,7 +11,7 @@ $app = Join-Path $stage 'app'
 $ue = Join-Path $out 'Unreal\Windows'
 $node = (Get-Command node).Source
 $ffmpeg = (Get-Command ffmpeg).Source
-foreach ($need in @("$ue\Inhabit.exe", "$root\control-server\dist\main.js")) { if (-not (Test-Path $need)) { throw "missing $need" } }
+foreach ($need in @("$ue\Inhabit.exe", "$root\control-server\dist\main.js", "$root\tablet\dist\tv.html")) { if (-not (Test-Path $need)) { throw "missing $need" } }
 
 Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
 function Copy-Tree($from, $to, [string[]]$skip = @()) {
@@ -27,7 +27,9 @@ if ($LASTEXITCODE) { throw "npm ci failed ($LASTEXITCODE)" }
 New-Item -ItemType Directory -Force "$app\control-server\src\catalogue" | Out-Null
 Copy-Item "$root\control-server\src\catalogue\catalogue.json" -Destination "$app\control-server\src\catalogue"
 Copy-Tree "$root\schema" "$app\schema"  # the message contract: the server checks against it at start-up
-Copy-Tree "$root\tablet" "$app\tablet"
+Copy-Tree "$root\tablet\assets" "$app\tablet\assets"  # videos, models, the plan's scripts and geometry
+Copy-Tree "$root\tablet\dist" "$app\tablet\dist"  # the built TV page (no source, no node_modules)
+Copy-Item "$root\tablet\index.html" -Destination "$app\tablet"  # the phone page (rebuilt with React later)
 Copy-Tree "$root\tools\models" "$app\tools\models"
 Copy-Tree "$root\tools\bin" "$app\tools\bin" @('tv-browser', '__pycache__')  # bin\python: the floor-plan reader's Python + torch
 Copy-Tree "$root\tools\floorplan" "$app\tools\floorplan" @('__pycache__')  # needs tools\models\xplor-best.pt

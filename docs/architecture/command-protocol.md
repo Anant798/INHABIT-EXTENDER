@@ -31,7 +31,8 @@ All on the control server's port (default `8787`, set by `PORT`).
 | `POST /voice` | Speech or text in, reply out ([Voice](#voice)) |
 | `POST /floorplan` | A floor plan in, the room's size and door out ([Floor plan upload](#floor-plan-upload)) |
 | `GET /`, `/index.html` | Phone page |
-| `GET /tv`, `/tv.html` | TV page |
+| `GET /tv`, `/tv.html` | TV page, built by Vite (`tablet/dist/tv.html`); never cached, with a Content-Security-Policy (everything from this server). `503` with a plain-text note until it is built |
+| `GET /app/<file>` | The TV page's hashed scripts and styles from `tablet/dist/app/` (flat, known extensions only); cached for a year |
 | `GET /assets/<file>` | Page files from `tablet/assets/` (one flat folder, known extensions only; supports `Range` for video) |
 | `GET /stream/...`, WebSocket `/stream-ws` | Pass-through to Pixel Streaming's player page and signalling server on this PC (`STREAM_PORT`, default `8080`) |
 
