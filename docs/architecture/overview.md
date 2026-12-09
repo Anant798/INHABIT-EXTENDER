@@ -67,7 +67,7 @@ One Windows PC with an NVIDIA RTX card runs everything:
 
 | Folder | What it is | Main files |
 |---|---|---|
-| `control-server/` | The hub: state, undo, catalogue, voice, plan moves, uploads, stream pass-through. Express 5 + `ws` on one port, being turned into a modular monolith (§9.2) | `src/app.ts` (builds the server), `src/core/` (config, logger, errors, HTTP helpers, Ajv validation, WebSocket hub, event bus), feature folders `src/catalogue/` (with `catalogue.json`), `src/health/`, `src/room/` (choices, undo, pairing, end-session), `src/view/` (camera, 2D/3D view), `src/layout/` (plan moves, room size, 3D moves) `src/voice/` (`POST /voice`, dialogue memory; `speech/`: ffmpeg, Whisper, Piper; `intent/`: the voice rules), `src/headtrack/` (the head tracker process, camera frames, head positions) and `src/floorplan/` (`POST /floorplan`, the plan reader), `src/server.ts` (the rest: pages, assets, stream pass-through, the connect-time state; mounted behind the features, deleted in phase 8) |
+| `control-server/` | The hub: state, undo, catalogue, voice, plan moves, uploads, stream pass-through. Express 5 + `ws` on one port, a modular monolith (§9.2) | `src/app.ts` (builds the server), `src/core/` (config, logger, errors, HTTP helpers, Ajv validation, WebSocket hub, event bus), feature folders `src/catalogue/` (with `catalogue.json`), `src/health/`, `src/room/` (choices, undo, pairing, end-session), `src/view/` (camera, 2D/3D view), `src/layout/` (plan moves, room size, 3D moves) `src/voice/` (`POST /voice`, dialogue memory; `speech/`: ffmpeg, Whisper, Piper; `intent/`: the voice rules), `src/headtrack/` (the head tracker process, camera frames, head positions), `src/floorplan/` (`POST /floorplan`, the plan reader), `src/snapshot/` (the `state` message a screen gets on connect), `src/pages/` (`/`, `/tv`, `/assets/*`) and `src/stream/` (`/stream/*`, `/stream-ws`); `src/integration/` tests the whole server over the wire |
 | `schema/` | The message contract: JSON Schemas, one file per message, one folder per feature; TS types generated into `control-server/src/generated/` | `README.md`, `catalogue/`, `health/`, `room/`, `view/`, `layout/`, `voice/`, `common/` |
 | `tablet/` | The two web pages, served by the control server | `index.html` (phone), `tv.html` (TV), `assets/plan.js` (2D plan: maths + drawing; its maths also runs inside the server), `assets/model3d.js` (3D viewer, generated from `tools/viewer3d/`) |
 | `unreal/` | UE 5.7 project | `Source/CommandBusClient/` (C++ WebSocket client), `Scripts/build_level.py` (builds the level; `Content/` is never edited by hand) |
@@ -173,17 +173,20 @@ control-server/src/
   voice/            POST /voice: speech (Whisper, Piper), dialogue memory, intent rules
   headtrack/        head tracker process, camera frames in, head positions out
   floorplan/        POST /floorplan: runs the floor-plan reader
+  snapshot/         the state message a screen gets on connect, from each feature's part
   pages/            /, /tv, /assets/*
   stream/           /stream/*, /stream-ws (Pixel Streaming pass-through)
   health/           GET /health
+  integration/      tests of the whole server over HTTP and WebSocket, one file per feature
 ```
 
 **Who depends on whom** (arrows point to what is used; nothing points back):
 
 ```
 voice ──► room ──► catalogue          layout ──► room, catalogue
-headtrack, floorplan, pages, stream, health, view ──► core only
+headtrack, floorplan, snapshot, pages, stream, health, view ──► core only
 room emits events (changed, session-ended); layout, view, voice and headtrack listen to them
+app.ts hands snapshot each feature's state() (room, view, layout, headtrack), so snapshot imports none of them
 ```
 
 The pages follow the same idea: `tablet/src/features/<feature>/` (catalogue, viewer3d, look, plan, voice,
