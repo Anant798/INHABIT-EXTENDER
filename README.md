@@ -133,7 +133,7 @@ one room. The control server reads it with XPLOR's trained model (`tools/floorpl
 `tools/models/xplor-best.pt`, Python + PyTorch CPU in `tools/bin/python`): the room's inside width and depth
 (scale from the PDF's "1:N" note, else its written dimensions) and where the door is. You check the sizes, type
 the ceiling height (no plan has it) and **Build this room**: both plans and the 3D room take the new size. The
-3D room is the built room re-fitted (`plan.js` `resize`): walls, floor and ceiling to the new size, fittings and
+3D room is the built room re-fitted (`plan-core.js` `resize`): walls, floor and ceiling to the new size, fittings and
 lights kept to their walls and corners, the door moved to where the plan has it. Samples to try:
 `docs/sample-plans/*.pdf` (made by `tools/floorplan/make_samples.py`).
 

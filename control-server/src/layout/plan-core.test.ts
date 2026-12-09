@@ -1,13 +1,13 @@
-// The 2D floor plan (tablet/assets/plan.js + plan.json): its geometry maths, and that the exported
-// plan covers every model the voice and phone can choose (else that choice would vanish from the plan).
+// The 2D floor plan's maths (tablet/assets/plan-core.js + plan.json), loaded as the server loads it, and that
+// the exported plan covers every model the voice and phone can choose (else that choice would vanish from the plan).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "fs";
 import * as path from "path";
-import * as vm from "vm";
-import { OPTIONS } from "./catalogue";
+import { OPTIONS } from "../catalogue";
+import { loadPageScript } from "./plan-files";
 
-const ASSETS = path.join(__dirname, "..", "..", "tablet", "assets");
+const ASSETS = path.join(__dirname, "..", "..", "..", "tablet", "assets");
 type Poly = number[][];
 interface Prepared {
   room: { w: number; d: number };
@@ -58,9 +58,7 @@ interface PlanMaths {
   ): { t: number };
   box(poly: Poly): { x0: number; x1: number; y0: number; y1: number };
 }
-const sandbox: { window: { InhabitPlan?: { _test: PlanMaths } } } = { window: {} };
-vm.runInNewContext(fs.readFileSync(path.join(ASSETS, "plan.js"), "utf8"), sandbox);
-const P = sandbox.window.InhabitPlan!._test;
+const P = loadPageScript<PlanMaths>(path.join(ASSETS, "plan-core.js"), "InhabitPlanCore")!;
 
 test("plan maths: free floor area and clearances are measured, not guessed", () => {
   const room = { w: 2000, d: 1000 };
@@ -116,7 +114,7 @@ test("2D moves: an offset moves the item's box and changes its clear-in-front fi
   assert.equal(
     JSON.stringify(P.place(plan, {}, {}, "commode", { dx: 30, dy: 0 })),
     JSON.stringify({ dx: 0, dy: 0, r: 0 }),
-  ); // objects from the sandbox: compare values
+  ); // compared as JSON (written when the maths ran in another realm)
   const far = P.place(plan, {}, {}, "commode", { dx: -900, dy: 9000 })!;
   const b = P.prepare(plan, {}, { commode: far }).items.find((i) => i.category === "commode")!.box;
   assert.ok(b.x0 >= 0 && b.y1 <= plan.room.d);
@@ -190,7 +188,7 @@ test("shower walls: the side and front glass resize the shower, the door goes al
 
 test("3D view spot: the camera moves on the plan as layout.camera, stays inside the room, and moves no object", () => {
   const plan = JSON.parse(fs.readFileSync(path.join(ASSETS, "plan.json"), "utf8"));
-  const at = (o: { dx: number; dy: number }) => JSON.stringify(P.place(plan, {}, {}, "camera", o)); // another vm realm: compare as JSON
+  const at = (o: { dx: number; dy: number }) => JSON.stringify(P.place(plan, {}, {}, "camera", o)); // compared as JSON
   assert.equal(at({ dx: 600, dy: -200 }), JSON.stringify({ dx: 600, dy: -200, r: 0 }));
   // Far past the north-east corner: kept 200 mm inside it (the camera stands at 1050, 700 mm).
   assert.equal(
@@ -203,7 +201,7 @@ test("3D view spot: the camera moves on the plan as layout.camera, stays inside 
 
 test("a room from an uploaded plan: walls, floor and ceiling fit the new size; fittings keep to their walls; the door goes where the plan has it", () => {
   const plan = JSON.parse(fs.readFileSync(path.join(ASSETS, "plan.json"), "utf8"));
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- plan.js is untyped JavaScript; the test reads its result freely
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- plan-core.js is untyped JavaScript; the test reads its result freely
   const R = (P as unknown as { resize(p: unknown, s: object): any }).resize(plan, { w: 3600, d: 2400, h: 3000 });
   assert.deepEqual([R.room.w, R.room.d, R.room.ceiling], [3600, 2400, 3000]);
   const SX = 3600 - plan.room.w,

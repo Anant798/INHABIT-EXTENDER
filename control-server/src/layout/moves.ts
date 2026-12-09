@@ -1,10 +1,10 @@
-// Moves on the 2D plan, for the 3D room, the pure rule: the plan's own code (tablet/assets/plan.js) works out
+// Moves on the 2D plan, for the 3D room, the pure rule: the plan's own code (tablet/assets/plan-core.js) works out
 // where every object goes as a 2D affine placement in plan mm; this turns each into an Unreal placement: cm, Y
 // flipped (as build_level.py's ue()), a turn about the vertical (yaw) and a stretch (the shower glass and tray).
 import type { Category } from "../catalogue";
 import type { UnrealMove } from "../generated/layout/moves";
 
-/** One placement from plan.js's moves3d(): the matrix [a b; c d] and the offset (mm, y north); wall blocks also
+/** One placement from plan-core.js's moves3d(): the matrix [a b; c d] and the offset (mm, y north); wall blocks also
  *  have a height offset and stretch. */
 export type PlanMove = {
   objects: string[];
