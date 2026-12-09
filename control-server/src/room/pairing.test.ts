@@ -10,7 +10,10 @@ test("pairing: the Vox basin (C) with a deck tap brings the wall tap of the same
     change: { category: "tap", value: "B" },
     note: "The Vox basin needs a wall-mounted tap, so the tap is now the tap B too.",
   });
-  assert.deepEqual(pairing({ category: "washbasin", value: "C" }, shown("C", "B"), nameOf)?.change, { category: "tap", value: "D" });
+  assert.deepEqual(pairing({ category: "washbasin", value: "C" }, shown("C", "B"), nameOf)?.change, {
+    category: "tap",
+    value: "D",
+  });
 });
 
 test("pairing: a deck tap while the Vox basin is shown brings the Veil Oval Vessel (A)", () => {

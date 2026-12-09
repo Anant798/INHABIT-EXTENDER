@@ -67,7 +67,7 @@ One Windows PC with an NVIDIA RTX card runs everything:
 
 | Folder | What it is | Main files |
 |---|---|---|
-| `control-server/` | The hub: state, undo, catalogue, voice, plan moves, uploads, stream pass-through. Express 5 + `ws` on one port, a modular monolith (§9.2) | `src/app.ts` (builds the server), `src/core/` (config, logger, errors, HTTP helpers, Ajv validation, WebSocket hub, event bus), feature folders `src/catalogue/` (with `catalogue.json`), `src/health/`, `src/room/` (choices, undo, pairing, end-session), `src/view/` (camera, 2D/3D view), `src/layout/` (plan moves, room size, 3D moves) `src/voice/` (`POST /voice`, dialogue memory; `speech/`: ffmpeg, Whisper, Piper; `intent/`: the voice rules), `src/headtrack/` (the head tracker process, camera frames, head positions), `src/floorplan/` (`POST /floorplan`, the plan reader), `src/snapshot/` (the `state` message a screen gets on connect), `src/pages/` (`/`, `/tv`, `/assets/*`) and `src/stream/` (`/stream/*`, `/stream-ws`); `src/integration/` tests the whole server over the wire |
+| `control-server/` | The hub: state, undo, catalogue, voice, plan moves, uploads, stream pass-through. Express 5 + `ws` on one port, a modular monolith (§9.2) | `src/app.ts` (builds the server), `src/core/` (config, logger, errors, HTTP helpers, request ids and request logging, security headers, Ajv validation, WebSocket hub, event bus), feature folders `src/catalogue/` (with `catalogue.json`), `src/health/`, `src/room/` (choices, undo, pairing, end-session), `src/view/` (camera, 2D/3D view), `src/layout/` (plan moves, room size, 3D moves) `src/voice/` (`POST /voice`, dialogue memory; `speech/`: ffmpeg, Whisper, Piper; `intent/`: the voice rules), `src/headtrack/` (the head tracker process, camera frames, head positions), `src/floorplan/` (`POST /floorplan`, the plan reader), `src/snapshot/` (the `state` message a screen gets on connect), `src/pages/` (`/`, `/tv`, `/assets/*`) and `src/stream/` (`/stream/*`, `/stream-ws`); `src/integration/` tests the whole server over the wire |
 | `schema/` | The message contract: JSON Schemas, one file per message, one folder per feature; TS types generated into `control-server/src/generated/` | `README.md`, `catalogue/`, `health/`, `room/`, `view/`, `layout/`, `voice/`, `common/` |
 | `tablet/` | The two web pages, served by the control server | `index.html` (phone), `tv.html` (TV), `assets/plan.js` (2D plan: maths + drawing; its maths also runs inside the server), `assets/model3d.js` (3D viewer, generated from `tools/viewer3d/`) |
 | `unreal/` | UE 5.7 project | `Source/CommandBusClient/` (C++ WebSocket client), `Scripts/build_level.py` (builds the level; `Content/` is never edited by hand) |
@@ -151,7 +151,8 @@ Agreed in December 2026; progress and order in
 | Message contract | **JSON Schema** in `schema/`, checked with Ajv, TypeScript types generated from it; Unreal mirrors it as C++ structs |
 | Database (when one is needed) | **Prisma** |
 | Phone and TV pages | **React + TypeScript + Vite**, built to `tablet/dist`, served by the control server |
-| Tests | `node:test` (server), Vitest + Testing Library (pages), Python `unittest` or `pytest` (tools) |
+| Tests | `node:test` (server, with Node's own coverage and floors), Vitest + Testing Library (pages), Python `unittest` or `pytest` (tools) |
+| Lint and format | ESLint (typescript-eslint, type-checked) + Prettier for TypeScript, one `npm run check`; Ruff for Python |
 | Renderer | Unreal Engine 5.7; C++ for the WebSocket/JSON client |
 | Voice | ffmpeg → whisper.cpp → keyword rules → Piper, all offline |
 
@@ -165,7 +166,7 @@ events) are in [engineering rules §4](../rules/engineering-rules.md#4-architect
 control-server/src/
   main.ts           start-up only (licence check goes here later)
   app.ts            builds the Express app, mounts every feature's router, attaches the WebSocket hub
-  core/             config, logger, errors, validation middleware, WebSocket hub, HTTP helpers
+  core/             config, logger, errors, validation middleware, WebSocket hub, HTTP helpers, request log, security headers
   catalogue/        products and options; GET /catalogue
   room/             choices, undo, pairing rule, end-session; GET /state; set / undo / end-session
   view/             look-around camera, 3D / plan mode; camera / view

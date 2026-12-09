@@ -10,7 +10,7 @@ const ASSETS_PREFIX = "/assets/";
 
 export function pagesController(service: PagesService) {
   return {
-    page(page: Page) {
+    page: (page: Page) => {
       return (_req: Request, res: Response): void => {
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
         service.page(page).pipe(res);
@@ -19,7 +19,7 @@ export function pagesController(service: PagesService) {
 
     // The name is taken from the raw URL (decoded once, query dropped), as before Express: a name that isn't
     // valid percent-encoding is a 400.
-    asset(req: Request, res: Response): void {
+    asset: (req: Request, res: Response): void => {
       let name: string;
       try {
         name = decodeURIComponent(req.originalUrl.slice(ASSETS_PREFIX.length).split("?")[0]);

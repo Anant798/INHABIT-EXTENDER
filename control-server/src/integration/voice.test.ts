@@ -63,7 +63,7 @@ test("always-on mic: conversation is ignored silently, requests act", async (t) 
   const chat = await hear(port, "honestly I think the black tap looks better than the chrome one");
   assert.equal(chat.ignored, true);
   assert.equal(chat.reply, undefined);
-  let state = (await (await fetch(`http://localhost:${port}/state`)).json()) as Record<string, string>;
+  const state = (await (await fetch(`http://localhost:${port}/state`)).json()) as Record<string, string>;
   assert.deepEqual(state, {});
 
   const req = await hear(port, "can you show me the brass tap");

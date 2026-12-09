@@ -2,6 +2,7 @@
 glass shows through, like the skin's other icons) and the door handle as a coral dot, the desktop's accent colour.
     python make_icon.py <out.png>     -> 240 x 240 RGBA
 """
+
 import sys
 
 import cv2
@@ -23,7 +24,12 @@ cv2.circle(disc, (N // 2, N // 2), N // 2 - S, 255, -1, cv2.LINE_AA)
 # scaled so its 60 x 88 box sits centred in the disc.
 k = 1.32 * S
 ox, oy = N / 2 - 60 * k, N / 2 - 66 * k
-P = lambda x, y: (int(round(ox + x * k)), int(round(oy + y * k)))
+
+
+def P(x, y):
+    return (int(round(ox + x * k)), int(round(oy + y * k)))
+
+
 glyph = mask()
 w_out, w_in = 19 * S, 8 * S  # stroke weights (px at 240) like the skin's other glyphs
 cv2.ellipse(glyph, P(60, 52), (int(30 * k), int(30 * k)), 0, 180, 360, 255, w_out, cv2.LINE_AA)

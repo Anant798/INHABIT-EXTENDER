@@ -76,7 +76,10 @@ test("RoomSession: end() forgets every choice and the history, and sets every it
   const s = newSession();
   s.set({ category: "tap", value: "B" });
   s.set({ category: "tapfinish", value: "Brass" });
-  assert.deepEqual(s.end(), CATEGORIES.map((c) => ({ type: "set", category: c, value: OPTIONS[c][0] })));
+  assert.deepEqual(
+    s.end(),
+    CATEGORIES.map((c) => ({ type: "set", category: c, value: OPTIONS[c][0] })),
+  );
   assert.deepEqual(s.choices(), {});
   assert.equal(s.undo(), null);
 });

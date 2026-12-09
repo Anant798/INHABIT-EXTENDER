@@ -1,2 +1,23 @@
+# Text files are stored and checked out with LF (rules §2), whatever core.autocrlf says on the machine.
+* text=auto eol=lf
+
+# Windows-only scripts and the client package's read-me keep CRLF: cmd.exe needs it for .bat/.cmd, and the
+# client PC opens these files as they are (PowerShell 5.1, Notepad).
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+package/*.txt text eol=crlf
+
+# Binary: never converted or diffed as text.
+*.png binary
+*.jpg binary
+*.ico binary
+*.glb binary
+*.mp4 binary
+*.pdf binary
+*.docx binary
+*.blend binary
+
+# Unreal assets go through Git LFS.
 *.uasset filter=lfs diff=lfs merge=lfs -text
 *.umap filter=lfs diff=lfs merge=lfs -text

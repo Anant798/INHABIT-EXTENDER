@@ -3,6 +3,7 @@
 Drawn like an architect's sheet: solid walls, a door opening with its swing, inside dimensions in mm,
 the room name and a scale note. No heights: those are asked for after the upload.
 """
+
 import math
 import os
 
@@ -29,7 +30,9 @@ def make(name, w, d, door_wall, door_c, door_w):
     # Room inside's south-west corner on the page (page y grows down; plan y north = up).
     ox = (595 - w * k) / 2
     oy = 842 / 2 + d * k / 2 + 20
-    P = lambda x, y: fitz.Point(ox + x * k, oy - y * k)
+
+    def P(x, y):
+        return fitz.Point(ox + x * k, oy - y * k)
 
     def rect(x0, y0, x1, y1):
         page.draw_rect(fitz.Rect(P(x0, y1), P(x1, y0)), color=(0, 0, 0), fill=(0.1, 0.1, 0.1), width=0)
@@ -58,7 +61,10 @@ def make(name, w, d, door_wall, door_c, door_w):
     page.draw_line(P(*hinge), P(*opened), color=(0, 0, 0), width=2.2)
     a0 = math.atan2(closed[1] - hinge[1], closed[0] - hinge[0])
     a1 = math.atan2(opened[1] - hinge[1], opened[0] - hinge[0])
-    pts = [P(hinge[0] + door_w * math.cos(a0 + (a1 - a0) * i / 24), hinge[1] + door_w * math.sin(a0 + (a1 - a0) * i / 24)) for i in range(25)]
+    pts = [
+        P(hinge[0] + door_w * math.cos(a0 + (a1 - a0) * i / 24), hinge[1] + door_w * math.sin(a0 + (a1 - a0) * i / 24))
+        for i in range(25)
+    ]
     page.draw_polyline(pts, color=(0.35, 0.35, 0.35), width=0.6, dashes="[3 2] 0")
 
     # Inside dimensions: across the top and down the right, outside the walls.

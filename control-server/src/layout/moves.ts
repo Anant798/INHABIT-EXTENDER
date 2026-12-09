@@ -6,7 +6,17 @@ import type { UnrealMove } from "../generated/layout/moves";
 
 /** One placement from plan.js's moves3d(): the matrix [a b; c d] and the offset (mm, y north); wall blocks also
  *  have a height offset and stretch. */
-export type PlanMove = { objects: string[]; a: number; b: number; c: number; d: number; tx: number; ty: number; tz?: number; sz?: number };
+export type PlanMove = {
+  objects: string[];
+  a: number;
+  b: number;
+  c: number;
+  d: number;
+  tx: number;
+  ty: number;
+  tz?: number;
+  sz?: number;
+};
 
 /** The items whose models stand where the plan moved them: a new model must be placed again. */
 export const MOVING: readonly Category[] = ["tap", "commode", "washbasin", "showerhead"];
@@ -17,7 +27,8 @@ const r3 = (v: number) => Math.round(v * 1000) / 1000;
 export function toUnrealMove(m: PlanMove): UnrealMove {
   return {
     objects: m.objects.map((n) => n.split(".").join("_")), // Unreal names assets with _ for . (SM_TowelBar_Post_0.18)
-    x: r2(m.tx / 10), y: r2(-m.ty / 10), // plan mm (y north) -> Unreal cm (y flipped)
+    x: r2(m.tx / 10),
+    y: r2(-m.ty / 10), // plan mm (y north) -> Unreal cm (y flipped)
     yaw: r2((Math.atan2(-m.c, m.a) * 180) / Math.PI), // a quarter turn clockwise on the plan = yaw +90
     sx: r3(Math.hypot(m.a, m.c)),
     // A mirror (a door hinged on its other side) is a negative stretch across.

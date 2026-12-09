@@ -13,8 +13,17 @@ test("categories: CATEGORIES is exactly the schema's list of items", () => {
 });
 
 test("categories: finishes are the five *finish items; the rest have models or looks", () => {
-  assert.deepEqual(CATEGORIES.filter(isFinish), ["tapfinish", "showerheadfinish", "commodefinish", "washbasinfinish", "screenfinish"]);
-  assert.deepEqual(CATEGORIES.filter((c) => !isFinish(c)), ["tap", "commode", "washbasin", "showerhead", "walltile", "lighting"]);
+  assert.deepEqual(CATEGORIES.filter(isFinish), [
+    "tapfinish",
+    "showerheadfinish",
+    "commodefinish",
+    "washbasinfinish",
+    "screenfinish",
+  ]);
+  assert.deepEqual(
+    CATEGORIES.filter((c) => !isFinish(c)),
+    ["tap", "commode", "washbasin", "showerhead", "walltile", "lighting"],
+  );
 });
 
 test("categories: every item has a spoken name", () => {
@@ -26,6 +35,12 @@ test("repeatedValues: names each value listed twice in an item; none when every 
   const one = [{ value: "A", name: "a" }] as Catalogue["tap"];
   const base = Object.fromEntries(CATEGORIES.map((c) => [c, one])) as unknown as Catalogue;
   assert.deepEqual(repeatedValues(base), []); // the same value in two items is fine
-  const twice = { ...base, lighting: [{ value: "Warm", name: "x" }, { value: "Warm", name: "y" }] } as Catalogue;
+  const twice = {
+    ...base,
+    lighting: [
+      { value: "Warm", name: "x" },
+      { value: "Warm", name: "y" },
+    ],
+  } as Catalogue;
   assert.deepEqual(repeatedValues(twice), ['lighting lists "Warm" twice']);
 });

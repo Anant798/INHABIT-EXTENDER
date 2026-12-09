@@ -20,7 +20,10 @@ async function setup(t: test.TestContext) {
   await new Promise((r) => server.once("listening", r));
   const url = `ws://localhost:${(server.address() as AddressInfo).port}`;
   const clients: WebSocket[] = [];
-  t.after(() => { for (const c of clients) c.close(); server.close(); });
+  t.after(() => {
+    for (const c of clients) c.close();
+    server.close();
+  });
   const connect = async () => {
     const ws = new WebSocket(url);
     clients.push(ws);
@@ -72,7 +75,11 @@ test("view: the view mode goes to every screen; other modes are refused", async 
   const { view, connect } = await setup(t);
   const a = await connect();
   a.send({ type: "view", mode: "sideways" });
-  assert.deepEqual(await a.next(), { type: "error", reason: "bad_command", received: { type: "view", mode: "sideways" } });
+  assert.deepEqual(await a.next(), {
+    type: "error",
+    reason: "bad_command",
+    received: { type: "view", mode: "sideways" },
+  });
   a.send({ type: "view", mode: "plan" });
   assert.deepEqual(await a.next(), { type: "view", mode: "plan" });
   assert.equal(view.state().view, "plan");

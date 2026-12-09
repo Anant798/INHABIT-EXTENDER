@@ -11,7 +11,10 @@ import Ajv2020, { type ErrorObject } from "ajv/dist/2020";
 export const SCHEMA_DIR = path.join(__dirname, "..", "..", "..", "schema");
 
 export class SchemaError extends Error {
-  constructor(readonly problems: string[], what: string) {
+  constructor(
+    readonly problems: string[],
+    what: string,
+  ) {
     super(`${what} doesn't match its schema: ${problems.join("; ")}`);
     this.name = "SchemaError";
   }
@@ -22,7 +25,10 @@ export function readSchemas(dir = SCHEMA_DIR): Array<[string, Record<string, unk
   const out: Array<[string, Record<string, unknown>]> = [];
   for (const rel of (fs.readdirSync(dir, { recursive: true }) as string[]).sort()) {
     if (!rel.endsWith(".schema.json")) continue;
-    out.push([rel.split(path.sep).join("/"), JSON.parse(fs.readFileSync(path.join(dir, rel), "utf8"))]);
+    out.push([
+      rel.split(path.sep).join("/"),
+      JSON.parse(fs.readFileSync(path.join(dir, rel), "utf8")) as Record<string, unknown>,
+    ]);
   }
   return out;
 }
@@ -31,7 +37,8 @@ export function createAjv(dir = SCHEMA_DIR): Ajv2020 {
   // strict: unknown keywords and loose types are errors, not console warnings. allErrors: report every problem at once.
   const ajv = new Ajv2020({ strict: true, allErrors: true });
   for (const [rel, schema] of readSchemas(dir)) {
-    if (schema.$id !== rel) throw new Error(`schema/${rel}: its $id must be "${rel}" (got ${JSON.stringify(schema.$id)})`);
+    if (schema.$id !== rel)
+      throw new Error(`schema/${rel}: its $id must be "${rel}" (got ${JSON.stringify(schema.$id)})`);
     ajv.addSchema(schema);
   }
   return ajv;

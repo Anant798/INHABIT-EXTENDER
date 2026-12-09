@@ -60,7 +60,11 @@ export const OPTION_WORDS: Partial<Record<Category, Record<string, string[]>>> =
     C: ["vive", "vibe", "viv", "veeve", "vive tall", "vibe tall", "vive deck", "vibe deck"],
     D: ["vive wallmount", "vibe wallmount", "viv wallmount", "veeve wallmount"],
   },
-  washbasin: { A: ["oval"], B: ["round", "circular", "vox round", "round vessel"], C: ["rectangular", "rectangle", "square", "vox"] },
+  washbasin: {
+    A: ["oval"],
+    B: ["round", "circular", "vox round", "round vessel"],
+    C: ["rectangular", "rectangle", "square", "vox"],
+  },
   commode: {
     A: ["compact"],
     B: ["one piece", "onepiece", "1 piece", "floor", "floor standing", "floor mounted", "skirted", "with tank", "tank"],

@@ -7,12 +7,12 @@ import { splitLines } from "./tracker-lines";
 
 export interface TrackerEvents {
   /** One whole line the tracker printed. */
-  line(text: string): void;
+  line: (text: string) => void;
   /** Its stdin can take frames again. */
-  drain(): void;
-  exit(): void;
+  drain: () => void;
+  exit: () => void;
   /** It couldn't be started. */
-  error(err: Error): void;
+  error: (err: Error) => void;
 }
 
 export interface Tracker {
@@ -25,7 +25,9 @@ export type LaunchTracker = (events: TrackerEvents) => Tracker;
 
 export function launchTracker(python: string, toolsDir: string): LaunchTracker {
   return (events) => {
-    const p = spawn(python, ["-W", "ignore", "-u", path.join(toolsDir, "headtrack", "head_track.py")], { windowsHide: true });
+    const p = spawn(python, ["-W", "ignore", "-u", path.join(toolsDir, "headtrack", "head_track.py")], {
+      windowsHide: true,
+    });
     p.stdin.on("drain", events.drain);
     p.stdin.on("error", () => {}); // the tracker closed: its exit resets everyone
     let rest = "";

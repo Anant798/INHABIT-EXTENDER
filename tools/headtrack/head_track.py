@@ -9,6 +9,7 @@ OpenCV's YuNet face detector (tools/models/face_detection_yunet_2023mar.onnx) fi
 point between the eyes is the head, the distance between them says how near it is. Frames are never saved.
 The control server starts and stops this (POST-free: the {"type":"headtrack"} message) and passes positions on.
 """
+
 import json
 import math
 import os
@@ -100,7 +101,10 @@ def main():
             continue
         head = head_from(mid, float(f[2]), centre, FOCAL_PX * size[0] / 640)
         out = smooth(np.clip(head, -LIMIT_CM, LIMIT_CM), time.time())
-        print(json.dumps({"x": round(float(out[0]), 1), "y": round(float(out[1]), 1), "z": round(float(out[2]), 1)}), flush=True)
+        print(
+            json.dumps({"x": round(float(out[0]), 1), "y": round(float(out[1]), 1), "z": round(float(out[2]), 1)}),
+            flush=True,
+        )
 
 
 if __name__ == "__main__":

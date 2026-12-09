@@ -39,7 +39,8 @@ function resolve(files: Files, from: string, spec: string): string | null {
 }
 
 const topFolder = (file: string): string | null => (file.includes("/") ? file.split("/")[0] : null);
-const isFeature = (folder: string | null): folder is string => folder !== null && folder !== "core" && folder !== "generated";
+const isFeature = (folder: string | null): folder is string =>
+  folder !== null && folder !== "core" && folder !== "generated";
 const isTest = (file: string) => file.endsWith(".test.ts") || file.startsWith("integration/"); // with its helpers
 
 function checkBoundaries(files: Files): string[] {
@@ -49,7 +50,14 @@ function checkBoundaries(files: Files): string[] {
   for (const [file, source] of files) {
     const from = topFolder(file);
     const name = path.posix.basename(file);
-    const role = name === "index.ts" ? "index" : /\.routes\.ts$/.test(name) ? "routes" : /\.controller\.ts$/.test(name) ? "controller" : "inner";
+    const role =
+      name === "index.ts"
+        ? "index"
+        : /\.routes\.ts$/.test(name)
+          ? "routes"
+          : /\.controller\.ts$/.test(name)
+            ? "controller"
+            : "inner";
     const edges: string[] = [];
 
     for (const spec of importsOf(source)) {
@@ -66,8 +74,10 @@ function checkBoundaries(files: Files): string[] {
       }
       edges.push(target);
       const to = topFolder(target);
-      if (from === "generated" && to !== "generated") problems.push(`${file} imports ${spec}: generated code imports only generated code`);
-      if (from === "core" && to !== "core" && to !== "generated") problems.push(`${file} imports ${spec}: core/ never imports a feature`);
+      if (from === "generated" && to !== "generated")
+        problems.push(`${file} imports ${spec}: generated code imports only generated code`);
+      if (from === "core" && to !== "core" && to !== "generated")
+        problems.push(`${file} imports ${spec}: core/ never imports a feature`);
       if (isFeature(to) && to !== from && target !== `${to}/index.ts`)
         problems.push(`${file} imports ${spec}: use the ${to}/ front door ("${to}" index.ts), not a file inside it`);
     }
@@ -99,7 +109,10 @@ function checkBoundaries(files: Files): string[] {
 test("boundaries: the control server keeps the modular monolith's rules", () => {
   const files = readSources(SRC);
   files.delete("boundary.test.ts"); // this file: its sample imports below are strings, not imports
-  assert.ok(files.has("app.ts") && files.has("core/ws-hub.ts") && files.has("catalogue/index.ts"), `sources found in ${SRC}`);
+  assert.ok(
+    files.has("app.ts") && files.has("core/ws-hub.ts") && files.has("catalogue/index.ts"),
+    `sources found in ${SRC}`,
+  );
   assert.deepEqual(checkBoundaries(files), []);
 });
 
@@ -117,7 +130,11 @@ test("boundaries: the check catches each kind of break", () => {
     ["app.ts", `import { OPTIONS } from "./room/room.service";`],
   ]);
   const problems = checkBoundaries(files);
-  const has = (re: RegExp) => assert.ok(problems.some((p) => re.test(p)), `expected ${re} in:\n${problems.join("\n")}`);
+  const has = (re: RegExp) =>
+    assert.ok(
+      problems.some((p) => re.test(p)),
+      `expected ${re} in:\n${problems.join("\n")}`,
+    );
   has(/^core\/a\.ts .*core\/ never imports a feature/);
   has(/^generated\/g\.ts .*only generated/);
   has(/^room\/room\.service\.ts imports express/);

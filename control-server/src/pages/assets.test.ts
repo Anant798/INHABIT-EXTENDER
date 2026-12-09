@@ -8,7 +8,19 @@ test("assetType: known extensions, any case; paths, hidden files and other exten
   assert.equal(assetType("plan.json"), "application/json");
   assert.equal(assetType("model3d.js"), "text/javascript; charset=utf-8");
   assert.equal(assetType("tap.glb"), "model/gltf-binary");
-  for (const bad of ["../src/server.ts", "..\\index.html", "a/b.svg", "a\\b.svg", ".hidden.svg", "server.ts", "x.html", "noext", "", "x.constructor", "x.__proto__"]) {
+  for (const bad of [
+    "../src/server.ts",
+    "..\\index.html",
+    "a/b.svg",
+    "a\\b.svg",
+    ".hidden.svg",
+    "server.ts",
+    "x.html",
+    "noext",
+    "",
+    "x.constructor",
+    "x.__proto__",
+  ]) {
     assert.equal(assetType(bad), null, bad);
   }
 });

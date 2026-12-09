@@ -38,9 +38,13 @@ production foundations** (a modular monolith, tests, logging, config) **without 
 cd control-server
 npm install
 npm test          # clean build, checks generated schema types, then every *test.js under dist/ (node --test)
+npm run check     # what CI would run: typecheck, lint, format check, tests with coverage floors. Before every commit
+npm run format    # Prettier; npm run lint is ESLint (zero warnings)
 npm run build
 npm run schema:types   # regenerate src/generated/ after changing a schema in schema/
 npm run dev       # runs the server with ts-node, logs made readable by pino-pretty
+
+uvx ruff@0.17.6 check .; uvx ruff@0.17.6 format --check .   # Python (from the repo root; ruff.toml)
 
 tools/setup.ps1       # download Whisper, Piper, models; build the streaming server
 tools/start-demo.ps1  # start everything (control server runs dist/main.js)

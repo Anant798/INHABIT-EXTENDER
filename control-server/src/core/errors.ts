@@ -5,6 +5,7 @@ import type { ErrorRequestHandler } from "express";
 import type { ErrorBody } from "../generated/common/error";
 import type { WsError } from "../generated/common/ws-error";
 import { reportError, type Logger } from "./logger";
+import { requestId } from "./requests";
 
 export type { ErrorBody };
 
@@ -25,19 +26,29 @@ export class HttpError extends Error {
 }
 
 export class BadRequest extends HttpError {
-  constructor(message: string, details: unknown[] = []) { super(400, "BAD_REQUEST", message, details); }
+  constructor(message: string, details: unknown[] = []) {
+    super(400, "BAD_REQUEST", message, details);
+  }
 }
 export class PayloadTooLarge extends HttpError {
-  constructor(message: string) { super(413, "PAYLOAD_TOO_LARGE", message); }
+  constructor(message: string) {
+    super(413, "PAYLOAD_TOO_LARGE", message);
+  }
 }
 export class UnsupportedType extends HttpError {
-  constructor(message: string) { super(415, "UNSUPPORTED_TYPE", message); }
+  constructor(message: string) {
+    super(415, "UNSUPPORTED_TYPE", message);
+  }
 }
 export class Unprocessable extends HttpError {
-  constructor(message: string, details: unknown[] = []) { super(422, "UNPROCESSABLE", message, details); }
+  constructor(message: string, details: unknown[] = []) {
+    super(422, "UNPROCESSABLE", message, details);
+  }
 }
 export class ServiceUnavailable extends HttpError {
-  constructor(message: string) { super(503, "SERVICE_UNAVAILABLE", message); }
+  constructor(message: string) {
+    super(503, "SERVICE_UNAVAILABLE", message);
+  }
 }
 
 // A WebSocket message the server won't act on. Thrown by a feature's message handler; the hub answers the
@@ -56,7 +67,8 @@ export function oldReply<E extends HttpError>(err: E, body: Record<string, unkno
 }
 
 export function errorBody(err: unknown): { status: number; body: ErrorBody } {
-  if (err instanceof HttpError) return { status: err.status, body: { message: err.message, code: err.code, details: err.details } };
+  if (err instanceof HttpError)
+    return { status: err.status, body: { message: err.message, code: err.code, details: err.details } };
   return { status: 500, body: { message: "Something went wrong on the server.", code: "INTERNAL", details: [] } };
 }
 
@@ -72,7 +84,12 @@ export interface ErrorHandlerOptions {
 export function errorHandler(log: Logger, options: ErrorHandlerOptions = {}): ErrorRequestHandler {
   return (err, req, res, _next) => {
     const { status, body } = errorBody(err);
-    if (status >= 500) reportError(log, err, options.what ?? "Request failed", { method: req.method, path: req.path });
+    if (status >= 500)
+      reportError(log, err, options.what ?? "Request failed", {
+        requestId: requestId(res),
+        method: req.method,
+        path: req.path,
+      });
     if (res.headersSent) return void res.end();
     const reply = err instanceof HttpError ? (err.reply ?? body) : (options.internal ?? body);
     // Written as core/http's sendJson does (no charset, no ETag); not imported, since http.ts uses these errors.

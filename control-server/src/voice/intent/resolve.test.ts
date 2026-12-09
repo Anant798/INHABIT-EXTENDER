@@ -1,6 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { categoryForValue, describe, exactCategories, findValue, list, ownersOf, resolve, toFinish, valueIn } from "./resolve";
+import {
+  categoryForValue,
+  describe,
+  exactCategories,
+  findValue,
+  list,
+  ownersOf,
+  resolve,
+  toFinish,
+  valueIn,
+} from "./resolve";
 
 test("exactCategories: items named by an exact word, in catalogue order", () => {
   assert.deepEqual(exactCategories(["the", "loo", "and", "the", "tab"]), ["tap", "commode"]);

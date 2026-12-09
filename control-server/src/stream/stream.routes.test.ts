@@ -31,7 +31,10 @@ async function standIn(t: test.TestContext) {
     ws.on("message", (m) => ws.send(`echo ${m.toString()}`));
   });
   const port = await listen(server);
-  t.after(() => { wss.close(); server.close(); });
+  t.after(() => {
+    wss.close();
+    server.close();
+  });
   return { port, seen };
 }
 
@@ -59,15 +62,22 @@ test("stream: GET /stream/... is the stream server's answer as it is, asked at i
   const up = await standIn(t);
   const port = await setup(t, up.port);
   const r = await fetch(`http://127.0.0.1:${port}/stream/player.html?x=1`, { headers: { Cookie: "a=b" } });
-  assert.deepEqual([r.status, r.headers.get("content-type"), r.headers.get("x-from"), await r.text()],
-    [203, "text/x-player", "stream", "page /player.html?x=1"]);
+  assert.deepEqual(
+    [r.status, r.headers.get("content-type"), r.headers.get("x-from"), await r.text()],
+    [203, "text/x-player", "stream", "page /player.html?x=1"],
+  );
   assert.deepEqual(up.seen, [{ url: "/player.html?x=1", host: `127.0.0.1:${up.port}`, cookie: "a=b" }]);
 });
 
 test("stream: GET only, under /stream/ only", async (t) => {
   const up = await standIn(t);
   const port = await setup(t, up.port);
-  for (const [method, url] of [["HEAD", "/stream/"], ["POST", "/stream/"], ["GET", "/stream"], ["GET", "/Stream/"]]) {
+  for (const [method, url] of [
+    ["HEAD", "/stream/"],
+    ["POST", "/stream/"],
+    ["GET", "/stream"],
+    ["GET", "/Stream/"],
+  ]) {
     const r = await fetch(`http://127.0.0.1:${port}${url}`, { method });
     assert.deepEqual([r.status, await r.text()], [404, ""], `${method} ${url}`);
   }
@@ -85,7 +95,10 @@ test("stream: a WebSocket under /stream-ws reaches the stream server's root, and
   const port = await setup(t, up.port);
   const ws = new WebSocket(`ws://127.0.0.1:${port}/stream-ws`);
   t.after(() => ws.close());
-  await new Promise((r, j) => { ws.once("open", r); ws.once("error", j); });
+  await new Promise((r, j) => {
+    ws.once("open", r);
+    ws.once("error", j);
+  });
   ws.send("offer");
   assert.equal((await new Promise<WebSocket.RawData>((r) => ws.once("message", r))).toString(), "echo offer");
   assert.deepEqual(up.seen, [{ url: "/", host: `127.0.0.1:${up.port}` }]);

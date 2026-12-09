@@ -37,6 +37,10 @@ export class PagesService {
     } catch {
       return null;
     }
-    return { type, size, read: (range) => fs.createReadStream(file, range ? { start: range.start, end: range.end } : {}) };
+    return {
+      type,
+      size,
+      read: (range) => fs.createReadStream(file, range ? { start: range.start, end: range.end } : {}),
+    };
   }
 }

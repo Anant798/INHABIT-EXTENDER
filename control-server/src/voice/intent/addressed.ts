@@ -5,15 +5,70 @@ import type { Pending } from "./handle";
 import { ALL, CATEGORY_WORDS, NO, OPTION_WORDS, UNDO, VALUE_WORDS, WAKE, YES, hasPhrase, words } from "./vocabulary";
 
 const REQUEST_START = [
-  "show", "change", "switch", "swap", "make", "try", "put", "use", "give", "set", "turn", "go",
-  "let's", "lets", "let me", "let us", "can you", "could you", "would you", "can i", "can we", "could i", "could we",
-  "please", "i want", "i'd like", "i would like", "i'll take", "we want", "we'd like", "we would like",
-  "next", "another",
+  "show",
+  "change",
+  "switch",
+  "swap",
+  "make",
+  "try",
+  "put",
+  "use",
+  "give",
+  "set",
+  "turn",
+  "go",
+  "let's",
+  "lets",
+  "let me",
+  "let us",
+  "can you",
+  "could you",
+  "would you",
+  "can i",
+  "can we",
+  "could i",
+  "could we",
+  "please",
+  "i want",
+  "i'd like",
+  "i would like",
+  "i'll take",
+  "we want",
+  "we'd like",
+  "we would like",
+  "next",
+  "another",
 ];
 const CHAT = [
-  "i think", "you think", "do you like", "don't you", "dont you", "do you prefer", "i like", "i love", "i prefer",
-  "i don't like", "i dont like", "i hate", "looks", "look nice", "look good", "was", "were", "yesterday",
-  "at home", "my house", "our house", "my", "he", "she", "they", "them", "his", "her", "him",
+  "i think",
+  "you think",
+  "do you like",
+  "don't you",
+  "dont you",
+  "do you prefer",
+  "i like",
+  "i love",
+  "i prefer",
+  "i don't like",
+  "i dont like",
+  "i hate",
+  "looks",
+  "look nice",
+  "look good",
+  "was",
+  "were",
+  "yesterday",
+  "at home",
+  "my house",
+  "our house",
+  "my",
+  "he",
+  "she",
+  "they",
+  "them",
+  "his",
+  "her",
+  "him",
 ];
 const MAX_REQUEST_WORDS = 14;
 
@@ -21,7 +76,7 @@ const MAX_REQUEST_WORDS = 14;
 export function mentionsSomething(norm: string, ws: string[]): boolean {
   if (ALL.some((c) => ws.some((w) => CATEGORY_WORDS[c].includes(w)))) return true;
   if (Object.values(VALUE_WORDS).some((list) => hasPhrase(norm, list))) return true;
-  return Object.values(OPTION_WORDS).some((byValue) => Object.values(byValue!).some((list) => hasPhrase(norm, list)));
+  return Object.values(OPTION_WORDS).some((byValue) => Object.values(byValue).some((list) => hasPhrase(norm, list)));
 }
 
 export function addressed(text: string, pending: Pending): boolean {

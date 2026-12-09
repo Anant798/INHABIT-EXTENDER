@@ -18,7 +18,11 @@ test("GET /health: 200, plain JSON matching the schema; HEAD gives the status al
   const r = await fetch(`${base}/health`);
   assert.equal(r.status, 200);
   assert.equal(r.headers.get("content-type"), "application/json");
-  assert.deepEqual(validate("health/health.schema.json", await r.json(), "GET /health"), { status: "ok", version: "0.0.1", uptime: 0 });
+  assert.deepEqual(validate("health/health.schema.json", await r.json(), "GET /health"), {
+    status: "ok",
+    version: "0.0.1",
+    uptime: 0,
+  });
 
   const head = await fetch(`${base}/health`, { method: "HEAD" });
   assert.equal(head.status, 200);

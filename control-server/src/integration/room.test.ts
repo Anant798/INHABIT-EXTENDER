@@ -97,7 +97,10 @@ test("Vox basin with the Vive deck tap: the Vive wall tap follows, says why, and
   await unreal.next(); // caption
 
   const r = await say(port, "show washbasin c");
-  assert.equal(r.reply, "Done. The washbasin is now washbasin 3, the Vox Rectangle Vessel. The Vox basin needs a wall-mounted tap, so the tap is now the Vive Wall-Mount Tap too.");
+  assert.equal(
+    r.reply,
+    "Done. The washbasin is now washbasin 3, the Vox Rectangle Vessel. The Vox basin needs a wall-mounted tap, so the tap is now the Vive Wall-Mount Tap too.",
+  );
   assert.deepEqual(await unreal.next(), { type: "set", category: "washbasin", value: "C" });
   assert.deepEqual(await unreal.next(), { type: "set", category: "tap", value: "D" });
   await unreal.next(); // caption
@@ -115,7 +118,10 @@ test("Vox basin with the Vive deck tap: the Vive wall tap follows, says why, and
 test("the round basin fits the deck taps: no pairing", async () => {
   const server = createServer().listen(0);
   const port = (server.address() as { port: number }).port;
-  assert.equal((await say(port, "the round basin")).reply, "Done. The washbasin is now washbasin 2, the Vox Round Vessel.");
+  assert.equal(
+    (await say(port, "the round basin")).reply,
+    "Done. The washbasin is now washbasin 2, the Vox Round Vessel.",
+  );
   assert.equal((await say(port, "vive deck tap")).reply, "Done. The tap is now tap 3, the Vive Tall Deck Tap.");
   server.close();
 });
@@ -157,7 +163,9 @@ test("end session: room and view back to default, history and questions forgotte
   assert.ok(msgs.some((m) => m.type === "set" && m.category === "tapfinish" && m.value === "Black"));
   assert.ok(msgs.some((m) => m.type === "camera"));
   assert.ok(msgs.some((m) => m.type === "view" && (m as { mode?: string }).mode === "3d")); // back to the 3D room
-  assert.ok(msgs.some((m) => m.type === "layout" && Object.keys((m as { layout?: object }).layout || { x: 1 }).length === 0)); // 2D moves cleared
+  assert.ok(
+    msgs.some((m) => m.type === "layout" && Object.keys((m as { layout?: object }).layout || { x: 1 }).length === 0),
+  ); // 2D moves cleared
   const state = (await (await fetch(`http://localhost:${port}/state`)).json()) as Record<string, string>;
   assert.deepEqual(state, {});
   assert.equal((await say(port, "undo", "phone")).reply, "There's nothing to undo.");

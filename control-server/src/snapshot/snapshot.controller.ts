@@ -7,7 +7,7 @@ export type SnapshotController = ReturnType<typeof snapshotController>;
 
 export function snapshotController(service: SnapshotService, hub: Pick<WsHub, "send">) {
   return {
-    onConnect(ws: WebSocket): void {
+    onConnect: (ws: WebSocket): void => {
       hub.send(ws, service.current());
     },
   };

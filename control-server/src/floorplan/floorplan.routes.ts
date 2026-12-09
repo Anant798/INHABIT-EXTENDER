@@ -11,7 +11,9 @@ import { planExtension } from "./plan-types";
 
 const planType: RequestHandler = (req, _res, next) => {
   if (!planExtension(req.headers["content-type"])) {
-    throw oldReply(new UnsupportedType("The upload isn't a PDF, PNG or JPEG."), { error: "Upload a PDF, PNG or JPEG floor plan." });
+    throw oldReply(new UnsupportedType("The upload isn't a PDF, PNG or JPEG."), {
+      error: "Upload a PDF, PNG or JPEG floor plan.",
+    });
   }
   next();
 };

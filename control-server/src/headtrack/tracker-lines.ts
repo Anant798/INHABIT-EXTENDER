@@ -23,9 +23,10 @@ export function splitLines(pending: string, chunk: string): { lines: string[]; r
  *  off with the error. Null for a partial or stray line. */
 export function trackerLine(line: string): { message: HeadMessage | HeadtrackMessage; error?: unknown } | null {
   try {
-    const h = JSON.parse(line);
+    const h = JSON.parse(line) as { error?: string };
     if (h.error) return { message: { type: "headtrack", on: false, error: h.error }, error: h.error };
-    return { message: { type: "head", ...h } };
+    // The tracker's own position, passed on unchecked as before (schema/headtrack/head.schema.json describes it).
+    return { message: { type: "head", ...h } as unknown as HeadMessage };
   } catch {
     return null; // a partial or stray line
   }

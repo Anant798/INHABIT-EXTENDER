@@ -13,7 +13,15 @@ function setup() {
   const launch = (events: TrackerEvents) => {
     const p = { events, written: [] as Buffer[], killed: false, full: false };
     procs.push(p);
-    return { write: (d: Buffer) => { p.written.push(d); return !p.full; }, kill: () => { p.killed = true; } };
+    return {
+      write: (d: Buffer) => {
+        p.written.push(d);
+        return !p.full;
+      },
+      kill: () => {
+        p.killed = true;
+      },
+    };
   };
   const tracker = new HeadTracker<string>(launch, (m) => void told.push(m), log);
   return { tracker, told, warnings, procs };
@@ -41,7 +49,10 @@ test("headtrack service: frames are dropped while the tracker is busy, and when 
   procs[0].events.drain();
   tracker.frame("tv", Buffer.from("3"));
   tracker.frame("tv", Buffer.alloc(2_000_001)); // over 2 MB: dropped
-  assert.deepEqual(procs[0].written.map((b) => b.subarray(4).toString()), ["1", "3"]);
+  assert.deepEqual(
+    procs[0].written.map((b) => b.subarray(4).toString()),
+    ["1", "3"],
+  );
 });
 
 test("headtrack service: off stops the tracker, whose exit puts the head back and tells everyone", () => {
@@ -50,7 +61,10 @@ test("headtrack service: off stops the tracker, whose exit puts the head back an
   assert.equal(tracker.turn(false), null); // nothing yet: the exit tells
   assert.equal(procs[0].killed, true);
   procs[0].events.exit();
-  assert.deepEqual(told, [{ type: "head", x: 0, y: 0, z: 0 }, { type: "headtrack", on: false }]);
+  assert.deepEqual(told, [
+    { type: "head", x: 0, y: 0, z: 0 },
+    { type: "headtrack", on: false },
+  ]);
   assert.equal(tracker.isOn(), false);
   tracker.frame("tv", Buffer.from("x")); // no tracker: dropped
   assert.equal(procs[0].written.length, 0);
@@ -83,8 +97,14 @@ test("headtrack service: positions go to every screen; an error is logged and tu
   procs[0].events.line('{"x": 1, "y": 2, "z": 3}');
   procs[0].events.line("stray");
   procs[0].events.line('{"error": "camera model missing"}');
-  assert.deepEqual(told, [{ type: "head", x: 1, y: 2, z: 3 }, { type: "headtrack", on: false, error: "camera model missing" }]);
-  assert.deepEqual(warnings.map((w) => w.msg), ["Head tracker reported an error"]);
+  assert.deepEqual(told, [
+    { type: "head", x: 1, y: 2, z: 3 },
+    { type: "headtrack", on: false, error: "camera model missing" },
+  ]);
+  assert.deepEqual(
+    warnings.map((w) => w.msg),
+    ["Head tracker reported an error"],
+  );
   assert.equal(warnings[0].reason, "camera model missing");
 });
 
@@ -93,8 +113,14 @@ test("headtrack service: a tracker that can't start counts as stopped, once, and
   assert.deepEqual(tracker.turn(true, "tv"), { type: "headtrack", on: true });
   procs[0].events.error(new Error("spawn ENOENT")); // Node gives no exit for this
   assert.equal(tracker.isOn(), false);
-  assert.deepEqual(told, [{ type: "head", x: 0, y: 0, z: 0 }, { type: "headtrack", on: false }]);
-  assert.deepEqual(warnings.map((w) => w.msg), ["Can't start the head tracker"]);
+  assert.deepEqual(told, [
+    { type: "head", x: 0, y: 0, z: 0 },
+    { type: "headtrack", on: false },
+  ]);
+  assert.deepEqual(
+    warnings.map((w) => w.msg),
+    ["Can't start the head tracker"],
+  );
   procs[0].events.exit(); // in case one comes after all: nothing more
   assert.equal(told.length, 2);
   tracker.turn(true, "tv");

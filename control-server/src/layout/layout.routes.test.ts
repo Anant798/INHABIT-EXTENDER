@@ -15,9 +15,17 @@ import type { PlanCode } from "./plan-files";
 
 // One commode, moved by the layout.
 const code: PlanCode = {
-  moves3d: (_plan, choices, layout) => [{
-    objects: [`SM_Commode_${(choices as Choices).commode ?? "A"}`], a: 1, b: 0, c: 0, d: 1, tx: layout.commode?.dx ?? 0, ty: 0,
-  }],
+  moves3d: (_plan, choices, layout) => [
+    {
+      objects: [`SM_Commode_${(choices as Choices).commode ?? "A"}`],
+      a: 1,
+      b: 0,
+      c: 0,
+      d: 1,
+      tx: layout.commode?.dx ?? 0,
+      ty: 0,
+    },
+  ],
   resize: (plan) => plan,
   doorLayout: (_plan, door) => ({ dx: door.at - 1520, dy: 0 }),
 };
@@ -26,7 +34,11 @@ async function setup(t: test.TestContext) {
   const hub = createWsHub();
   const choices: Choices = {};
   const quiet = { warn: () => {} } as never;
-  const layout = layoutController(new LayoutSession(() => ({ code, plan: {} }), quiet), { choices: () => ({ ...choices }) }, hub);
+  const layout = layoutController(
+    new LayoutSession(() => ({ code, plan: {} }), quiet),
+    { choices: () => ({ ...choices }) },
+    hub,
+  );
   layoutRoutes(layout, hub);
   const server = http.createServer((_req, res) => void res.writeHead(404).end());
   hub.attach(server);
@@ -34,7 +46,10 @@ async function setup(t: test.TestContext) {
   await new Promise((r) => server.once("listening", r));
   const url = `ws://localhost:${(server.address() as AddressInfo).port}`;
   const clients: WebSocket[] = [];
-  t.after(() => { for (const c of clients) c.close(); server.close(); });
+  t.after(() => {
+    for (const c of clients) c.close();
+    server.close();
+  });
   const connect = async () => {
     const ws = new WebSocket(url);
     clients.push(ws);
@@ -52,7 +67,10 @@ async function setup(t: test.TestContext) {
   return { layout, choices, connect };
 }
 
-const moves = (objects: string, x: number) => ({ type: "moves", moves: [{ objects: [objects], x, y: 0, yaw: 0, sx: 1, sy: 1 }] });
+const moves = (objects: string, x: number) => ({
+  type: "moves",
+  moves: [{ objects: [objects], x, y: 0, yaw: 0, sx: 1, sy: 1 }],
+});
 // As sent: JSON turns an unturned object's -0 yaw into 0.
 const asSent = (m: unknown) => JSON.parse(JSON.stringify(m));
 
@@ -62,10 +80,17 @@ test("layout: a layout goes to every screen, rounded, then the 3D moves", async 
   const b = await connect();
   a.send({ type: "layout", layout: { commode: { dx: 300.4, dy: -50, extra: 1 }, "door-0": { dx: 100, dy: 0, r: 3 } } });
   for (const c of [a, b]) {
-    assert.deepEqual(await c.next(), { type: "layout", layout: { commode: { dx: 300, dy: -50 }, "door-0": { dx: 100, dy: 0, r: 3 } } });
+    assert.deepEqual(await c.next(), {
+      type: "layout",
+      layout: { commode: { dx: 300, dy: -50 }, "door-0": { dx: 100, dy: 0, r: 3 } },
+    });
     assert.deepEqual(await c.next(), moves("SM_Commode_A", 30));
   }
-  assert.deepEqual(asSent(layout.state()), { layout: { commode: { dx: 300, dy: -50 }, "door-0": { dx: 100, dy: 0, r: 3 } }, room: null, moves: moves("SM_Commode_A", 30).moves });
+  assert.deepEqual(asSent(layout.state()), {
+    layout: { commode: { dx: 300, dy: -50 }, "door-0": { dx: 100, dy: 0, r: 3 } },
+    room: null,
+    moves: moves("SM_Commode_A", 30).moves,
+  });
 });
 
 test("layout: bad layouts and rooms are answered bad_command to the sender only, and change nothing", async (t) => {
@@ -108,7 +133,10 @@ test("layout: a room goes to every screen with the door's layout and the moves; 
   await a.next();
   await a.next();
   a.send({ type: "room", room: { w: 3300.4, d: 2600, h: 2700, door: { wall: "S", at: 1100 } } });
-  assert.deepEqual(await a.next(), { type: "room", room: { w: 3300, d: 2600, h: 2700, door: { wall: "S", at: 1100 } } });
+  assert.deepEqual(await a.next(), {
+    type: "room",
+    room: { w: 3300, d: 2600, h: 2700, door: { wall: "S", at: 1100 } },
+  });
   assert.deepEqual(await a.next(), { type: "layout", layout: { "door-0": { dx: -420, dy: 0 } } }); // the commode's move went
   assert.deepEqual(await a.next(), moves("SM_Commode_A", 0));
   a.send({ type: "room", room: null });

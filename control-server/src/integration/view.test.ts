@@ -24,7 +24,15 @@ test("camera look-around: turns all the way round (wraps), tilt limited, either 
   a.ws.send(JSON.stringify({ type: "camera", yaw: 10, pitch: "up" }));
   assert.equal(((await a.next()) as { type: string }).type, "error");
   const b = await openClient(port);
-  assert.deepEqual(await b.next(), { type: "state", state: {}, camera: { yaw: 45.3, pitch: -12 }, view: "3d", layout: {}, room: null, headtrack: false });
+  assert.deepEqual(await b.next(), {
+    type: "state",
+    state: {},
+    camera: { yaw: 45.3, pitch: -12 },
+    view: "3d",
+    layout: {},
+    room: null,
+    headtrack: false,
+  });
   a.ws.close();
   b.ws.close();
   server.close();

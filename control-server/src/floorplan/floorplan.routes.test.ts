@@ -21,9 +21,26 @@ async function setup(t: test.TestContext, read: ReadPlan) {
   const log = createLogger("error", { write: (s: string) => void errors.push(JSON.parse(s)) });
   const calls: string[] = [];
   const app = express();
-  app.use(floorplanRouter(floorplanController(new FloorplanService(async (f) => { calls.push(f); return read(f); }, dir, () => "x")), log));
+  app.use(
+    floorplanRouter(
+      floorplanController(
+        new FloorplanService(
+          async (f) => {
+            calls.push(f);
+            return read(f);
+          },
+          dir,
+          () => "x",
+        ),
+      ),
+      log,
+    ),
+  );
   const server = http.createServer(app).listen(0);
-  t.after(() => { server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  t.after(() => {
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
   await new Promise((r) => server.once("listening", r));
   const url = `http://localhost:${(server.address() as AddressInfo).port}/floorplan`;
   const post = async (body: Buffer | string, type?: string) => {
@@ -46,7 +63,10 @@ test("POST /floorplan: a drawing is read and the room comes back", async (t) => 
 
 test("POST /floorplan: a drawing the reader can't read answers 422 with its sentence", async (t) => {
   const { post } = await setup(t, async () => ({ error: "No room found on the drawing." }));
-  assert.deepEqual(await post(Buffer.from("%PDF"), "application/pdf"), { status: 422, body: { error: "No room found on the drawing." } });
+  assert.deepEqual(await post(Buffer.from("%PDF"), "application/pdf"), {
+    status: 422,
+    body: { error: "No room found on the drawing." },
+  });
 });
 
 test("POST /floorplan: another type is refused with 415 before the body is read", async (t) => {
@@ -58,7 +78,9 @@ test("POST /floorplan: another type is refused with 415 before the body is read"
 });
 
 test("POST /floorplan: an unexpected failure answers 500 internal and is logged", async (t) => {
-  const { post, errors } = await setup(t, async () => { throw new Error("disk full"); });
+  const { post, errors } = await setup(t, async () => {
+    throw new Error("disk full");
+  });
   assert.deepEqual(await post(Buffer.from("x"), "image/jpeg"), { status: 500, body: { error: "internal" } });
   assert.equal(errors[0].msg, "Floor plan upload failed");
 });

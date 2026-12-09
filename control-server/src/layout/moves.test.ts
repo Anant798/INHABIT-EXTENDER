@@ -7,8 +7,14 @@ const still: PlanMove = { objects: ["SM_Commode_A"], a: 1, b: 0, c: 0, d: 1, tx:
 const unreal = (m: PlanMove) => JSON.parse(JSON.stringify(toUnrealMove(m)));
 
 test("moves: plan mm become Unreal cm with y flipped; names use _ for .", () => {
-  assert.deepEqual(unreal({ ...still, objects: ["SM_TowelBar_Post_0.18"], tx: 300, ty: -50 }),
-    { objects: ["SM_TowelBar_Post_0_18"], x: 30, y: 5, yaw: 0, sx: 1, sy: 1 });
+  assert.deepEqual(unreal({ ...still, objects: ["SM_TowelBar_Post_0.18"], tx: 300, ty: -50 }), {
+    objects: ["SM_TowelBar_Post_0_18"],
+    x: 30,
+    y: 5,
+    yaw: 0,
+    sx: 1,
+    sy: 1,
+  });
   assert.deepEqual(unreal({ ...still, tx: 12.345, ty: 0 }).x, 1.23); // to 0.01 cm
 });
 

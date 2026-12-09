@@ -14,25 +14,29 @@ export type LayoutController = ReturnType<typeof layoutController>;
 /** The plan's part of the state a screen gets when it connects; moves only when something is moved. */
 export type LayoutState = { layout: Layout; room: RoomSize | null; moves?: UnrealMove[] };
 
-export function layoutController(session: LayoutSession, room: Pick<RoomCommands, "choices">, hub: Pick<WsHub, "broadcast">) {
+export function layoutController(
+  session: LayoutSession,
+  room: Pick<RoomCommands, "choices">,
+  hub: Pick<WsHub, "broadcast">,
+) {
   const tellLayout = () => hub.broadcast({ type: "layout", layout: session.layout() } satisfies LayoutMessage);
   const tellRoom = () => hub.broadcast({ type: "room", room: session.room() } satisfies RoomMessage);
   const tellMoves = () => hub.broadcast({ type: "moves", moves: session.moves(room.choices()) } satisfies MovesMessage);
 
   return {
-    state(): LayoutState {
+    state: (): LayoutState => {
       const out: LayoutState = { layout: session.layout(), room: session.room() };
       if (session.anyMoves()) out.moves = session.moves(room.choices());
       return out;
     },
 
     // Messages, already checked against their schemas by the hub.
-    onLayout(_ws: WebSocket, msg: LayoutMessage): void {
+    onLayout: (_ws: WebSocket, msg: LayoutMessage): void => {
       session.setLayout(msg.layout);
       tellLayout();
       tellMoves();
     },
-    onRoom(_ws: WebSocket, msg: RoomMessage): void {
+    onRoom: (_ws: WebSocket, msg: RoomMessage): void => {
       session.setRoom(msg.room);
       tellRoom();
       tellLayout();
@@ -40,10 +44,10 @@ export function layoutController(session: LayoutSession, room: Pick<RoomCommands
     },
 
     // Room events.
-    onChanged({ categories }: RoomEvents["changed"]): void {
+    onChanged: ({ categories }: RoomEvents["changed"]): void => {
       if (session.anyMoves() && categories.some((c) => MOVING.includes(c))) tellMoves(); // a new model stands where the old one was moved to
     },
-    onSessionEnded(): void {
+    onSessionEnded: (): void => {
       session.reset();
       tellLayout();
       tellRoom();

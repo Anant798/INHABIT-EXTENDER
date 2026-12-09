@@ -12,8 +12,10 @@ const sources = (layout: ReturnType<SnapshotSources["layout"]>): SnapshotSources
 
 test("snapshot: every feature's part in one message, keys in the order they always had, matching the schema", () => {
   const msg = new SnapshotService(sources({ layout: {}, room: null })).current();
-  assert.equal(JSON.stringify(msg),
-    '{"type":"state","state":{"tap":"B"},"camera":{"yaw":45.3,"pitch":-12},"view":"plan","layout":{},"room":null,"headtrack":true}');
+  assert.equal(
+    JSON.stringify(msg),
+    '{"type":"state","state":{"tap":"B"},"camera":{"yaw":45.3,"pitch":-12},"view":"plan","layout":{},"room":null,"headtrack":true}',
+  );
   validate("snapshot/state.schema.json", msg, "the state message");
 });
 
@@ -28,7 +30,12 @@ test("snapshot: moves last, and only when the layout gives them", () => {
 
 test("snapshot: the schema refuses what no screen expects (unknown items, a half camera, extra fields)", () => {
   const ok = new SnapshotService(sources({ layout: {}, room: null })).current();
-  for (const bad of [{ ...ok, state: { bathtub: "X" } }, { ...ok, camera: { yaw: 1 } }, { ...ok, extra: 1 }, { ...ok, view: "2d" }]) {
+  for (const bad of [
+    { ...ok, state: { bathtub: "X" } },
+    { ...ok, camera: { yaw: 1 } },
+    { ...ok, extra: 1 },
+    { ...ok, view: "2d" },
+  ]) {
     assert.throws(() => validate("snapshot/state.schema.json", bad, "the state message"), /doesn't match its schema/);
   }
 });

@@ -16,7 +16,7 @@ import type { RoomSession, Undone } from "./room.service";
 
 // What other features may do to the room (voice: change it by speech).
 export interface RoomCommands {
-  choices(): Choices;
+  choices: () => Choices;
   /** Returns the pairing's note, or null. */
   set(choice: Choice): string | null;
   /** Returns the item put back, or null when there was nothing to undo. */
@@ -34,19 +34,19 @@ export function roomController(session: RoomSession, hub: Pick<WsHub, "broadcast
 
   const commands: RoomCommands = {
     choices: () => session.choices(),
-    set(choice) {
+    set: (choice) => {
       const { messages, note } = session.set(choice);
       tell(messages);
       return note;
     },
-    undo() {
+    undo: () => {
       const result = session.undo();
       if (!result) return null;
       tell(result.messages);
       return result.undone;
     },
     // Back to the default room, nothing remembered, and every screen told (phones switch their microphones off).
-    endSession() {
+    endSession: () => {
       for (const m of session.end()) hub.broadcast(m);
       events.emit("session-ended", {}); // the other features reset and tell the screens
       hub.broadcast({ type: "session-ended" } satisfies SessionEndedMessage);
@@ -57,20 +57,20 @@ export function roomController(session: RoomSession, hub: Pick<WsHub, "broadcast
     ...commands,
 
     // GET /state: the choices only (Unreal reads it on start).
-    getState(_req: Request, res: Response): void {
+    getState: (_req: Request, res: Response): void => {
       sendJson(res, 200, session.choices());
     },
 
     // Messages, already checked against their schemas by the hub.
-    onSet(_ws: WebSocket, msg: SetMessage): void {
+    onSet: (_ws: WebSocket, msg: SetMessage): void => {
       if (!session.isOption(msg.category, msg.value)) throw new MessageRefused("bad_command");
       const note = commands.set({ category: msg.category, value: msg.value });
       if (note) hub.broadcast({ type: "voice", transcript: "", reply: note } satisfies VoiceMessage); // tablet taps see why
     },
-    onUndo(): void {
+    onUndo: (): void => {
       if (commands.undo() === null) throw new MessageRefused("nothing_to_undo");
     },
-    onEndSession(): void {
+    onEndSession: (): void => {
       commands.endSession();
     },
   };

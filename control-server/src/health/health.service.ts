@@ -20,6 +20,10 @@ export interface HealthService {
 export function createHealthService(opts: { version: string; now: () => number }): HealthService {
   const startedAt = opts.now();
   return {
-    check: () => ({ status: "ok", version: opts.version, uptime: Math.max(0, Math.floor((opts.now() - startedAt) / 1000)) }),
+    check: () => ({
+      status: "ok",
+      version: opts.version,
+      uptime: Math.max(0, Math.floor((opts.now() - startedAt) / 1000)),
+    }),
   };
 }

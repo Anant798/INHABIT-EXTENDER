@@ -14,7 +14,9 @@ async function main() {
   for (const rel of (fs.readdirSync(SCHEMA_DIR, { recursive: true }) as string[]).sort()) {
     if (!rel.endsWith(".schema.json")) continue;
     const schemaPath = rel.split(path.sep).join("/");
-    const schema = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, rel), "utf8"));
+    const schema = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, rel), "utf8")) as Parameters<typeof compile>[0] & {
+      title: string;
+    };
     const ts = await compile(schema, schema.title, {
       cwd: path.join(SCHEMA_DIR, path.dirname(rel)), // a $ref to another file is relative to this one, as Ajv reads it from $id
       bannerComment: `// Generated from schema/${schemaPath} by \`npm run schema:types\`. Don't edit: change the schema and regenerate.`,
@@ -25,7 +27,9 @@ async function main() {
   }
 
   const have = fs.existsSync(OUT_DIR)
-    ? (fs.readdirSync(OUT_DIR, { recursive: true }) as string[]).filter((f) => f.endsWith(".ts")).map((f) => f.split(path.sep).join("/"))
+    ? (fs.readdirSync(OUT_DIR, { recursive: true }) as string[])
+        .filter((f) => f.endsWith(".ts"))
+        .map((f) => f.split(path.sep).join("/"))
     : [];
   const problems: string[] = [];
   for (const [rel, ts] of want) {
@@ -43,7 +47,9 @@ async function main() {
     else fs.rmSync(path.join(OUT_DIR, rel));
   }
   if (problems.length) {
-    process.stderr.write(`Generated types don't match schema/ (run npm run schema:types):\n  ${problems.join("\n  ")}\n`);
+    process.stderr.write(
+      `Generated types don't match schema/ (run npm run schema:types):\n  ${problems.join("\n  ")}\n`,
+    );
     process.exit(1);
   }
 }

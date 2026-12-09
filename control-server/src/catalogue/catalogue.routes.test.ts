@@ -16,7 +16,10 @@ async function serve(t: test.TestContext, catalogue: Catalogue): Promise<string>
   return `http://localhost:${(server.address() as AddressInfo).port}`;
 }
 
-const SAMPLE = { tap: [{ value: "A", name: "Tap A" }], walltile: [{ value: "Grey", name: "Grey" }] } as unknown as Catalogue;
+const SAMPLE = {
+  tap: [{ value: "A", name: "Tap A" }],
+  walltile: [{ value: "Grey", name: "Grey" }],
+} as unknown as Catalogue;
 
 test("GET /catalogue: the catalogue it was given, as plain JSON", async (t) => {
   const base = await serve(t, SAMPLE);
@@ -28,7 +31,12 @@ test("GET /catalogue: the catalogue it was given, as plain JSON", async (t) => {
 
 test("/catalogue: GET only, exact path; everything else passes on", async (t) => {
   const base = await serve(t, SAMPLE);
-  for (const [method, url] of [["HEAD", "/catalogue"], ["POST", "/catalogue"], ["GET", "/catalogue/"], ["GET", "/Catalogue"]]) {
+  for (const [method, url] of [
+    ["HEAD", "/catalogue"],
+    ["POST", "/catalogue"],
+    ["GET", "/catalogue/"],
+    ["GET", "/Catalogue"],
+  ]) {
     assert.equal((await fetch(base + url, { method })).status, 404, `${method} ${url}`);
   }
 });

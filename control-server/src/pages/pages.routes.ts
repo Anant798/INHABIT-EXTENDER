@@ -11,7 +11,12 @@ const ASSET = /^\/assets\//;
 
 export function pagesRouter(controller: PagesController): Router {
   const router = createRouter();
-  for (const [url, page] of [["/", "phone"], ["/index.html", "phone"], ["/tv", "tv"], ["/tv.html", "tv"]] as const) {
+  for (const [url, page] of [
+    ["/", "phone"],
+    ["/index.html", "phone"],
+    ["/tv", "tv"],
+    ["/tv.html", "tv"],
+  ] as const) {
     router.head(url, notFound);
     router.get(url, controller.page(page));
   }

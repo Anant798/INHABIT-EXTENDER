@@ -45,10 +45,26 @@ test("parseCatalogue: refuses a catalogue the server can't use, naming the probl
   assert.throws(() => parseCatalogue(missing), /required property 'lighting'/);
   assert.throws(() => parseCatalogue({ ...good(), mirror: [] }), /unknown "mirror"/);
   assert.throws(() => parseCatalogue({ ...good(), tap: [] }), /\/tap must NOT have fewer than 1 items/);
-  assert.throws(() => parseCatalogue({ ...good(), tap: [{ value: "A" }] }), /\/tap\/0 must have required property 'name'/);
-  assert.throws(() => parseCatalogue({ ...good(), tap: [{ value: "", name: "x" }] }), /\/tap\/0\/value must NOT have fewer than 1 characters/);
+  assert.throws(
+    () => parseCatalogue({ ...good(), tap: [{ value: "A" }] }),
+    /\/tap\/0 must have required property 'name'/,
+  );
+  assert.throws(
+    () => parseCatalogue({ ...good(), tap: [{ value: "", name: "x" }] }),
+    /\/tap\/0\/value must NOT have fewer than 1 characters/,
+  );
   assert.throws(() => parseCatalogue({ ...good(), tap: [null] }), /\/tap\/0 must be object/);
-  assert.throws(() => parseCatalogue({ ...good(), tap: [{ value: "A", name: "x" }, { value: "A", name: "y" }] }), /catalogue\.json: tap lists "A" twice/);
+  assert.throws(
+    () =>
+      parseCatalogue({
+        ...good(),
+        tap: [
+          { value: "A", name: "x" },
+          { value: "A", name: "y" },
+        ],
+      }),
+    /catalogue\.json: tap lists "A" twice/,
+  );
 });
 
 test("optionsOf: a new product in the JSON is a new option, nothing else to edit", () => {

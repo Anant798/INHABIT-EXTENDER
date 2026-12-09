@@ -13,12 +13,18 @@ import { SnapshotService } from "./snapshot.service";
 test("snapshot: each screen that connects gets the state as it is then, first", async (t) => {
   const hub = createWsHub();
   let tap = "A";
-  snapshotRoutes(snapshotController(new SnapshotService({
-    choices: () => ({ tap }),
-    view: () => ({ camera: { yaw: 0, pitch: 0 }, view: "3d" }),
-    layout: () => ({ layout: {}, room: null }),
-    headtrack: () => ({ headtrack: false }),
-  }), hub), hub);
+  snapshotRoutes(
+    snapshotController(
+      new SnapshotService({
+        choices: () => ({ tap }),
+        view: () => ({ camera: { yaw: 0, pitch: 0 }, view: "3d" }),
+        layout: () => ({ layout: {}, room: null }),
+        headtrack: () => ({ headtrack: false }),
+      }),
+      hub,
+    ),
+    hub,
+  );
   const server = http.createServer();
   hub.attach(server);
   server.listen(0);
@@ -31,7 +37,15 @@ test("snapshot: each screen that connects gets the state as it is then, first", 
   };
   t.after(() => server.close());
 
-  const expected = (value: string) => ({ type: "state", state: { tap: value }, camera: { yaw: 0, pitch: 0 }, view: "3d", layout: {}, room: null, headtrack: false });
+  const expected = (value: string) => ({
+    type: "state",
+    state: { tap: value },
+    camera: { yaw: 0, pitch: 0 },
+    view: "3d",
+    layout: {},
+    room: null,
+    headtrack: false,
+  });
   assert.deepEqual(await connect(), expected("A"));
   tap = "B";
   assert.deepEqual(await connect(), expected("B"));

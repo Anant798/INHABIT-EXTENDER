@@ -13,14 +13,23 @@ export type PlanReading = FloorPlan | FloorplanError;
 export type ReadPlan = (file: string) => Promise<PlanReading>;
 
 export function planReader(python: string, toolsDir: string): ReadPlan {
-  return (file) => new Promise((resolve) => {
-    execFile(python, ["-W", "ignore", path.join(toolsDir, "floorplan", "read_plan.py"), file],
-      { timeout: 120_000, maxBuffer: 20 * 1024 * 1024, windowsHide: true }, (err, stdout) => {
-        try {
-          resolve(JSON.parse(stdout.trim().split("\n").pop() || ""));
-        } catch {
-          resolve({ error: err ? `The plan reader didn't run (${err.message.split("\n")[0]})` : "The plan reader gave no answer." });
-        }
-      });
-  });
+  return (file) =>
+    new Promise((resolve) => {
+      execFile(
+        python,
+        ["-W", "ignore", path.join(toolsDir, "floorplan", "read_plan.py"), file],
+        { timeout: 120_000, maxBuffer: 20 * 1024 * 1024, windowsHide: true },
+        (err, stdout) => {
+          try {
+            resolve(JSON.parse(stdout.trim().split("\n").pop() || "") as PlanReading); // passed on unchecked, as before
+          } catch {
+            resolve({
+              error: err
+                ? `The plan reader didn't run (${err.message.split("\n")[0]})`
+                : "The plan reader gave no answer.",
+            });
+          }
+        },
+      );
+    });
 }

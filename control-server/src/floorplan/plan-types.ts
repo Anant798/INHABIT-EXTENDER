@@ -4,6 +4,8 @@ const PLAN_TYPES: Record<string, string> = { "application/pdf": ".pdf", "image/p
 
 /** The file extension for an upload of this Content-Type, or undefined when it isn't a floor plan type. */
 export function planExtension(contentType: string | undefined): string | undefined {
-  const type = String(contentType || "").split(";")[0].trim();
+  const type = String(contentType || "")
+    .split(";")[0]
+    .trim();
   return Object.hasOwn(PLAN_TYPES, type) ? PLAN_TYPES[type] : undefined;
 }
