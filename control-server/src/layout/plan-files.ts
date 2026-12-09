@@ -19,11 +19,16 @@ export interface PlanCode {
 export type PlanSource = (room: RoomSize | null) => { code: PlanCode | null; plan: unknown };
 
 /** Runs a page script that sets `window.<name>` and returns that, without the page: the script gets its own
- *  `window` object and no module scope (no `require`), in a sandbox. */
+ *  `window` object and no module scope (no `require`). It runs in the server's own realm, not a new vm context:
+ *  there every `Math`, `Set`, `Object`... lookup goes through the context's global and the plan's maths took
+ *  about 7 times as long (phase 10). */
 export function loadPageScript<T>(file: string, name: string): T | null {
-  const sandbox: { window: Record<string, unknown> } = { window: {} };
-  vm.runInNewContext(fs.readFileSync(file, "utf8"), sandbox, { filename: file });
-  return (sandbox.window[name] as T | undefined) ?? null;
+  const window: Record<string, unknown> = {};
+  const run = vm.compileFunction(fs.readFileSync(file, "utf8"), ["window"], { filename: file }) as (
+    window: Record<string, unknown>,
+  ) => void;
+  run(window);
+  return (window[name] as T | undefined) ?? null;
 }
 
 export function planFiles(assetsDir: string): PlanSource {
