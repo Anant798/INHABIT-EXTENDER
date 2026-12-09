@@ -273,7 +273,7 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 | 11 | `refactor/tablet-react-tv` | Vite + React + TS set-up in `tablet/`, served by Express; **TV page** rebuilt as features; Vitest + Testing Library | Done, awaiting review: server **226 tests, 226 pass** (221 before + 5 new), `npm run check` clean, coverage 94.96 / 90.58 / 88.41 %; tablet **36 tests, 36 pass**, `npm run check` clean, coverage 97.54 % lines / 90.35 % branches / 89.92 % functions (floors 96 / 88 / 87). CSP on the TV page |
 | 12 | `refactor/tablet-react-phone` | **Phone page** rebuilt as features (catalogue, 3D viewer, look dial, plan, voice) | Done, awaiting review: server **227 tests, 227 pass** (226 before + 1 new), `npm run check` clean, coverage 95.04 / 90.65 / 88.41 %; tablet **76 tests, 76 pass** (36 before + 40 new), `npm run check` clean, coverage 98.37 % lines / 91.03 % branches / 93.1 % functions (floors raised to 97 / 90 / 92). CSP on both pages |
 | 13 | `refactor/python-tools` | Head tracker and floor-plan reader split + unit tests | Done, awaiting review: **43 Python tests, 43 pass** (head tracker 16, floor-plan reader 27); Ruff clean; old and new outputs byte-identical (see Decisions). Server and tablet untouched |
-| 14 | `refactor/unreal` | `build_level.py` package; `CommandBusClient` split, message structs matching `schema/` | Done, awaiting review: **12 Unreal automation tests, 12 pass** (new); Python **66 tests, 66 pass** (43 before + 23 new); editor and game targets compile with no warnings; Ruff clean. Old and new level scripts make the same 4,196 engine calls; old and new clients log the same 22 `[CommandBus]` lines in a live run. Level rebuild not run (no Blender here) |
+| 14 | `refactor/unreal` | `build_level.py` package; `CommandBusClient` split, message structs matching `schema/` | Done, awaiting review: **12 Unreal automation tests, 12 pass** (new); Python **66 tests, 66 pass** (43 before + 23 new); editor and game targets compile with no warnings; Ruff clean. Old and new level scripts make the same 4,196 engine calls; old and new clients log the same 22 `[CommandBus]` lines in a live run. Level rebuilt from a fresh Blender export with the old and the new script: identical to the committed level (2,734-line dump); old and new clients' screenshots match within render noise |
 
 ## Verification per phase
 
@@ -283,13 +283,12 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 | 9 | Also: `npm run check` passes with zero warnings; coverage floors recorded |
 | 11–12 | Page tests (Vitest) pass; smoke test on phone (incl. iPad Safari) and TV: catalogue, 3D viewer, look dial, plan, voice, head tracking, end session; pages look as before (side-by-side screenshots) |
 | 13 | New Python unit tests; head tracking and plan upload still work in the demo |
-| 14 | C++ compiles (editor and game targets) and its automation tests pass headless; the level script's tables have Python tests and its engine calls are compared old against new with a stand-in `unreal` module; the client is run live against the server, old and new. **Owner check needed:** the level rebuilt from the Blender export looks the same |
+| 14 | C++ compiles (editor and game targets) and its automation tests pass headless; the level script's tables have Python tests and its engine calls are compared old against new with a stand-in `unreal` module; the level is rebuilt with both scripts from a fresh export and dumped (assets, actors, variant sets, every variant switched); the client is run live, old and new, with the log and screenshots compared |
 
 ## Open questions (to settle when the phase starts)
 
-- **Phase 14 (answered for the C++):** UE 5.7 is on this PC (`D:\EpicGames\UE_5.7`, `UE_ROOT`), so the C++ was built and
-  tested here. The level rebuild needs `blender/export/room_shell.fbx`, and Blender isn't on this PC: still for
-  the owner.
+- **Phase 14 (answered):** UE 5.7 is on this PC (`D:\EpicGames\UE_5.7`, `UE_ROOT`) and, since 2026-12-09, Blender 5.3.1
+  (`D:\Blender`, the portable zip), so the C++ and the level rebuild were both verified here.
 - **Database (later, not this refactor):** which database Prisma talks to (Postgres for row-level security, or SQLite on an offline site PC). Decide when the first table is needed.
 
 ## Handoff
@@ -709,13 +708,25 @@ the pages accept images. Whether to read numbers from images (OCR) or accept onl
   same `lights.json` (also equal to the committed one).
 - Live, old client and new (see Decisions): the same 22 `[CommandBus]` lines.
 
+**Phase 14 verified after review (2026-12-09, Blender 5.3.1 installed in `D:\Blender`):**
+- Export: `export_room.py` on `room_shell.blend` wrote the FBX and a `plan.json` equal to the committed one but
+  for its `generated` time (restored).
+- Rebuild with the old script (from `main`) and with the new one, from that FBX: both `INHABIT_BUILD_OK meshes=126
+  lights=23`. A read-only dump (scratch script run with `UnrealEditor-Cmd -run=pythonscript`: 204 assets with
+  texture settings, material parents and parameters, mesh slots and bounds; 168 actors with transforms, tags,
+  meshes, materials, visibility, light, camera, post-process and reflection settings; the 11 Variant Sets'
+  bindings and captured properties; then every variant switched on and what it changed): **old, new and the
+  committed level identical**, 2,734 lines each. `lights.json` unchanged. The rebuilt `.uasset` files differ in
+  bytes only, so the committed `Content/` was restored rather than recommitted.
+- The camera in the picture: the game in a window (`-game -windowed`, no streaming), a script playing a phone
+  (look right and down, move the view's spot on the plan, look left and up, Emerald tiles + Evening light +
+  basin C + brass, end session), a capture of Unreal's own window after each step. Every step looks right, and
+  end session returns to the start view. Old client against new: mean pixel difference 0.41-0.83 per step,
+  against 0.82 between two captures of the same view (Lumen's noise) and 63.8 between two different views.
+
 **Phase 14 not verified:**
-- **The level rebuild** (`-ExecutePythonScript=...build_level.py`): it needs `blender/export/room_shell.fbx`, and
-  Blender isn't on this PC (the README's `E:\Softwares\Blender` drive isn't here). Owner: export the FBX, rebuild,
-  then check `git status unreal/Content` and the room on the TV. The `.uasset` files will differ in bytes (new
-  GUIDs) even if the level is the same; `lights.json` should come out unchanged.
-- The camera's movement in the picture (look-around, plan move, head tracking), the stream and a real phone: the
-  live run had no Pixel Streaming and the camera isn't logged.
+- Head tracking in the picture (no camera script), Pixel Streaming, and a real phone and TV: the owner's demo
+  smoke test before merging.
 - `tools/make-package.ps1` end to end (unchanged; needs the cooked build).
 
 **Decisions needed (owner):**
