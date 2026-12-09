@@ -32,9 +32,9 @@ class MaterialTableTest(unittest.TestCase):
                     mats[f"M_WallTile{ax}_{c}"], (parent, {**scalars, "UseWorldUV": 1, "WorldUVAxis": axis}, texs, col)
                 )
 
-    def test_only_glass_uses_the_glass_master(self):
+    def test_only_glass_and_the_shower_trays_water_use_the_glass_master(self):
         glass = [n for n, (parent, *_) in material_table(TEXTURES).items() if parent == GLASS]
-        self.assertEqual(glass, ["M_Glass", "M_Glass_Amber"])
+        self.assertEqual(glass, ["M_Glass", "M_Glass_Amber", "M_WaterFilm"])
         self.assertTrue(all(row[0] in (OPAQUE, GLASS) for row in material_table(TEXTURES).values()))
 
     def test_ceramic_white_keeps_its_first_place(self):  # its second entry only repeats the values

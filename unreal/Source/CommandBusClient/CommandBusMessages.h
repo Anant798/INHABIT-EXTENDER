@@ -1,4 +1,4 @@
-// The control server's messages that Unreal acts on, as C++ structs mirroring schema/ (the JSON Schema contract, one
+// The control server's messages that Unreal acts on (a flush is not one: it is only heard, on the TV page), as C++ structs mirroring schema/ (the JSON Schema contract, one
 // file per message; docs/architecture/command-protocol.md). Unreal only reads: it never sends a message.
 //
 // Parsing is forgiving, as Unreal has always been: a field that is missing or of the wrong type keeps its default,
@@ -60,6 +60,8 @@ struct FCommandBusState
 	TOptional<FCommandBusCamera> Camera;
 	TOptional<FCommandBusLayout> Layout;
 	TOptional<TArray<FCommandBusMove>> Moves;
+	TOptional<bool> Water; // the shower running
+	TOptional<bool> Tap; // the basin tap running
 	TArray<FCommandBusSet> Choices; // schema/room/choices.schema.json: item -> option, in the message's order
 };
 
@@ -73,6 +75,8 @@ enum class ECommandBusMessageType : uint8
 	Layout,
 	Moves,
 	State,
+	Water, // schema/fixtures/water.schema.json: the shower on or off (bOn)
+	Tap, // schema/fixtures/tap.schema.json: the basin tap on or off (bOn)
 };
 
 // One message; only the member named by Type is filled in.
@@ -85,6 +89,7 @@ struct FCommandBusMessage
 	FCommandBusLayout Layout;
 	TArray<FCommandBusMove> Moves;
 	FCommandBusState State;
+	bool bOn = false; // Water, Tap: running (missing or not a boolean: off)
 };
 
 COMMANDBUSCLIENT_API FCommandBusMessage ParseCommandBusMessage(const FString& Json);

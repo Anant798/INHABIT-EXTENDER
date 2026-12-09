@@ -5,7 +5,7 @@
 #include "CoreMinimal.h"
 #include "CommandBusMessages.h"
 
-class AActor;
+class FCommandBusActors;
 class UWorld;
 
 // A move's transform: turn about the vertical, then stretch (sy < 0: mirrored), then place.
@@ -15,9 +15,5 @@ class COMMANDBUSCLIENT_API FCommandBusMover
 {
 public:
 	// Places every object named in Moves, on top of where it was built, and logs how many were placed and not found.
-	void Apply(UWorld* World, const TArray<FCommandBusMove>& Moves);
-
-private:
-	TMap<FString, TWeakObjectPtr<AActor>> ActorsByName; // by tag (build_level.py tags each mesh actor and light with its name)
-	TMap<TWeakObjectPtr<AActor>, FTransform> BuiltPose; // each actor's place in the level as built (no scale)
+	void Apply(UWorld* World, FCommandBusActors& Actors, const TArray<FCommandBusMove>& Moves);
 };

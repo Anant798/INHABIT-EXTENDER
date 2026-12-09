@@ -1,18 +1,21 @@
 // Connects to the control server (control-server/, protocol in docs/architecture/command-protocol.md, messages in
 // schema/) and applies what it says: every {"type":"set"} to the level's Variant Sets, every {"type":"moves"} to the
-// objects moved on the floor plan, and camera, layout and head to the TV camera. Voice and the tablet page both send
+// objects moved on the floor plan, water and tap to the running water, and camera, layout and head to the TV camera. Voice and the tablet page both send
 // through the server; this component is the one place Unreal listens.
 //   CommandBusConnection  the WebSocket (and the GET /state backup)
 //   CommandBusMessages    parsing into structs that mirror schema/
-//   CommandBusVariants, CommandBusMoves, CommandBusView   applying them
+//   CommandBusVariants, CommandBusMoves, CommandBusWater, CommandBusView   applying them
+//   CommandBusActors      the level's actors by name, for the moves and the water
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "GameFramework/Actor.h"
+#include "CommandBusActors.h"
 #include "CommandBusConnection.h"
 #include "CommandBusMoves.h"
 #include "CommandBusView.h"
+#include "CommandBusWater.h"
 #include "CommandBusClient.generated.h"
 
 class ALevelVariantSetsActor;
@@ -47,13 +50,16 @@ protected:
 
 private:
 	TUniquePtr<FCommandBusConnection> Connection;
+	FCommandBusActors Actors;
 	FCommandBusMover Mover;
+	FCommandBusWater Water;
 	FCommandBusView View;
 	TOptional<FRotator> BaseRotation; // the camera's pose as placed in the level
 	TOptional<FVector> BaseLocation;
 
 	void OnMessage(const FString& Message);
 	void Apply(const FCommandBusMessage& Message);
+	void Choose(const FCommandBusSet& Set);
 };
 
 // Drop one in the level and it listens; the build script (unreal/Scripts) places it.

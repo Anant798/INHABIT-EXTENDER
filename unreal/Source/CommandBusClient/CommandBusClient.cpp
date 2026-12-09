@@ -11,7 +11,7 @@ IMPLEMENT_MODULE(FDefaultModuleImpl, CommandBusClient);
 
 UCommandBusClient::UCommandBusClient()
 {
-	PrimaryComponentTick.bCanEverTick = true; // eases the camera towards the requested turn
+	PrimaryComponentTick.bCanEverTick = true; // eases the camera, plays the running water
 }
 
 void UCommandBusClient::BeginPlay()
@@ -47,7 +47,7 @@ void UCommandBusClient::Apply(const FCommandBusMessage& Message)
 	switch (Message.Type)
 	{
 	case ECommandBusMessageType::Set:
-		SwitchCommandBusVariant(GetWorld(), VariantSets, Message.Set);
+		Choose(Message.Set);
 		break;
 	case ECommandBusMessageType::Camera:
 		View.SetCamera(Message.Camera);
@@ -59,7 +59,13 @@ void UCommandBusClient::Apply(const FCommandBusMessage& Message)
 		View.SetLayout(Message.Layout);
 		break;
 	case ECommandBusMessageType::Moves:
-		Mover.Apply(GetWorld(), Message.Moves);
+		Mover.Apply(GetWorld(), Actors, Message.Moves);
+		break;
+	case ECommandBusMessageType::Water:
+		Water.SetShower(Message.bOn);
+		break;
+	case ECommandBusMessageType::Tap:
+		Water.SetTap(Message.bOn);
 		break;
 	case ECommandBusMessageType::State:
 	{
@@ -74,11 +80,19 @@ void UCommandBusClient::Apply(const FCommandBusMessage& Message)
 		}
 		if (State.Moves.IsSet())
 		{
-			Mover.Apply(GetWorld(), State.Moves.GetValue());
+			Mover.Apply(GetWorld(), Actors, State.Moves.GetValue());
+		}
+		if (State.Water.IsSet())
+		{
+			Water.SetShower(State.Water.GetValue());
+		}
+		if (State.Tap.IsSet())
+		{
+			Water.SetTap(State.Tap.GetValue());
 		}
 		for (const FCommandBusSet& Choice : State.Choices)
 		{
-			SwitchCommandBusVariant(GetWorld(), VariantSets, Choice);
+			Choose(Choice);
 		}
 		break;
 	}
@@ -87,9 +101,17 @@ void UCommandBusClient::Apply(const FCommandBusMessage& Message)
 	}
 }
 
+// An option shown in the room: its Variant Set switched, and the water told (it follows the shower head, tap and basin).
+void UCommandBusClient::Choose(const FCommandBusSet& Set)
+{
+	SwitchCommandBusVariant(GetWorld(), VariantSets, Set);
+	Water.Choose(Set);
+}
+
 void UCommandBusClient::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	Water.Tick(GetWorld(), Actors, DeltaTime);
 
 	// The camera stays where it was placed and only turns: yaw = its own yaw + the slider's angle.
 	APlayerCameraManager* Manager = UGameplayStatics::GetPlayerCameraManager(this, 0);
