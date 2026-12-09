@@ -60,7 +60,7 @@ Needs Node 22+ and ffmpeg on PATH (`winget install Gyan.FFmpeg`).
 powershell -ExecutionPolicy Bypass -File tools\setup.ps1
 cd control-server
 npm install
-npm test
+npm run check   # typecheck, lint, format check, tests with coverage
 npm run build
 npm start
 ```

@@ -41,12 +41,12 @@
 | Part | Today | Target | Phase |
 |---|---|---|---|
 | Control server | Node + TypeScript, Node's own `http`, `ws` | Node LTS + TypeScript, **Express 5**, `ws` on the same HTTP server | 2 (Express), 2–8 (features) |
-| Logging | pino | pino + request logging with request ids | Done; requests in 9 |
+| Logging | pino + request logging with request ids | pino + request logging with request ids | Done (requests in 9) |
 | Message contract | Hand-written checks in `server.ts` | **JSON Schema** in `schema/`, checked with **Ajv**, TypeScript types generated; Unreal mirrors it in C++ | 2 (set-up), each feature its own messages; C++ in 14 |
 | Database | None | **Prisma**, once a database is added | Not in this refactor |
 | Phone and TV pages | Plain HTML + inline JS | **React + TypeScript + Vite**, built into `tablet/dist`, served by Express | 11–12 |
 | Tests | `node:test` | `node:test` (server), **Vitest + Testing Library** (pages) | With each phase |
-| Lint, format, coverage | None | ESLint + Prettier (+ Ruff), coverage floors, one `npm run check` | 9 |
+| Lint, format, coverage | ESLint + Prettier, Node coverage with floors, `npm run check`; Ruff for Python | ESLint + Prettier (+ Ruff), coverage floors, one `npm run check` | Done in 9 |
 
 ## Decisions
 
@@ -129,6 +129,16 @@
 | 2026-12-09 | `test.ts` split into `src/integration/<feature>.test.ts` (catalogue, health, layout, pages, room, server, view, voice) with the helpers (`openClient`, `say`, `hear`) in `integration/client.ts`; the 22 tests' bodies and the helpers moved unchanged (checked by script). The pairing tests sit with room (the rule is room's), though they go through voice. The boundary test counts everything under `integration/` as test code (it may use `ws`) but still holds it to the front doors | One file per feature, as planned; the whole server is still tested from the outside |
 | 2026-12-09 | Accepted difference: the pages with a query (`/?x=1`, `/index.html?x=1`, `/tv?x=1`, `/tv.html?x=1`) answer the page (were 404: the old handler compared the whole URL), as `/catalogue`, `/state` and `/voice` did | No page or link sends a query; an answer is the friendlier failure |
 | 2026-12-09 | Equivalence checked with phase 7's build (`main` + the head tracker fix) and the new one side by side on a spare port, with a stand-in stream server (HTTP + WebSocket echo) on `STREAM_PORT`: the pages, HEAD and wrong methods, 17 asset URLs (traversal, bad escape, hidden, unknown type), 7 `Range` headers on the real intro video, `/stream/...` with headers and query, `/stream-ws` both ways, both again with the stand-in stopped, and a WebSocket script (connect `state`, changes, unknown types, bad JSON, a late screen's `state` with moves, end-session, `state` after). 101 lines, identical except the accepted difference. The script isn't kept | — |
+| 2026-12-09 | Phase 9 branches from `main` (phase 8 merged) | — |
+| 2026-12-09 | **No Content-Security-Policy in phase 9**: today's pages run inline scripts, so a CSP would need `'unsafe-inline'`; a strict one comes with the React pages (phases 11–12). Listed in rules Appendix B | Owner's choice (asked at the start of phase 9) |
+| 2026-12-09 | Security headers from a small `core/security.ts` middleware, not helmet: `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: same-origin`, on every reply except `/stream/*` (Pixel Streaming's own). `same-origin`, not `no-referrer`, so the TV's iframe request for `/stream/` still carries its referrer. Nothing frames the pages (the TV opens as an Edge app) | Three fixed headers need no package (rules §11) |
+| 2026-12-09 | Request ids and logging in `core/requests.ts` (not pino-http): a random UUID per request in `X-Request-Id` (one sent by the client is ignored: the phone link is public), one `Request` line on close with `requestId`, `method`, `path` (no query), `status`, `ms`, `aborted` when the client gave up. `/health` not logged; `/assets/*` and `/stream/*` at `debug` when under 400; else info / warn (4xx) / error (5xx). The error handler's report carries the request id. Clock and id generator injectable for tests | Rules §7; a few lines instead of a package |
+| 2026-12-09 | Prettier: 120 columns, double quotes, semicolons (as the code was written), LF. Ignores `dist/`, `src/generated/` (its generator formats it) and `src/catalogue/catalogue.json` (product content in its own compact layout) | Smallest sweep; generated and hand-kept content left alone |
+| 2026-12-09 | ESLint flat config: `recommendedTypeChecked` (not `strictTypeChecked`: 550 findings, mostly style) plus the rulebook's rules (`eqeqeq`, `no-console`, `no-floating-promises` with node:test's `test()` allowed, `no-explicit-any`, `consistent-type-imports`, `_` for unused). Tests may use `JSON.parse` results untyped, fake async methods without `await`, and stringify WebSocket Buffers. tsconfig gains `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`, `noImplicitOverride`, `noImplicitReturns` (no new errors) | Rules §3; each relaxation has its reason in `eslint.config.mjs` |
+| 2026-12-09 | Controllers' handlers are arrow properties (were method shorthand), and the interface members passed around (`WsHub.broadcast`, `TrackerEvents`, `RoomCommands.choices`, `CatalogueView.name`) are declared as properties, so `unbound-method` stays on | They never used `this`; now the linter can tell |
+| 2026-12-09 | Coverage: Node's own `--experimental-test-coverage` (no c8), over `dist/` without tests, `integration/` and `generated/`; floors 93 % lines, 90 % branches, 85 % functions (totals were 94.00 / 90.57 / 86.32). `npm run test:coverage`; `npm run check` = typecheck + lint + format check + test:coverage. Thresholds need Node 22.8+ | No new package; raise the floors as coverage grows |
+| 2026-12-09 | `.gitattributes`: `* text=auto eol=lf`; `.bat`, `.cmd`, `.ps1` and `package/*.txt` keep CRLF in the working tree; images, models, video, PDF, docx, blend marked binary. The index was already all LF, so renormalising changed no file | Client PC scripts stay as they are today |
+| 2026-12-09 | Ruff 0.17.6 pinned in `ruff.toml` (repo root), run with `uvx` (nothing installed in the project); 120 columns, `py311`, rules E, F, I, UP, B. Excluded: `unreal/Samples`, `tools/bin`, `tools/models`, and `tools/floorplan/xplor_predict.py` (XPLOR's code, kept unchanged). E741 off for `blender/` (`O = bpy.data.objects`); `spawn()`'s defaults keep a `noqa: B008`. mypy not added (Appendix B) | Format sweep checked by comparing each file's `ast.dump` before and after |
 
 ## Target structure
 
@@ -226,7 +236,7 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 | 6 | `refactor/intent` | `voice/intent/` split into vocabulary, fuzzy, resolve, handle, addressed; `intent.test.ts` unchanged | Done, awaiting review: **170 tests, 170 pass** (154 before + 16 new), build clean, schema types current |
 | 7 | `refactor/headtrack-floorplan` | **`headtrack/`** and **`floorplan/`** | Done, awaiting review: **191 tests, 191 pass** (170 before + 21 new), build clean, schema types current |
 | 8 | `refactor/pages-stream` | **`pages/`** and **`stream/`**; `server.ts` deleted; `test.ts` split by feature | Done, awaiting review: **212 tests, 212 pass** (192 before + 20 new), build clean, schema types current. The connect-time `state` became **`snapshot/`** |
-| 9 | `chore/tooling-foundations` | ESLint + Prettier (+ Ruff), one `npm run check`, coverage floors, request ids + request logging + security headers, `.gitattributes` for LF; each in its own commit | Not started |
+| 9 | `chore/tooling-foundations` | ESLint + Prettier (+ Ruff), one `npm run check`, coverage floors, request ids + request logging + security headers, `.gitattributes` for LF; each in its own commit | Done, awaiting review: **219 tests, 219 pass** (212 before + 7 new), `npm run check` clean (zero lint warnings), coverage 94.17 % lines / 90.88 % branches / 86.54 % functions (floors 93 / 90 / 85), Ruff clean. No CSP yet (owner: with the React pages) |
 | 10 | `refactor/plan-core` | Split `plan.js` into `plan-core.js` (maths) and the drawing / editing code; server loads only the core | Not started |
 | 11 | `refactor/tablet-react-tv` | Vite + React + TS set-up in `tablet/`, served by Express; **TV page** rebuilt as features; Vitest + Testing Library | Not started |
 | 12 | `refactor/tablet-react-phone` | **Phone page** rebuilt as features (catalogue, 3D viewer, look dial, plan, voice) | Not started |
@@ -427,4 +437,44 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 - Security headers must not reach the `/stream/*` replies (they are the stream server's own) and must leave the pages working in iPad Safari; check with the integration tests and on a phone.
 - Prettier will reformat the files written before it (e.g. the long lines in `integration/`).
 
-**Next:** phase 9, `chore/tooling-foundations`, in a new chat.
+**Phase 8 merged** into `main` (PR #11).
+
+**Done:** Phase 9 (`chore/tooling-foundations`, from `main`), one commit per piece:
+- `.gitattributes`: LF for text files; Windows scripts and the package's read-me keep CRLF; binaries marked.
+- Prettier (`npm run format`, `format:check`) and a formatting sweep; ESLint (`npm run lint`, zero warnings) with
+  type-checked rules and the stricter tsc flags (`npm run typecheck`), and the fixes it asked for (type-level only).
+- Coverage floors (`npm run test:coverage`) and **`npm run check`** = typecheck + lint + format check + tests with
+  coverage.
+- `core/requests.ts`: `X-Request-Id` on every reply, one log line per request (see Decisions). `core/security.ts`:
+  nosniff, `X-Frame-Options`, `Referrer-Policy`, not on `/stream/*`. Both mounted first in `app.ts`.
+- `ruff.toml` at the repo root, a format sweep and lint fixes for the Python (8 files; XPLOR's file left out).
+- New tests: `core/requests.test.ts` (4), `core/security.test.ts` (1), `integration/server.test.ts` (2: request ids,
+  security headers incl. none on `/stream/`).
+- Docs: `CLAUDE.md` and `README.md` commands, overview §4 and §9, rules §2 line endings and Appendix B.
+
+**Phase 9 verified:**
+- `npm run check`: typecheck clean, 0 lint problems, Prettier clean, **219 tests, 219 pass**, coverage 94.17 % lines,
+  90.88 % branches, 86.54 % functions; a floor set above the total fails the run (checked with 99 %).
+- Prettier sweep: the compiled JavaScript is identical with whitespace removed, except trailing commas. Ruff sweep:
+  each file's Python AST is identical. `uvx ruff@0.17.6 check .` and `format --check .` pass; every file parses.
+- `dist/main.js` on a spare port: `/`, `/tv`, `/state`, `/catalogue`, `/health`, `/assets/logo.svg`, `/nope` carry a
+  UUID `X-Request-Id` and the three security headers; `/stream/` (nothing streaming) its 502 with an id and none of
+  them; a `Range` request 206; `POST /voice` "brass tap" 200 with speech. The log has one `Request` line each (info,
+  warn for the 404, error for the 502), none for `/health`, the asset only at debug, no transcript. Over the
+  WebSocket: `state`, a `set` broadcast, `bad_json`. The ts-node path serves `/health` with the new headers.
+
+**Phase 9 not verified:**
+- The demo smoke test with Unreal, a real phone (incl. iPad Safari) and the TV: the security headers are the only
+  change a browser sees; the TV's `/stream/` iframe is same-origin and gets no new headers.
+- The Python scripts weren't run (they need Blender, Unreal, torch or PyMuPDF); the lint fixes are small rewrites
+  (lambdas to defs, an import moved, a local renamed), checked by Ruff's pyflakes rules and by parsing.
+
+**Notes for phase 10 (`plan-core`):**
+- Run `npm run check` before every commit. New files get Prettier's layout; `src/generated/` and `catalogue.json`
+  are ignored on purpose.
+- `tablet/` has no lint or format set-up yet (phases 11–12 bring Vite, ESLint and Prettier for the pages);
+  `plan.js` is loaded by the server in a sandbox (`layout/plan-files.ts`), so a split must keep `window.InhabitPlan`.
+- Measure `LayoutSession.moves()` (420–520 ms, phase 8 finding) before and after.
+- Every feature router still answers HEAD with `router.head(url, notFound)` (phase 8 note); untouched here.
+
+**Next:** phase 10, `refactor/plan-core`, in a new chat.

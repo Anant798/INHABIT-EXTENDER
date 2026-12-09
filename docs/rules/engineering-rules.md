@@ -77,7 +77,8 @@ How Inhabit works: [`../architecture/overview.md`](../architecture/overview.md).
 - **Pull/rebase before you push.** Never force-push a shared branch.
 - **Never commit:** `node_modules/`, build output (`dist/`), `.env` files, credentials, downloaded tools
   and models (`tools/bin/`, `tools/models/`), OS junk. Unreal assets go through Git LFS.
-- **Line endings:** LF for text files, enforced by `.gitattributes` (see Appendix B).
+- **Line endings:** LF for text files, enforced by `.gitattributes`; Windows-only scripts (`.bat`, `.cmd`, `.ps1`)
+  and the client package's read-me keep CRLF.
 
 ### Pull requests
 
@@ -445,14 +446,13 @@ set-up refuses to run against the main database; every test starts from empty ta
 Rules above that Inhabit doesn't meet yet. Remove a line when it's fixed. Most are scheduled in
 [`../plans/2026-12-modular-refactor.md`](../plans/2026-12-modular-refactor.md).
 
-- No linter or formatter yet (ESLint, Prettier, Ruff); no single `npm run check`.
-- No coverage measurement or floors.
-- No request ids, request logging or security headers.
-- No `.gitattributes` rule for LF line endings (git on the owner's PC converts to CRLF).
 - No CI (GitHub Actions); checks run locally. Don't set CI up unless asked.
 - What the Python tools print (head positions, the floor-plan reader's answer) has a schema in `schema/` but is
   passed on unchecked at run time, as before the refactor; only tests check stand-in output against it.
 - No `/ready` endpoint (only `/health`).
+- No Content-Security-Policy on the pages yet (they run inline scripts); a strict one comes with the React pages
+  (phases 11–12). The other security headers are set.
+- Ruff runs on the Python, but mypy doesn't yet.
 - No feature flags module.
 - Phones reach the room through the internet tunnel (§18 offline rule): local HTTPS would remove that.
 - The phone link has no login and no rate limits.
