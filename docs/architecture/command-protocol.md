@@ -12,7 +12,8 @@ Schema in `schema/` (one file per message, one folder per feature; see `schema/R
 the schemas must agree. Described so far: `GET /catalogue` (`schema/catalogue/`), `GET /health`
 (`schema/health/`), `set`, `undo`, `end-session`, `session-ended` and the `GET /state` reply
 (`schema/room/`), `camera` and `view` (`schema/view/`), `layout`, `room` and `moves` (`schema/layout/`),
-`POST /voice`'s JSON body, its answer and error replies and the `voice` caption (`schema/voice/`), the WebSocket `error` reply and the new-style HTTP error body (`schema/common/`). The
+`POST /voice`'s JSON body, its answer and error replies and the `voice` caption (`schema/voice/`), `headtrack` and
+`head` (`schema/headtrack/`), `POST /floorplan`'s answer and error replies (`schema/floorplan/`), the WebSocket `error` reply and the new-style HTTP error body (`schema/common/`). The
 rest are added as their features move out of `server.ts`. The server checks each incoming message that has
 a schema before acting on it; one that doesn't match is answered `bad_command`, as before.
 
