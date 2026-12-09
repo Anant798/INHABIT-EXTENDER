@@ -56,20 +56,13 @@ test("ws-hub: bad JSON answers bad_json to the sender only", async (t) => {
   assert.deepEqual(await b.next(), { type: "pong" });
 });
 
-test("ws-hub: unregistered messages go to the fallback; without one, bad_command with what was received", async (t) => {
-  const seen: unknown[] = [];
-  const withFallback = await setup(t, (hub) => hub.fallback((ws, msg) => { seen.push(msg); hub.send(ws, { type: "ok" }); }));
-  const a = await withFallback.connect();
-  a.ws.send(JSON.stringify({ type: "set", x: 1 }));
-  assert.deepEqual(await a.next(), { type: "ok" });
-  a.ws.send("42"); // valid JSON, not an object
-  assert.deepEqual(await a.next(), { type: "ok" });
-  assert.deepEqual(seen, [{ type: "set", x: 1 }, 42]);
-
+test("ws-hub: a type no feature registered (or no type at all) is answered bad_command with what was received", async (t) => {
   const bare = await setup(t);
   const b = await bare.connect();
   b.ws.send(JSON.stringify({ type: "nope" }));
   assert.deepEqual(await b.next(), { type: "error", reason: "bad_command", received: { type: "nope" } });
+  b.ws.send("42"); // valid JSON, not an object
+  assert.deepEqual(await b.next(), { type: "error", reason: "bad_command", received: 42 });
 });
 
 test("ws-hub: connection hooks run first, in order; close and binary hooks get the connection", async (t) => {

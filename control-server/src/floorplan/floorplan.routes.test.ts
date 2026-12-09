@@ -1,5 +1,5 @@
 // POST /floorplan on its own: the router on a real server (random port) with a stand-in plan reader, without
-// server.ts. Every reply is checked against schema/floorplan/.
+// the rest of the server. Every reply is checked against schema/floorplan/.
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "fs";

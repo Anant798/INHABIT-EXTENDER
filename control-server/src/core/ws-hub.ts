@@ -30,8 +30,6 @@ export interface WsHub {
   onClose(fn: (ws: WebSocket) => void): void;
   /** Binary messages (camera frames for head tracking). */
   onBinary(fn: (ws: WebSocket, data: Buffer) => void): void;
-  /** Takes messages no feature registered, until server.ts is gone. Without one: a bad_command error. */
-  fallback(fn: (ws: WebSocket, msg: unknown) => void): void;
   /** WebSocket upgrades under this path go elsewhere (the Pixel Streaming pass-through). */
   upgrade(pathPrefix: string, handler: UpgradeHandler): void;
   /** Takes over the HTTP server's upgrade requests. */
@@ -45,7 +43,6 @@ export function createWsHub(): WsHub {
   const closeHooks: Array<(ws: WebSocket) => void> = [];
   const binaryHooks: Array<(ws: WebSocket, data: Buffer) => void> = [];
   const upgrades: Array<[string, UpgradeHandler]> = [];
-  let fallback: ((ws: WebSocket, msg: unknown) => void) | null = null;
 
   const send = (ws: WebSocket, payload: unknown) => ws.send(JSON.stringify(payload));
 
@@ -77,8 +74,7 @@ export function createWsHub(): WsHub {
     const type = typeof msg === "object" && msg !== null ? (msg as { type?: unknown }).type : undefined;
     const handler = typeof type === "string" ? handlers.get(type) : undefined;
     if (handler) return run(ws, msg as Message, handler);
-    if (fallback) return fallback(ws, msg);
-    refuse(ws, "bad_command", msg);
+    refuse(ws, "bad_command", msg); // a type no feature registered
   }
 
   wss.on("connection", (ws) => {
@@ -113,7 +109,6 @@ export function createWsHub(): WsHub {
     onConnection: (fn) => void connectHooks.push(fn),
     onClose: (fn) => void closeHooks.push(fn),
     onBinary: (fn) => void binaryHooks.push(fn),
-    fallback(fn) { fallback = fn; },
     upgrade: (prefix, handler) => void upgrades.push([prefix, handler]),
     attach(server) {
       server.on("upgrade", (req: IncomingMessage, socket: Duplex, head: Buffer) => {
