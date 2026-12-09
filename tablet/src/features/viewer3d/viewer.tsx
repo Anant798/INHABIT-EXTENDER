@@ -1,9 +1,9 @@
-// One fitting in 3D, full screen: drag to turn it, pinch to zoom, pick its finish (sent to the room at once), and
-// "Put this in the room" when it isn't already. Opened from a catalogue row; Close takes it away.
+// One fitting in 3D, full screen: drag to turn it, pinch to zoom, pick its finish (sent to the room at once) and, for
+// a model with a separate lid, the lid's colour, and "Put this in the room" when it isn't already. Opened from a catalogue row; Close takes it away.
 import { useEffect, useRef, useState } from "react";
 import { useConnection, useRoom } from "../../core/context";
 import type { Catalogue, CatalogueOption } from "../../core/messages";
-import { Dot, chosen, numbered, type Fitting } from "../catalogue";
+import { Dot, chosen, hasLid, numbered, type Fitting } from "../catalogue";
 import { loadModelScript, type InhabitModelScript } from "./model-script";
 import { ModelStage } from "./model-stage";
 
@@ -34,13 +34,19 @@ export function FittingViewer({
   // The finish shown: the room's when it opens; then the last one picked, here (it shows before the server's answer)
   // or from any screen (every set of this finish, even one repeating the room's value).
   const [finish, setFinish] = useState(() => chosen(catalogue, choices, f.finish));
+  // The lid's colour, the same way; a model without a lid of its own shows the finish on it.
+  const [lidFinish, setLidFinish] = useState(() => (f.lid ? chosen(catalogue, choices, f.lid) : finish));
   useEffect(
     () =>
       connection.subscribe((msg) => {
-        if (msg.type === "set" && msg.category === f.finish) setFinish(msg.value);
+        if (msg.type !== "set") return;
+        if (msg.category === f.finish) setFinish(msg.value);
+        if (msg.category === f.lid) setLidFinish(msg.value);
       }),
-    [connection, f.finish],
+    [connection, f.finish, f.lid],
   );
+  const lid = hasLid(f, opt) ? f.lid : undefined;
+  const lidShown = lid ? lidFinish : finish;
   const inRoom = chosen(catalogue, choices, f.key) === opt.value;
 
   useEffect(() => {
@@ -52,8 +58,8 @@ export function FittingViewer({
   }, [load]);
 
   useEffect(() => {
-    void stage?.show(f.key, opt.value, finish);
-  }, [stage, f.key, opt.value, finish]);
+    void stage?.show(f.key, opt.value, finish, lidShown);
+  }, [stage, f.key, opt.value, finish, lidShown]);
 
   return (
     <div id="viewer" role="dialog" aria-modal="true" aria-labelledby="viewerName">
@@ -99,6 +105,25 @@ export function FittingViewer({
           </button>
         ))}
       </div>
+      {lid && (
+        <div className="chips" id="viewerLid" role="group" aria-label="Lid colour">
+          <span className="lab">Lid colour (the base takes the finish above)</span>
+          {catalogue[lid].map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              className={o.value === lidFinish ? "chip selected" : "chip"}
+              onClick={() => {
+                connection.send({ type: "set", category: lid, value: o.value });
+                setLidFinish(o.value);
+              }}
+            >
+              <Dot background={o.swatch} />
+              {o.name}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="actions">
         <button
           type="button"

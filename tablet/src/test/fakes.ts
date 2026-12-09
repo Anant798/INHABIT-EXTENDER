@@ -114,7 +114,11 @@ export function catalogueFixture(): Catalogue {
   ];
   return {
     tap: fitting("tap", 3),
-    commode: fitting("commode", 2),
+    // Commode C has a lid coloured apart from its base, as commodes D and E do in the real catalogue.
+    commode: [
+      ...fitting("commode", 2),
+      { ...fitting("commode", 3)[2], mount: "Wall-hung, lid and base coloured apart" },
+    ] as Catalogue["commode"],
     washbasin: fitting("washbasin", 2),
     showerhead: fitting("showerhead", 2),
     walltile: [
@@ -128,6 +132,10 @@ export function catalogueFixture(): Catalogue {
     tapfinish: finishes(),
     showerheadfinish: finishes(),
     commodefinish: finishes(),
+    commodelidfinish: [
+      { value: "White", name: "White", label: "White", code: "-0", swatch: "#fff" },
+      { value: "Black", name: "Black", label: "Black Black", code: "-7", swatch: "#000" },
+    ],
     washbasinfinish: finishes(),
     screenfinish: finishes(),
   };

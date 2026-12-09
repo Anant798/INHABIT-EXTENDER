@@ -1,10 +1,11 @@
-// The catalogue on the phone: a card per fitting (its models as rows, then its finishes) and a card each for the
+// The catalogue on the phone: a card per fitting (its models as rows, then its finishes, and the commode's lid
+// colours) and a card each for the
 // wall tiles, the lighting and the shower frame. A tap sends {"type":"set"}; what's in the room is ticked once the
 // server's state has arrived (every screen sees the same).
 import type { ReactNode } from "react";
 import { useConnection, useRoom } from "../../core/context";
 import type { Catalogue, CatalogueOption } from "../../core/messages";
-import { CHIP_SECTIONS, FITTINGS, chipTitle, chosen, dotBackground, numbered, type Fitting } from "./fittings";
+import { CHIP_SECTIONS, FITTINGS, chipTitle, chosen, dotBackground, lidNote, numbered, type Fitting } from "./fittings";
 
 export function Dot({ background }: { background: string | undefined }) {
   return <span className="dot" style={{ background }} />;
@@ -39,6 +40,18 @@ function ChipRow({ catalogue, category }: { catalogue: Catalogue; category: keyo
         );
       })}
     </div>
+  );
+}
+
+/** The colours of a separate lid (commodes D and E), under the fitting's finishes. */
+function LidRow({ catalogue, fitting, lid }: { catalogue: Catalogue; fitting: Fitting; lid: keyof Catalogue }) {
+  const note = lidNote(catalogue, fitting);
+  if (note === null) return null;
+  return (
+    <>
+      <p className="lidNote">{note}</p>
+      <ChipRow catalogue={catalogue} category={lid} />
+    </>
   );
 }
 
@@ -100,6 +113,7 @@ export function CatalogueCards({
             })}
           </div>
           <ChipRow catalogue={catalogue} category={f.finish} />
+          {f.lid && <LidRow catalogue={catalogue} fitting={f} lid={f.lid} />}
           {extras[f.key]}
         </Card>
       ))}

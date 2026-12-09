@@ -389,6 +389,12 @@ button.row.selected .go::before {
 .rows + .chips {
   margin-top: 10px;
 }
+/* Over the commode's lid colours (commodes with a separate lid). */
+.lidNote {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
 button.chip {
   display: inline-flex;
   align-items: center;
@@ -517,6 +523,11 @@ footer {
 }
 #viewer .chips {
   padding: 8px 16px 0;
+}
+#viewer .chips .lab {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--ink-soft);
 }
 #viewer .actions {
   display: flex;

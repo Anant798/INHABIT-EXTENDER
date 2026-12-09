@@ -13,14 +13,16 @@ describe("ModelStage", () => {
     expect(fake.shown[0]).toMatchObject({
       url: modelUrl("commode", "B"),
       finish: "Chrome",
-      opts: { ceramic: true, front: FRONT.commode, below: false },
+      opts: { ceramic: true, front: FRONT.commode, below: false, lid: "Chrome" },
     });
     await stage.show("commode", "B", "Brass");
     expect(fake.shown).toHaveLength(1);
-    expect(fake.shown[0].view.finish).toHaveBeenCalledWith("Brass");
+    expect(fake.shown[0].view.finish).toHaveBeenCalledWith("Brass", "Brass");
+    await stage.show("commode", "B", "Brass", "Black"); // a separate lid in its own colour
+    expect(fake.shown[0].view.finish).toHaveBeenLastCalledWith("Brass", "Black");
     await stage.show("showerhead", "A", "Brass");
     expect(fake.shown[0].view.dispose).toHaveBeenCalled();
-    expect(fake.shown[1].opts).toEqual({ ceramic: false, front: 0, below: true });
+    expect(fake.shown[1].opts).toEqual({ ceramic: false, front: 0, below: true, lid: "Brass" });
     await Promise.resolve();
     expect(loading.mock.calls.map((c) => c[0] as boolean)).toEqual([true, false, true, false]);
     expect(stage.turn(15)).toBe(true);
@@ -43,7 +45,7 @@ describe("ModelStage", () => {
     release();
     await Promise.all([first, second, third]);
     expect(fake.shown.map((s) => [s.url, s.finish])).toEqual([[modelUrl("tap", "B"), "Brass"]]);
-    expect(fake.shown[0].view.finish).toHaveBeenCalledWith("Brass");
+    expect(fake.shown[0].view.finish).toHaveBeenCalledWith("Brass", "Brass");
 
     let releaseAgain = () => {};
     const again = new Promise<typeof fake.script>((r) => (releaseAgain = () => r(fake.script)));

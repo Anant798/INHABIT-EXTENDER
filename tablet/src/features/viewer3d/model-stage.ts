@@ -1,4 +1,4 @@
-// What the 3D viewer shows: one fitting's model in one finish. A new finish repaints the model on screen; a new model
+// What the 3D viewer shows: one fitting's model in one finish (and its separate lid, if it has one, in another). A new finish repaints the model on screen; a new model
 // waits for the viewer script, then replaces the old one, unless the visitor moved on while it loaded.
 import type { InhabitModelScript, ModelView } from "./model-script";
 
@@ -16,7 +16,7 @@ export function modelUrl(key: string, value: string): string {
 
 export class ModelStage {
   private view: (ModelView & { url: string }) | null = null;
-  private wanted: { url: string; finish: string } | null = null;
+  private wanted: { url: string; finish: string; lid: string } | null = null;
 
   constructor(
     private readonly container: HTMLElement,
@@ -24,11 +24,11 @@ export class ModelStage {
     private readonly loading: (on: boolean) => void,
   ) {}
 
-  /** Shows `key`'s model `value` in `finish`. */
-  async show(key: string, value: string, finish: string): Promise<void> {
+  /** Shows `key`'s model `value` in `finish`, its separate lid (if it has one) in `lid`. */
+  async show(key: string, value: string, finish: string, lid = finish): Promise<void> {
     const url = modelUrl(key, value);
-    this.wanted = { url, finish };
-    if (this.view?.url === url) return this.view.finish(finish); // same model: just the finish
+    this.wanted = { url, finish, lid };
+    if (this.view?.url === url) return this.view.finish(finish, lid); // same model: just the finish
     this.loading(true);
     let script: InhabitModelScript;
     try {
@@ -39,12 +39,13 @@ export class ModelStage {
     }
     if (this.wanted?.url !== url) return; // closed or changed while loading
     // Checked again after the wait: a second call (the server echoing the choice) may have made it already.
-    if (this.view?.url === url) return this.view.finish(this.wanted.finish);
+    if (this.view?.url === url) return this.view.finish(this.wanted.finish, this.wanted.lid);
     this.view?.dispose();
     const view = script.show(this.container, url, this.wanted.finish, {
       ceramic: key === "commode" || key === "washbasin",
       front: FRONT[key] ?? 0,
       below: key === "showerhead",
+      lid: this.wanted.lid,
     });
     this.view = Object.assign(view, { url });
     void view.ready.finally(() => this.loading(false));

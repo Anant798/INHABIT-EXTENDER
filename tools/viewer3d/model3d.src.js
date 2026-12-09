@@ -3,6 +3,8 @@
 // floor shadow and physically based finishes, rendered at the screen's own resolution.
 // Bundled with three.js into tablet/assets/model3d.js by tools/viewer3d/build.js.
 //   const v = InhabitModel.show(container, "/assets/model-tap-A.glb", "Chrome");  v.finish("Brass");  v.dispose();
+// A model with a lid of its own (commodes D, E: its lid is exported as a material named "Lid") takes a second finish:
+//   v.finish("White", "Black") = white base, black lid.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -23,9 +25,9 @@ const FINISHES = {
 const loader = new GLTFLoader();
 const cache = new Map(); // url -> Promise<gltf scene>: switching models back and forth loads each once
 
-// opts: ceramic (Black is glazed, not metal), front (radians about up: where the fitting faces, 0 = glTF +Z),
+// opts: lid (the lid's finish, for a model with one; default = the base's), ceramic (Black is glazed, not metal), front (radians about up: where the fitting faces, 0 = glTF +Z),
 // below (open looking up at it: a shower head's spray face).
-function show(container, url, finishName, { ceramic = false, front = 0, below = false } = {}) {
+function show(container, url, finishName, { ceramic = false, front = 0, below = false, lid: lidFinishName = finishName } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3)); // sharp on high-density screens
   renderer.toneMapping = THREE.NeutralToneMapping; // Khronos PBR Neutral: true product colours
@@ -59,17 +61,21 @@ function show(container, url, finishName, { ceramic = false, front = 0, below = 
   controls.autoRotateSpeed = 1.6;
   controls.addEventListener("start", () => { controls.autoRotate = false; });
 
-  const finishMat = new THREE.MeshPhysicalMaterial();
-  function finish(name) {
+  const finishMat = new THREE.MeshPhysicalMaterial(), lidMat = new THREE.MeshPhysicalMaterial();
+  function paint(mat, name) {
     const f = FINISHES[ceramic && name === "Black" ? "BlackCeramic" : name] || FINISHES.Chrome;
-    finishMat.color.setRGB(...f.color, THREE.LinearSRGBColorSpace);
-    finishMat.roughness = f.roughness;
-    finishMat.metalness = f.metalness;
-    finishMat.clearcoat = f.clearcoat || 0;
-    finishMat.clearcoatRoughness = 0.04;
-    finishMat.needsUpdate = true;
+    mat.color.setRGB(...f.color, THREE.LinearSRGBColorSpace);
+    mat.roughness = f.roughness;
+    mat.metalness = f.metalness;
+    mat.clearcoat = f.clearcoat || 0;
+    mat.clearcoatRoughness = 0.04;
+    mat.needsUpdate = true;
   }
-  finish(finishName);
+  function finish(name, lidName = name) {
+    paint(finishMat, name);
+    paint(lidMat, lidName);
+  }
+  finish(finishName, lidFinishName);
 
   let model = null, alive = true, raf = 0;
   if (!cache.has(url)) cache.set(url, loader.loadAsync(url).then((g) => g.scene));
@@ -81,7 +87,7 @@ function show(container, url, finishName, { ceramic = false, front = 0, below = 
       o.castShadow = true;
       o.receiveShadow = true;
       const mats = Array.isArray(o.material) ? o.material : [o.material];
-      const swapped = mats.map((m) => (m && m.name === "Finish" ? finishMat : m));
+      const swapped = mats.map((m) => (m && m.name === "Finish" ? finishMat : m && m.name === "Lid" ? lidMat : m));
       o.material = Array.isArray(o.material) ? swapped : swapped[0];
     });
     // Stand it on the floor, centred, and frame it whatever its size.
