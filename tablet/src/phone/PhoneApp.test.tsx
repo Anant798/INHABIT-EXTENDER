@@ -18,6 +18,8 @@ const STATE: ServerMessage = {
   layout: {},
   room: null,
   headtrack: false,
+  water: false,
+  tap: false,
 };
 
 let voiceAnswer: () => Response;
@@ -109,7 +111,15 @@ describe("phone page", () => {
     expect(screen.getByRole("button", { name: /^Tap 2 \(tap B name\)/ }).textContent).toBe(
       "Tap 2 (tap B name)Kohler K-2 · wall",
     );
-    for (const name of ["Centre the view", "Floor plan here", "2D plan on the screen", "Upload floor plan"])
+    for (const name of [
+      "Shower: off",
+      "Tap: off",
+      "Flush",
+      "Centre the view",
+      "Floor plan here",
+      "2D plan on the screen",
+      "Upload floor plan",
+    ])
       expect(screen.getByRole("button", { name })).toBeTruthy();
     expect($("footer").textContent).toBe("Feel the Design come to Life.");
   });
@@ -251,6 +261,20 @@ describe("phone page", () => {
       { type: "camera", yaw: 20, pitch: 30 },
       { type: "camera", yaw: 20, pitch: 30 },
     ]);
+  });
+
+  it("water: the shower, tap and flush pills ask the server and follow what it says", async () => {
+    const { socket, receive, sent } = await renderPhone();
+    act(() => socket().open());
+    fireEvent.click(screen.getByRole("button", { name: "Shower: off" }));
+    fireEvent.click(screen.getByRole("button", { name: "Flush" }));
+    expect(sent()).toEqual([{ type: "water", on: true }, { type: "flush" }]);
+    receive({ ...STATE, water: true, tap: true });
+    expect(screen.getByRole("button", { name: "Shower: on" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Tap: on" }));
+    expect(sent().slice(-1)).toEqual([{ type: "tap", on: false }]);
+    receive({ type: "water", on: false });
+    expect(screen.getByRole("button", { name: "Shower: off" }).getAttribute("aria-pressed")).toBe("false");
   });
 
   it("the TV's view: the button asks the server and follows what it says", async () => {

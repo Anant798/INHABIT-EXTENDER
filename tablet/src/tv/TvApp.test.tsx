@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CoreProvider } from "../core/context";
 import type { ServerMessage } from "../core/messages";
+import type { MakeWaterSounds, WaterSounds } from "../features/fixtures";
 import type { StartCamera } from "../features/headtrack";
 import { openCore, PLAN_JSON, CATALOGUE, stubFetch, stubPlanScript } from "../test/fakes";
 import { TvApp } from "./TvApp";
@@ -16,19 +17,32 @@ const STATE: ServerMessage = {
   layout: {},
   room: null,
   headtrack: false,
+  water: false,
+  tap: false,
 };
 
-function renderTv(startCamera?: StartCamera) {
+function renderTv(startCamera?: StartCamera, waterSounds?: MakeWaterSounds) {
   const core = openCore();
   const view = render(
     <CoreProvider connection={core.connection} store={core.store}>
-      <TvApp startCamera={startCamera} />
+      <TvApp startCamera={startCamera} waterSounds={waterSounds} />
     </CoreProvider>,
   );
   const receive = (msg: ServerMessage) => act(() => core.socket().receive(msg));
   const sent = () => core.socket().sent;
   const tv = () => view.container.querySelector(".tv")!;
   return { ...core, receive, sent, tv };
+}
+
+function fakeSounds() {
+  const calls: string[] = [];
+  const sounds: WaterSounds = {
+    shower: (on) => calls.push(`shower ${on}`),
+    showerHead: (h) => calls.push(`head ${h}`),
+    tap: (on) => calls.push(`tap ${on}`),
+    flush: () => calls.push("flush"),
+  };
+  return { sounds, calls };
 }
 
 let planScript: ReturnType<typeof stubPlanScript>;
@@ -41,7 +55,16 @@ describe("TV page", () => {
   it("shows the room with its buttons over it, and the intro on top", () => {
     const { tv } = renderTv();
     expect(tv().querySelector("iframe#room")?.getAttribute("src")).toMatch(/^\/stream\/\?ss=ws%3A%2F%2F/);
-    for (const name of ["Full screen", "2D Floor Plan", "Head tracking", "End session", "Skip"])
+    for (const name of [
+      "Full screen",
+      "2D Floor Plan",
+      "Head tracking",
+      "Shower",
+      "Tap",
+      "Flush",
+      "End session",
+      "Skip",
+    ])
       expect(screen.getByRole("button", { name })).toBeTruthy();
     expect([...tv().children].map((e) => e.id || e.className)).toEqual([
       "room",
@@ -49,6 +72,7 @@ describe("TV page", () => {
       "fullscreen",
       "viewToggle",
       "headTrack",
+      "waterBtns",
       "endSession",
       "plan",
       "confirmEnd",
@@ -212,6 +236,38 @@ describe("TV page", () => {
     receive({ type: "headtrack", on: false, error: "no face" });
     expect(stop).toHaveBeenCalledOnce();
     expect(screen.getByRole("button", { name: "Head tracking: no face" }).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("water: the buttons and W / T / L ask the server; the buttons follow what it says", () => {
+    const { receive, sent } = renderTv(undefined, () => fakeSounds().sounds);
+    receive(STATE);
+    fireEvent.click(screen.getByRole("button", { name: "Shower" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tap" }));
+    fireEvent.click(screen.getByRole("button", { name: "Flush" }));
+    expect(sent()).toEqual([{ type: "water", on: true }, { type: "tap", on: true }, { type: "flush" }]);
+    receive({ type: "water", on: true });
+    receive({ type: "tap", on: true });
+    expect(screen.getByRole("button", { name: "Shower on" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Tap on" }).getAttribute("aria-pressed")).toBe("true");
+    for (const key of ["w", "t", "l"]) fireEvent.keyDown(window, { key });
+    expect(sent().slice(3)).toEqual([{ type: "water", on: false }, { type: "tap", on: false }, { type: "flush" }]);
+  });
+
+  it("water sounds: made only when something is heard; follow the shower, the tap, each flush and the head", () => {
+    const fake = fakeSounds();
+    const make = vi.fn<MakeWaterSounds>(() => fake.sounds);
+    const { receive } = renderTv(undefined, make);
+    receive({ ...STATE, state: { showerhead: "C" } });
+    expect(make).not.toHaveBeenCalled(); // all off: no sound made
+    receive({ type: "water", on: true });
+    expect(make.mock.calls).toEqual([["C"]]);
+    receive({ type: "set", category: "showerhead", value: "B" });
+    receive({ type: "tap", on: true });
+    receive({ type: "flush" });
+    receive({ type: "flush" });
+    receive({ type: "water", on: false });
+    expect(fake.calls).toEqual(["shower true", "head B", "tap true", "flush", "flush", "shower false"]);
+    expect(make).toHaveBeenCalledOnce();
   });
 
   it("head tracking: a camera that isn't allowed says so, and nothing is sent", async () => {

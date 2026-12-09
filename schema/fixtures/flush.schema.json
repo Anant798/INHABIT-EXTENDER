@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fixtures/flush.schema.json",
+  "title": "FlushMessage",
+  "description": "Both ways. Flush the commode: a moment, not a state. From a client: flush; from the server, to every client, as it came. The commodes' lids are closed, so it is only heard: the TV page plays its sound (Unreal shows nothing). Extra fields from a client are ignored, and not passed on.",
+  "type": "object",
+  "properties": {
+    "type": { "const": "flush" }
+  },
+  "required": ["type"]
+}

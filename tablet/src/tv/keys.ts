@@ -1,5 +1,6 @@
 // The TV page's keys, in the order they win: typing in the upload card is left alone; while the end-session
-// question is open only Esc (closes it) counts; F full screen, P plan or 3D, H head tracking (3D only); on the plan
+// question is open only Esc (closes it) counts; F full screen, P plan or 3D; in 3D only, H head tracking, W the shower,
+// T the basin tap, L a flush; on the plan
 // the arrows nudge the selected item 50 mm (Shift: 500), R turns it, Esc deselects, Ctrl+Z / Ctrl+Y undo and redo;
 // in 3D the arrows look around and Home re-centres.
 import type { ViewMode } from "../core/messages";
@@ -21,6 +22,9 @@ export interface TvKeyActions {
   toggleFullscreen(): void;
   toggleView(): void;
   toggleHead(): void;
+  toggleShower(): void;
+  toggleTap(): void;
+  flush(): void;
   mode: ViewMode;
   plan: PlanController | null;
   move(dYaw: number, dPitch: number): void;
@@ -49,6 +53,21 @@ export function onTvKey(e: TvKey, a: TvKeyActions): void {
   if (k === "h" && a.mode !== "plan") {
     e.preventDefault();
     a.toggleHead();
+    return;
+  }
+  if (k === "w" && a.mode !== "plan") {
+    e.preventDefault();
+    a.toggleShower();
+    return;
+  }
+  if (k === "t" && a.mode !== "plan") {
+    e.preventDefault();
+    a.toggleTap();
+    return;
+  }
+  if (k === "l" && a.mode !== "plan") {
+    e.preventDefault();
+    a.flush();
     return;
   }
   if (a.mode === "plan") {

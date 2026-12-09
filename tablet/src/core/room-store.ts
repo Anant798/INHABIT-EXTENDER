@@ -1,6 +1,6 @@
 // What a page knows about the room, kept from the server's messages (and a few local changes, made as the
-// same messages): the choices, the plan's moves and room size, the view, the camera's angles, head tracking, and
-// a count of ended sessions. reduce() is pure; RoomStore holds the current state for React.
+// same messages): the choices, the plan's moves and room size, the view, the camera's angles, head tracking, the
+// running water (shower, tap, a count of flushes) and a count of ended sessions. reduce() is pure; RoomStore holds the current state for React.
 import type { Choices, Layout, RoomSize, ServerMessage, ViewMode } from "./messages";
 
 export interface RoomState {
@@ -18,6 +18,11 @@ export interface RoomState {
   camera: { yaw: number; pitch: number };
   /** seq counts every headtrack message: each one that says off stops this screen's camera. */
   headtrack: { on: boolean; error?: string; seq: number };
+  /** The shower and the basin tap running. */
+  water: boolean;
+  tap: boolean;
+  /** Counts flushes: each one is heard once, on the TV page. */
+  flushSeq: number;
   /** Counts session-ended messages; each shows the thank-you card. */
   endedSeq: number;
 }
@@ -31,6 +36,9 @@ export const INITIAL_STATE: RoomState = {
   viewSeq: 0,
   camera: { yaw: 0, pitch: 0 },
   headtrack: { on: false, seq: 0 },
+  water: false,
+  tap: false,
+  flushSeq: 0,
   endedSeq: 0,
 };
 
@@ -47,6 +55,8 @@ export function reduce(s: RoomState, msg: ServerMessage): RoomState {
         viewSeq: s.viewSeq + 1,
         camera: msg.camera ? { yaw: msg.camera.yaw, pitch: msg.camera.pitch } : s.camera,
         headtrack: { on: !!msg.headtrack, seq: s.headtrack.seq + 1 },
+        water: !!msg.water, // a server from before the water sends neither: off
+        tap: !!msg.tap,
       };
     case "camera":
       return { ...s, camera: { yaw: msg.yaw ?? s.camera.yaw, pitch: msg.pitch ?? s.camera.pitch } };
@@ -60,6 +70,12 @@ export function reduce(s: RoomState, msg: ServerMessage): RoomState {
       return { ...s, room: msg.room ?? null };
     case "headtrack":
       return { ...s, headtrack: { on: !!msg.on, error: msg.error, seq: s.headtrack.seq + 1 } };
+    case "water":
+      return { ...s, water: msg.on };
+    case "tap":
+      return { ...s, tap: msg.on };
+    case "flush":
+      return { ...s, flushSeq: s.flushSeq + 1 };
     case "session-ended":
       return { ...s, endedSeq: s.endedSeq + 1 };
     case "voice":

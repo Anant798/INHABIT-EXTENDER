@@ -237,6 +237,47 @@ body {
 .tv.planview #headTrack {
   display: none;
 }
+/* Water: shower, basin tap, flush. Left of head tracking; gold while running. 3D view only. */
+#waterBtns {
+  position: fixed;
+  top: 20px;
+  right: 560px;
+  z-index: 5;
+  display: flex;
+  gap: 8px;
+}
+#waterBtns button {
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 999px;
+  font:
+    15px Inter,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  letter-spacing: 0.06em;
+  background: rgba(43, 41, 39, 0.6);
+  color: #f7f4ef;
+  cursor: pointer;
+  transition: opacity 0.4s;
+}
+#waterBtns button:hover {
+  background: rgba(43, 41, 39, 0.85);
+}
+#waterBtns button[aria-pressed="true"] {
+  background: #b08d57;
+  color: #2b2927;
+}
+#waterBtns button:focus-visible {
+  outline: 3px solid #b08d57;
+  outline-offset: 2px;
+}
+.tv.idle #waterBtns button:not(:focus-visible):not([aria-pressed="true"]) {
+  opacity: 0;
+}
+.tv.planview #waterBtns {
+  display: none;
+}
 .tv.planview #lookpad {
   display: none;
 }

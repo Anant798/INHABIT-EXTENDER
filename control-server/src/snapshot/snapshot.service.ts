@@ -1,5 +1,5 @@
 // The state message a screen gets once, when it connects: one message put together from each feature's part
-// (the room's choices, the view, the layout, head tracking), in the order it always had. The parts are passed
+// (the room's choices, the view, the layout, head tracking, the running water), in the order it always had. The parts are passed
 // in as functions (app.ts gives each feature's state()), so this folder needs none of those features.
 import type { StateMessage } from "../generated/snapshot/state";
 
@@ -10,6 +10,7 @@ export interface SnapshotSources {
   view(): Pick<Parts, "camera" | "view">;
   layout(): Pick<Parts, "layout" | "room" | "moves">;
   headtrack(): Pick<Parts, "headtrack">;
+  fixtures(): Pick<Parts, "water" | "tap">;
 }
 
 export class SnapshotService {
@@ -27,6 +28,7 @@ export class SnapshotService {
       layout: plan.layout,
       room: plan.room,
       headtrack: this.sources.headtrack().headtrack,
+      ...this.sources.fixtures(),
       ...(plan.moves ? { moves: plan.moves } : {}),
     };
   }

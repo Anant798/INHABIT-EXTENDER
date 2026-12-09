@@ -16,6 +16,9 @@ function setup(over: Partial<Pick<TvKeyActions, "uploadOpen" | "confirming" | "m
     toggleFullscreen: vi.fn(),
     toggleView: vi.fn(),
     toggleHead: vi.fn(),
+    toggleShower: vi.fn(),
+    toggleTap: vi.fn(),
+    flush: vi.fn(),
     move: vi.fn(),
     home: vi.fn(),
   };
@@ -28,10 +31,12 @@ function key(k: string, mods: Partial<Omit<TvKey, "preventDefault">> = {}) {
 }
 
 describe("onTvKey", () => {
-  it("in 3D: F, P, H, the arrows and Home", () => {
+  it("in 3D: F, P, H, W, T, L, the arrows and Home", () => {
     const m = setup();
     for (const k of ["f", "F", "p", "P", "h", "H"]) onTvKey(key(k), m.a);
     expect([m.toggleFullscreen, m.toggleView, m.toggleHead].map((f) => f.mock.calls.length)).toEqual([2, 2, 2]);
+    for (const k of ["w", "W", "t", "T", "l", "L"]) onTvKey(key(k), m.a);
+    expect([m.toggleShower, m.toggleTap, m.flush].map((f) => f.mock.calls.length)).toEqual([2, 2, 2]);
     const left = key("ArrowLeft");
     onTvKey(left, m.a);
     onTvKey(key("ArrowUp"), m.a);
@@ -47,7 +52,7 @@ describe("onTvKey", () => {
     expect(m.move).toHaveBeenCalledTimes(2);
   });
 
-  it("on the plan: nudges (Shift: 500 mm), turns, deselects, undo and redo; no look-around or H", () => {
+  it("on the plan: nudges (Shift: 500 mm), turns, deselects, undo and redo; no look-around, H or water", () => {
     const m = setup({ mode: "plan" });
     onTvKey(key("ArrowLeft"), m.a);
     onTvKey(key("ArrowUp", { shiftKey: true }), m.a);
@@ -62,12 +67,14 @@ describe("onTvKey", () => {
     onTvKey(key("y", { ctrlKey: true }), m.a);
     onTvKey(key("r", { ctrlKey: true }), m.a);
     onTvKey(key("h"), m.a);
+    for (const k of ["w", "t", "l"]) onTvKey(key(k), m.a);
     onTvKey(key("Home"), m.a);
     expect(m.plan.rotate).toHaveBeenCalledOnce();
     expect(m.plan.deselect).toHaveBeenCalledOnce();
     expect(m.plan.undo).toHaveBeenCalledOnce();
     expect(m.plan.redo).toHaveBeenCalledTimes(2);
     expect([m.toggleHead, m.move, m.home].map((f) => f.mock.calls.length)).toEqual([0, 0, 0]);
+    expect([m.toggleShower, m.toggleTap, m.flush].map((f) => f.mock.calls.length)).toEqual([0, 0, 0]);
   });
 
   it("on the plan, the arrows do nothing with nothing selected", () => {

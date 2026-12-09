@@ -10,6 +10,9 @@ import type { LayoutMessage } from "@schema/layout/layout";
 import type { RoomMessage } from "@schema/layout/room";
 import type { HeadtrackMessage } from "@schema/headtrack/headtrack";
 import type { VoiceMessage } from "@schema/voice/voice";
+import type { WaterMessage } from "@schema/fixtures/water";
+import type { TapMessage } from "@schema/fixtures/tap";
+import type { FlushMessage } from "@schema/fixtures/flush";
 
 export type { Choices, Layout, RoomSize } from "@schema/snapshot/state";
 export type { Catalogue, CatalogueOption } from "@schema/catalogue/catalogue";
@@ -27,6 +30,9 @@ export type ServerMessage =
   | RoomMessage
   | HeadtrackMessage
   | VoiceMessage
+  | WaterMessage
+  | TapMessage
+  | FlushMessage
   | SessionEndedMessage;
 
 /** What the pages send. */
@@ -37,6 +43,9 @@ export type ClientMessage =
   | LayoutMessage
   | RoomMessage
   | { type: "headtrack"; on: boolean }
+  | WaterMessage
+  | TapMessage
+  | FlushMessage
   | EndSessionMessage;
 
 const TYPES: ReadonlySet<string> = new Set<ServerMessage["type"]>([
@@ -48,6 +57,9 @@ const TYPES: ReadonlySet<string> = new Set<ServerMessage["type"]>([
   "room",
   "headtrack",
   "voice",
+  "water",
+  "tap",
+  "flush",
   "session-ended",
 ]);
 
