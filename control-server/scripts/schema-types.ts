@@ -14,7 +14,9 @@ async function main() {
   for (const rel of (fs.readdirSync(SCHEMA_DIR, { recursive: true }) as string[]).sort()) {
     if (!rel.endsWith(".schema.json")) continue;
     const schemaPath = rel.split(path.sep).join("/");
-    const schema = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, rel), "utf8"));
+    const schema = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, rel), "utf8")) as Parameters<typeof compile>[0] & {
+      title: string;
+    };
     const ts = await compile(schema, schema.title, {
       cwd: path.join(SCHEMA_DIR, path.dirname(rel)), // a $ref to another file is relative to this one, as Ajv reads it from $id
       bannerComment: `// Generated from schema/${schemaPath} by \`npm run schema:types\`. Don't edit: change the schema and regenerate.`,

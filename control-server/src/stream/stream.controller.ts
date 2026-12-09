@@ -13,7 +13,7 @@ export const NOT_STREAMING = "The 3D room isn't streaming yet.";
 export function streamController(upstream: StreamUpstream) {
   return {
     // The stream server's answer as it is (status, headers, body); 502 when it isn't running.
-    get(req: Request, res: Response): void {
+    get: (req: Request, res: Response): void => {
       upstream.get(
         req.originalUrl,
         req.headers,
@@ -29,7 +29,7 @@ export function streamController(upstream: StreamUpstream) {
 
     // The WebSocket upgrade is passed on whole; from then on both sides just pass bytes. Either side failing
     // closes both.
-    onUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
+    onUpgrade: (req: IncomingMessage, socket: Duplex, head: Buffer): void => {
       const up = upstream.connect(req.rawHeaders, head, () => socket.pipe(up).pipe(socket));
       const close = () => {
         up.destroy();

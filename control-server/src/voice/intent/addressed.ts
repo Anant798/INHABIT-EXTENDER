@@ -76,7 +76,7 @@ const MAX_REQUEST_WORDS = 14;
 export function mentionsSomething(norm: string, ws: string[]): boolean {
   if (ALL.some((c) => ws.some((w) => CATEGORY_WORDS[c].includes(w)))) return true;
   if (Object.values(VALUE_WORDS).some((list) => hasPhrase(norm, list))) return true;
-  return Object.values(OPTION_WORDS).some((byValue) => Object.values(byValue!).some((list) => hasPhrase(norm, list)));
+  return Object.values(OPTION_WORDS).some((byValue) => Object.values(byValue).some((list) => hasPhrase(norm, list)));
 }
 
 export function addressed(text: string, pending: Pending): boolean {

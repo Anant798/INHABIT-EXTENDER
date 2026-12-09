@@ -203,6 +203,7 @@ test("3D view spot: the camera moves on the plan as layout.camera, stays inside 
 
 test("a room from an uploaded plan: walls, floor and ceiling fit the new size; fittings keep to their walls; the door goes where the plan has it", () => {
   const plan = JSON.parse(fs.readFileSync(path.join(ASSETS, "plan.json"), "utf8"));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- plan.js is untyped JavaScript; the test reads its result freely
   const R = (P as unknown as { resize(p: unknown, s: object): any }).resize(plan, { w: 3600, d: 2400, h: 3000 });
   assert.deepEqual([R.room.w, R.room.d, R.room.ceiling], [3600, 2400, 3000]);
   const SX = 3600 - plan.room.w,

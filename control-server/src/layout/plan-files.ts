@@ -26,10 +26,10 @@ export function planFiles(assetsDir: string): PlanSource {
       vm.runInNewContext(fs.readFileSync(path.join(assetsDir, "plan.js"), "utf8"), sandbox);
       code = sandbox.window.InhabitPlan ?? null;
     }
-    const plan = JSON.parse(fs.readFileSync(path.join(assetsDir, "plan.json"), "utf8")); // re-read: a new export shows at once
+    const plan = JSON.parse(fs.readFileSync(path.join(assetsDir, "plan.json"), "utf8")) as Record<string, unknown>; // re-read: a new export shows at once
     // The 3D room's lights go with a resized room.
     try {
-      plan.lights = JSON.parse(fs.readFileSync(path.join(assetsDir, "lights.json"), "utf8"));
+      plan.lights = JSON.parse(fs.readFileSync(path.join(assetsDir, "lights.json"), "utf8")) as unknown;
     } catch {
       /* none: lights stay */
     }

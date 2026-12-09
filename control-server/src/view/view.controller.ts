@@ -15,22 +15,22 @@ export function viewController(session: ViewSession, hub: Pick<WsHub, "broadcast
 
   return {
     /** The view's part of the state a screen gets when it connects. */
-    state(): { camera: CameraAngles; view: ViewMode } {
+    state: (): { camera: CameraAngles; view: ViewMode } => {
       return { camera: session.camera(), view: session.mode() };
     },
 
     // Messages, already checked against their schemas by the hub.
-    onCamera(_ws: WebSocket, msg: CameraMessage): void {
+    onCamera: (_ws: WebSocket, msg: CameraMessage): void => {
       session.look({ yaw: msg.yaw, pitch: msg.pitch });
       tellCamera();
     },
-    onView(_ws: WebSocket, msg: ViewMessage): void {
+    onView: (_ws: WebSocket, msg: ViewMessage): void => {
       session.show(msg.mode);
       tellView();
     },
 
     // Room event: the visitor's session ended.
-    onSessionEnded(): void {
+    onSessionEnded: (): void => {
       session.reset();
       tellCamera();
       tellView();

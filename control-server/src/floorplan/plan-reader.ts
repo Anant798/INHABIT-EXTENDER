@@ -21,7 +21,7 @@ export function planReader(python: string, toolsDir: string): ReadPlan {
         { timeout: 120_000, maxBuffer: 20 * 1024 * 1024, windowsHide: true },
         (err, stdout) => {
           try {
-            resolve(JSON.parse(stdout.trim().split("\n").pop() || ""));
+            resolve(JSON.parse(stdout.trim().split("\n").pop() || "") as PlanReading); // passed on unchecked, as before
           } catch {
             resolve({
               error: err

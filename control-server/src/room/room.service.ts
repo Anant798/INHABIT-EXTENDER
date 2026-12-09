@@ -11,7 +11,7 @@ import { pairing, type Choice } from "./pairing";
 // their names (for the pairing note). app.ts passes the loaded catalogue's.
 export interface CatalogueView {
   options: Record<Category, readonly string[]>;
-  name(category: Category, value: string): string;
+  name: (category: Category, value: string) => string;
 }
 
 export const MAX_HISTORY = 100; // a long demo can't grow this forever

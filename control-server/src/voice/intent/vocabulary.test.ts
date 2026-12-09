@@ -27,14 +27,14 @@ test("every colour or mood word names an option the catalogue has", () => {
 
 test("every model word names an option of its own item", () => {
   for (const [category, byValue] of Object.entries(OPTION_WORDS))
-    for (const value of Object.keys(byValue!))
+    for (const value of Object.keys(byValue))
       assert.ok(OPTIONS[category as Category].includes(value), `${category} ${value}`);
 });
 
 test("finishes: each piece's finish is a finish; only items with models are 'option b' items", () => {
   for (const [piece, finish] of Object.entries(FINISH_OF)) {
     assert.equal(isFinish(piece as Category), false, piece);
-    assert.equal(isFinish(finish!), true, finish);
+    assert.equal(isFinish(finish), true, finish);
   }
   assert.deepEqual(
     ITEMS,

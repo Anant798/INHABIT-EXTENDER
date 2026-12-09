@@ -14,23 +14,23 @@ export function headtrackController(tracker: HeadTracker<WebSocket>, hub: Pick<W
 
   return {
     /** Head tracking's part of the state a screen gets when it connects. */
-    state(): { headtrack: boolean } {
+    state: (): { headtrack: boolean } => {
       return { headtrack: tracker.isOn() };
     },
 
     // Messages, already checked against their schemas by the hub.
-    onHeadtrack(ws: WebSocket, msg: HeadtrackMessage): void {
+    onHeadtrack: (ws: WebSocket, msg: HeadtrackMessage): void => {
       tell(tracker.turn(msg.on, ws));
     },
-    onFrame(ws: WebSocket, jpeg: Buffer): void {
+    onFrame: (ws: WebSocket, jpeg: Buffer): void => {
       tracker.frame(ws, jpeg);
     },
-    onClose(ws: WebSocket): void {
+    onClose: (ws: WebSocket): void => {
       tell(tracker.left(ws));
     },
 
     // Room event: the visitor's session ended.
-    onSessionEnded(): void {
+    onSessionEnded: (): void => {
       tell(tracker.turn(false));
     },
   };

@@ -7,12 +7,12 @@ import { splitLines } from "./tracker-lines";
 
 export interface TrackerEvents {
   /** One whole line the tracker printed. */
-  line(text: string): void;
+  line: (text: string) => void;
   /** Its stdin can take frames again. */
-  drain(): void;
-  exit(): void;
+  drain: () => void;
+  exit: () => void;
   /** It couldn't be started. */
-  error(err: Error): void;
+  error: (err: Error) => void;
 }
 
 export interface Tracker {

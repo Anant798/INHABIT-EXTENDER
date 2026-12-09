@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { handle, addressed, Pending } from "./intent";
+import { handle, addressed, type Pending } from "./intent";
 
 const none: Pending = null;
 

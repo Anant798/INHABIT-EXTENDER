@@ -15,7 +15,7 @@ export const MAX_TEXT = 500; // characters of a text request used; a spoken sent
 export function voiceController(service: VoiceService, hub: Pick<WsHub, "broadcast">) {
   return {
     // The body was checked by the route: audio (a Buffer, not empty) or a text request.
-    async post(req: Request, res: Response): Promise<void> {
+    post: async (req: Request, res: Response): Promise<void> => {
       const body = req.body as Buffer | VoiceRequest;
       let session = String(req.headers["x-session"] || "showroom");
       const ambient = req.headers["x-listen"] === "ambient"; // always-on mic: only requests to the system act
@@ -34,7 +34,7 @@ export function voiceController(service: VoiceService, hub: Pick<WsHub, "broadca
     },
 
     // Room events.
-    onSessionEnded(): void {
+    onSessionEnded: (): void => {
       service.forget();
     },
   };

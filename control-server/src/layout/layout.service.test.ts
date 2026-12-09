@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import type { Layout } from "../generated/layout/layout";
 import type { RoomSize } from "../generated/layout/room";
 import { LayoutSession } from "./layout.service";
 import type { PlanCode, PlanSource } from "./plan-files";
@@ -34,7 +33,7 @@ function session(source: PlanSource = resizing) {
 test("layout session: starts with nothing moved and no moves needed; a layout is kept rounded", () => {
   const { s } = session();
   assert.deepEqual([s.layout(), s.room(), s.anyMoves()], [{}, null, false]);
-  assert.deepEqual(s.setLayout({ commode: { dx: 300.4, dy: 0, r: 0 } } as Layout), { commode: { dx: 300, dy: 0 } });
+  assert.deepEqual(s.setLayout({ commode: { dx: 300.4, dy: 0, r: 0 } }), { commode: { dx: 300, dy: 0 } });
   assert.deepEqual(s.layout(), { commode: { dx: 300, dy: 0 } });
   assert.equal(s.anyMoves(), true);
 });

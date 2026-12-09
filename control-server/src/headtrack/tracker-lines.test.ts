@@ -18,16 +18,16 @@ test("tracker lines: whole lines go out, a partial one waits for the next chunk"
 test("tracker lines: a position or a lost face is a head message; an error turns tracking off", () => {
   const head = trackerLine('{"x": 1.5, "y": -0.2, "z": 0}');
   assert.deepEqual(head, { message: { type: "head", x: 1.5, y: -0.2, z: 0 } });
-  validate("headtrack/head.schema.json", head!.message, "a head message");
+  validate("headtrack/head.schema.json", head.message, "a head message");
   const lost = trackerLine('{"lost": true}');
   assert.deepEqual(lost, { message: { type: "head", lost: true } });
-  validate("headtrack/head.schema.json", lost!.message, "a lost message");
+  validate("headtrack/head.schema.json", lost.message, "a lost message");
   const failed = trackerLine('{"error": "no camera model"}');
   assert.deepEqual(failed, {
     message: { type: "headtrack", on: false, error: "no camera model" },
     error: "no camera model",
   });
-  validate("headtrack/headtrack.schema.json", failed!.message, "a headtrack message");
+  validate("headtrack/headtrack.schema.json", failed.message, "a headtrack message");
 });
 
 test("tracker lines: junk, a partial line and null are skipped", () => {

@@ -25,7 +25,10 @@ export function readSchemas(dir = SCHEMA_DIR): Array<[string, Record<string, unk
   const out: Array<[string, Record<string, unknown>]> = [];
   for (const rel of (fs.readdirSync(dir, { recursive: true }) as string[]).sort()) {
     if (!rel.endsWith(".schema.json")) continue;
-    out.push([rel.split(path.sep).join("/"), JSON.parse(fs.readFileSync(path.join(dir, rel), "utf8"))]);
+    out.push([
+      rel.split(path.sep).join("/"),
+      JSON.parse(fs.readFileSync(path.join(dir, rel), "utf8")) as Record<string, unknown>,
+    ]);
   }
   return out;
 }

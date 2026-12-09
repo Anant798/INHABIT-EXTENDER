@@ -17,7 +17,7 @@ export type UpgradeHandler = (req: IncomingMessage, socket: Duplex, head: Buffer
 
 export interface WsHub {
   /** Sends a message to every open connection. */
-  broadcast(payload: unknown): void;
+  broadcast: (payload: unknown) => void;
   /** Sends a message to one connection (a reply or an error). */
   send(ws: WebSocket, payload: unknown): void;
   /** A feature takes every message of this type. One feature per type. */
@@ -70,7 +70,7 @@ export function createWsHub(): WsHub {
     }
     let msg: unknown;
     try {
-      msg = JSON.parse(raw.toString());
+      msg = JSON.parse((raw as Buffer).toString()); // text frames arrive as one Buffer (binaryType "nodebuffer")
     } catch {
       return send(ws, { type: "error", reason: "bad_json" } satisfies WsError);
     }

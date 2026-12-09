@@ -10,7 +10,7 @@ export type FloorplanController = ReturnType<typeof floorplanController>;
 export function floorplanController(service: FloorplanService) {
   return {
     // The route has checked the type and read the body (a Buffer).
-    async post(req: Request, res: Response): Promise<void> {
+    post: async (req: Request, res: Response): Promise<void> => {
       const out = await service.readPlan(req.body as Buffer, planExtension(req.headers["content-type"])!);
       sendJson(res, isUnread(out) ? 422 : 200, out);
     },

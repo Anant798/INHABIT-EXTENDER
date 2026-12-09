@@ -9,7 +9,7 @@ import {
   UnsupportedType,
   Unprocessable,
   ServiceUnavailable,
-  HttpError,
+  type HttpError,
   errorBody,
   errorHandler,
   oldReply,

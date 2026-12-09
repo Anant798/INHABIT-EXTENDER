@@ -4,7 +4,7 @@ import type { HealthService } from "./health.service";
 
 export function healthController(service: HealthService) {
   return {
-    get(_req: Request, res: Response): void {
+    get: (_req: Request, res: Response): void => {
       sendJson(res, 200, service.check());
     },
   };
