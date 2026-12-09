@@ -2,14 +2,19 @@
 // HTTP; the WebSocket hub shares its server and port. Migrated features are mounted first; everything not yet
 // migrated still goes to the old handler in server.ts, mounted behind them (the strangler pattern).
 import * as http from "http";
+import * as os from "os";
 import * as path from "path";
+import { randomUUID } from "crypto";
 import express from "express";
+import { config } from "./core/config";
 import { componentLogger } from "./core/logger";
 import { errorHandler } from "./core/errors";
 import { notFound } from "./core/http";
 import { createEventBus } from "./core/events";
 import { createWsHub } from "./core/ws-hub";
 import { CATALOGUE, OPTIONS, catalogueRouter, optionName } from "./catalogue";
+import { FloorplanService, floorplanController, floorplanRouter, planReader } from "./floorplan";
+import { HeadTracker, headtrackController, headtrackRoutes, launchTracker } from "./headtrack";
 import { appVersion, createHealthService, healthRouter } from "./health";
 import { LayoutSession, layoutController, layoutRoutes, planFiles } from "./layout";
 import { RoomSession, roomController, roomRouter, type RoomEvents } from "./room";
@@ -45,16 +50,24 @@ export function createServer(): http.Server {
   const voice = voiceController(new VoiceService(room, speech, Date.now, voiceLog), hub);
   app.use(voiceRouter(voice, voiceLog));
 
+  // Head tracking and the floor plan reader: Python tools (tools/headtrack/, tools/floorplan/).
+  const headtrackLog = componentLogger("headtrack");
+  const headtrack = headtrackController(
+    new HeadTracker(launchTracker(config.python, config.toolsDir), hub.broadcast, headtrackLog), hub);
+  headtrackRoutes(headtrack, hub);
+  const floorplanLog = componentLogger("floorplan");
+  const floorplan = floorplanController(new FloorplanService(planReader(config.python, config.toolsDir), os.tmpdir(), randomUUID));
+  app.use(floorplanRouter(floorplan, floorplanLog));
+
   // Listeners run in this order, and so do their messages: on end-session voice forgets its questions (it sends
-  // nothing), then headtrack (server.ts, which subscribes when it is created), camera and view, then layout, room
-  // and moves; session-ended comes last (room/).
+  // nothing), then headtrack, camera and view, then layout, room and moves; session-ended comes last (room/).
   roomEvents.on("session-ended", voice.onSessionEnded);
-  // The old handler, until it is empty (phase 8).
-  const legacy = createLegacy(hub, room, roomEvents, view, layout);
+  roomEvents.on("session-ended", headtrack.onSessionEnded);
   roomEvents.on("session-ended", view.onSessionEnded);
   roomEvents.on("session-ended", layout.onSessionEnded);
   roomEvents.on("changed", layout.onChanged);
-  app.use(legacy);
+  // The old handler, until it is empty (phase 8).
+  app.use(createLegacy(hub, room, view, layout, headtrack));
   app.use(notFound);
   app.use(errorHandler(componentLogger("http")));
 

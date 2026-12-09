@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "floorplan/plan.schema.json",
+  "title": "FloorPlan",
+  "description": "The 200 reply of POST /floorplan: the room's inside size and its door, read from the uploaded drawing by tools/floorplan/read_plan.py and passed on as it printed it. The page lets the visitor check it, then sends a room message (layout/).",
+  "type": "object",
+  "properties": {
+    "w": { "type": "number", "description": "Inside width, mm (rounded to 10)." },
+    "d": { "type": "number", "description": "Inside depth, mm (rounded to 10)." },
+    "door": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "properties": {
+            "wall": { "enum": ["S", "N", "W", "E"] },
+            "at": { "type": "number", "description": "mm from the wall's west / south end to the door's middle." },
+            "width": { "type": "number", "description": "mm." }
+          },
+          "required": ["wall", "at", "width"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "scale": { "type": "string", "description": "How millimetres were worked out, in words." },
+    "preview": { "type": "string", "description": "The drawing with the model's labels over it: a data:image/jpeg;base64 URL." }
+  },
+  "required": ["w", "d", "door", "scale", "preview"],
+  "additionalProperties": false
+}
