@@ -181,7 +181,7 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 | 1 | Docs: mockups, overview | `main` | Done (2026-12-09) |
 | 2 | Voice input | `feat/voice-input` | Done (2026-12-09, PR #18) |
 | 3 | Water, tap, flush | `feat/water` | Done (2026-12-10, PR #19 merged) |
-| 4 | Link drop, 30 fps | `fix/stream-link-drop` | Done (2026-12-10, PR pending) |
+| 4 | Link drop, 30 fps | `fix/stream-link-drop` | Done (2026-12-10, PR #20) |
 | 5 | Shower angle | `feat/shower-angle` | Not started |
 | 6 | Commodes D and E | `feat/commodes-d-e` | Not started |
 | 7 | Lighting schedule | `feat/lighting-schedule` | Not started |
@@ -225,7 +225,7 @@ end-session turns both off. **Not checked:** the sounds (nothing to listen with 
 game (`make-package.ps1`) and the Pixel Streaming picture.
 Next: phase 4, `fix/stream-link-drop`.
 
-Phase 4 done (2026-12-10, `fix/stream-link-drop`): both start scripts ask Unreal for AV1 (`start-demo.ps1 -Codec
+Phase 4 done (2026-12-10, `fix/stream-link-drop`, PR #20, not merged): both start scripts ask Unreal for AV1 (`start-demo.ps1 -Codec
 AV1|H264|VP8`, default AV1); `package/start-inhabit.ps1` has his watchdog (room closed, or no streamer link for
 20 s: restart, `logs\watchdog.log`); the TV reloads the player after 30 s with no new frame
 (`features/stream`: `watchStall`); the C++ client caps the room at 30 fps (`CommandBusFrameRate`, `-InhabitFps=N`).
