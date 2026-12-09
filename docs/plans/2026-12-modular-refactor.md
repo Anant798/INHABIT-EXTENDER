@@ -113,6 +113,7 @@
 | 2026-12-09 | Equivalence checked by running the phase 5 build's `intent.js` and the new one on a generated corpus (35,891 sentences × 6 open questions × 3 room states: 861,472 comparisons, 0 differences). The script isn't kept in the repo | A one-off proof for a pure move; the unit tests stay |
 
 | 2026-12-09 | Phase 7 branches from `main` (phases 4–6 merged) | — |
+| 2026-12-09 | A head tracker that can't start counts as stopped (`HeadTracker.stopped()`, shared with exit): the screens get `head` 0,0,0 and `headtrack` off, as when it exits | Owner's go-ahead after phase 7; before, tracking stayed "on" until a restart |
 | 2026-12-09 | `headtrack/` = `tracker-lines.ts` (pure: `encodeFrame`, `splitLines`, `trackerLine`, `MAX_FRAME`), `tracker-process.ts` (`launchTracker(python, toolsDir)`: spawns `head_track.py`, splits its stdout into lines), `headtrack.service.ts` (`HeadTracker<Owner>`: one process, the camera owner, the busy flag; `turn`, `frame`, `left`, `isOn`), controller (`state`, `onHeadtrack`, `onFrame`, `onClose`, `onSessionEnded`), `headtrack.routes.ts` (`headtrack` on the hub with its schema, binary frames, close), `index.ts` | Layers as rules §4.1. The owner is a type parameter so the service never sees a socket; the process is injected (`LaunchTracker`) so it is tested without Python. What the tracker reports on its own (positions, stopping) goes to a `tell` function passed in (`hub.broadcast` in `app.ts`); what a command answers is returned to the controller |
 | 2026-12-09 | `floorplan/` = `plan-types.ts` (pure: `planExtension`), `plan-reader.ts` (`planReader(python, toolsDir)`: `read_plan.py` with `execFile`, never rejects), `floorplan.service.ts` (`FloorplanService`: temp file, read, remove; reader, temp folder and ids passed in), controller, `floorplan.routes.ts` (`floorplanRouter`: type check → `rawBody` → controller; its own `errorHandler`), `index.ts` | As the phase 5 note planned; the 415 still comes before the body is read |
 | 2026-12-09 | Schemas: `headtrack/headtrack` is "both ways", `additionalProperties` open, `error` only from the server; `headtrack/head` (server-only, closed, `{x,y,z}` or `{lost:true}`), `floorplan/plan` (the 200 reply, closed) and `floorplan/error` (closed) describe what the Python tools print. The server passes the tools' output on unchecked, as before; tests validate stand-in output against them | Checking the tools' output at run time would change replies; the schemas document the contract for the pages and Unreal |
@@ -380,7 +381,7 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 **Phase 7 not verified:**
 - The real tracker and plan reader (no Python with OpenCV / torch on this PC), and the demo smoke test with Unreal, a phone and the TV's camera.
 
-**Finding (not from this phase, unchanged):** when the tracker's Python can't be started (e.g. `tools/bin/python` missing), Node reports only `error`, never `exit`, so head tracking stays "on" for good: every screen is told `on: true` and a late screen's `state` says `headtrack: true`, until the server restarts. Fixing it (treat a start error like an exit) changes what the TV shows, so it needs the owner's go-ahead: a one-line change in `HeadTracker`, with a test.
+**Finding (not from this phase):** when the tracker's Python can't be started (e.g. `tools/bin/python` missing), Node reports only `error`, never `exit`, so head tracking stayed "on" for good, until the server restarted. **Fixed** after phase 7 with the owner's go-ahead (`fix/headtrack-start-error`): a start error now counts as the tracker stopping, so every screen gets `head` 0,0,0 and `headtrack` off right after the `on`, and the button can be pressed again. 192 tests pass; checked on a running server with a Python that doesn't exist, and the normal path gave the same 80 lines as phase 7's check.
 
 **Notes for phase 8 (`pages/`, `stream/`):**
 - What's left in `server.ts`: the two pages, `serveAsset` (flat folder, extension allow-list, `Range`), `proxyStream`, `proxyStreamSocket` (already given to `hub.upgrade` in `app.ts`) and the connect-time `state` (room, view, layout and headtrack parts). Decide where that message lives (e.g. `app.ts` or a small `session/` feature merging the parts).
@@ -388,4 +389,6 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 - `app.ts` and `server.ts` each hold the `tablet/assets` path; `pages/` should take it from `app.ts`.
 - Split `test.ts` by feature (the plan's phase 8 row).
 
-**Next:** phase 8, `refactor/pages-stream`, in a new chat. Phase 7 awaits review.
+**Phase 7 merged** into `main` (PR #9).
+
+**Next:** phase 8, `refactor/pages-stream`, in a new chat.

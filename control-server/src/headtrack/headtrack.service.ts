@@ -37,14 +37,12 @@ export class HeadTracker<Owner> {
           this.tell(out.message);
         },
         drain: () => { this.busy = false; },
-        exit: () => {
-          if (this.tracker !== t) return;
-          this.tracker = null;
-          this.owner = null;
-          this.tell({ type: "head", x: 0, y: 0, z: 0 }); // back to the still view
-          this.tell({ type: "headtrack", on: false });
+        exit: () => this.stopped(t),
+        // A tracker that can't start never exits (Node reports only the error): it counts as stopped.
+        error: (e) => {
+          this.log.warn({ err: e }, "Can't start the head tracker");
+          this.stopped(t);
         },
-        error: (e) => this.log.warn({ err: e }, "Can't start the head tracker"),
       });
       this.tracker = t;
       this.busy = false;
@@ -53,6 +51,16 @@ export class HeadTracker<Owner> {
       return null;
     }
     return { type: "headtrack", on: this.tracker !== null };
+  }
+
+  /** Tracker `t` has gone: tracking is off and every screen goes back to the still view. Once only, and only for
+   *  the current tracker (a stopped one's late exit changes nothing). */
+  private stopped(t: Tracker): void {
+    if (this.tracker !== t) return;
+    this.tracker = null;
+    this.owner = null;
+    this.tell({ type: "head", x: 0, y: 0, z: 0 }); // back to the still view
+    this.tell({ type: "headtrack", on: false });
   }
 
   /** A camera frame (JPEG) from `from`: passed on only from the owner, while the tracker keeps up. */

@@ -83,8 +83,20 @@ test("headtrack service: positions go to every screen; an error is logged and tu
   procs[0].events.line('{"x": 1, "y": 2, "z": 3}');
   procs[0].events.line("stray");
   procs[0].events.line('{"error": "camera model missing"}');
-  procs[0].events.error(new Error("spawn ENOENT"));
   assert.deepEqual(told, [{ type: "head", x: 1, y: 2, z: 3 }, { type: "headtrack", on: false, error: "camera model missing" }]);
-  assert.deepEqual(warnings.map((w) => w.msg), ["Head tracker reported an error", "Can't start the head tracker"]);
+  assert.deepEqual(warnings.map((w) => w.msg), ["Head tracker reported an error"]);
   assert.equal(warnings[0].reason, "camera model missing");
+});
+
+test("headtrack service: a tracker that can't start counts as stopped, once, and can be tried again", () => {
+  const { tracker, told, warnings, procs } = setup();
+  assert.deepEqual(tracker.turn(true, "tv"), { type: "headtrack", on: true });
+  procs[0].events.error(new Error("spawn ENOENT")); // Node gives no exit for this
+  assert.equal(tracker.isOn(), false);
+  assert.deepEqual(told, [{ type: "head", x: 0, y: 0, z: 0 }, { type: "headtrack", on: false }]);
+  assert.deepEqual(warnings.map((w) => w.msg), ["Can't start the head tracker"]);
+  procs[0].events.exit(); // in case one comes after all: nothing more
+  assert.equal(told.length, 2);
+  tracker.turn(true, "tv");
+  assert.equal(procs.length, 2); // a new try starts a new tracker
 });
