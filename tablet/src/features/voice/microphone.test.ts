@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fakeMic } from "../../test/fakes";
-import { Microphone, ReplyPlayer, type MicState } from ".";
+import { DIRECT_MS, Microphone, ReplyPlayer, type MicState } from ".";
 
 function mic(opts?: Parameters<typeof fakeMic>[0], send = vi.fn(() => Promise.resolve())) {
   const fake = fakeMic(opts);
@@ -59,6 +59,49 @@ describe("Microphone", () => {
     expect(second.size).toBeGreaterThan(wav.size); // the 700 ms one
     answer();
     await vi.waitFor(() => expect(last()).toEqual(["listening", "Listening"]));
+  });
+
+  it("a tap while listening sends the next DIRECT_MS of speech as direct, then says Listening again", async () => {
+    vi.useFakeTimers();
+    try {
+      const { m, play, send, last, advance } = mic();
+      await m.tap(); // the first tap starts it
+      expect(last()).toEqual(["listening", "Listening"]);
+      await m.tap();
+      expect(last()).toEqual(["listening", "Go ahead, I'm listening"]);
+      play(1000, 0.001);
+      play(500, 0.2);
+      play(1000, 0);
+      expect(send).toHaveBeenLastCalledWith(expect.any(Blob), true);
+      await vi.advanceTimersByTimeAsync(0);
+      advance(DIRECT_MS);
+      play(500, 0.2);
+      play(1000, 0);
+      expect(send).toHaveBeenLastCalledWith(expect.any(Blob), false);
+      await vi.advanceTimersByTimeAsync(0);
+      await m.tap();
+      advance(DIRECT_MS);
+      vi.advanceTimersByTime(DIRECT_MS + 100);
+      expect(last()).toEqual(["listening", "Listening"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("the direct label stays while someone is still talking when the time runs out", async () => {
+    vi.useFakeTimers();
+    try {
+      const { m, play, last, advance } = mic();
+      await m.start();
+      await m.tap();
+      play(1000, 0.001);
+      play(300, 0.2); // talking
+      advance(DIRECT_MS);
+      vi.advanceTimersByTime(DIRECT_MS + 100);
+      expect(last()).toEqual(["hearing", "Hearing…"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("a cough is dropped; nothing is heard while a reply plays, nor for 400 ms after", async () => {

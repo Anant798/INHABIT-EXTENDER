@@ -6,8 +6,8 @@
 export const PRE_ROLL_MS = 350;
 /** This much loud sound starts a stretch of speech. */
 export const START_MS = 120;
-/** This much quiet ends it. */
-export const END_SILENCE_MS = 900;
+/** This much quiet ends it (shorter: the room reacts sooner; longer: fewer cut-off sentences). */
+export const END_SILENCE_MS = 600;
 /** Shorter is a cough or a knock. */
 export const MIN_SPEECH_MS = 350;
 export const MAX_SPEECH_MS = 12000;
@@ -27,6 +27,11 @@ export class SpeechDetector {
   private speech: { frames: Float32Array[]; ms: number } | null = null;
   private loudMs = 0;
   private silentMs = 0;
+
+  /** Is a stretch of speech going on now? */
+  get hearing(): boolean {
+    return this.speech !== null;
+  }
 
   /** One frame of samples (a copy: the detector keeps it). `muted`: the system is speaking, the mic would hear
    * itself, so everything heard so far is dropped. */

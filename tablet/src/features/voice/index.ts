@@ -1,6 +1,6 @@
 // The voice feature: the phone's microphone, typed requests, captions and spoken replies.
 export { VoiceBar, newSession, type VoiceOptions } from "./voice";
-export { Microphone, browserMicDeps, type MicDeps, type MicState } from "./microphone";
+export { Microphone, DIRECT_MS, browserMicDeps, type MicDeps, type MicState } from "./microphone";
 export { ReplyPlayer } from "./reply-player";
 export {
   SpeechDetector,
@@ -11,4 +11,4 @@ export {
   MAX_SPEECH_MS,
   type Heard,
 } from "./detector";
-export { toWav, WAV_RATE } from "./wav";
+export { toWav, boost, WAV_RATE, BOOST_PEAK, MAX_BOOST } from "./wav";

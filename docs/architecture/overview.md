@@ -117,11 +117,14 @@ silently change shapes).
 
 ## 7. Voice today
 
-1. The phone page listens all the time and sends each stretch of speech (16 kHz mono WAV) to
-   `POST /voice`, marked `X-Listen: ambient`.
-2. ffmpeg converts the audio; **whisper.cpp** transcribes it (large-v3-turbo on the GPU, base.en on the
-   CPU as fallback), prompted with the catalogue's names.
-3. **`addressed()`** decides whether the sentence was meant for the system; chat between people is ignored.
+1. The phone page listens all the time and sends each stretch of speech (16 kHz mono WAV, quiet voices
+   boosted; a sentence ends after 600 ms of quiet) to `POST /voice`, marked `X-Listen: ambient`, or
+   `X-Listen: direct` for 10 s after the visitor taps the mic.
+2. ffmpeg converts the audio; **whisper.cpp** transcribes it greedily (large-v3-turbo on the GPU, base.en on
+   the CPU as fallback), prompted with the catalogue's names. What it invents from silence ("Thank you.")
+   is dropped.
+3. **`addressed()`** decides whether an ambient sentence was meant for the system; chat between people is
+   ignored. For 12 s after a reply, a short sentence naming a catalogue item counts without "Inhabit".
 4. **Keyword rules** (`voice/intent/`, no language model) turn it into a command, a clarifying question ("Did
    you mean the tap or the shower head?") or a confirmation for a misheard word. An open question waits
    60 seconds per phone session.

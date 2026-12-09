@@ -391,6 +391,22 @@ describe("phone page", () => {
     document.dispatchEvent(new Event("visibilitychange"));
   });
 
+  it("voice: a tap on the listening mic sends what is said next as direct", async () => {
+    const { $, mic } = await renderPhone();
+    await vi.waitFor(() => expect($("#mic").textContent).toBe("Listening"));
+    fireEvent.click($("#mic"));
+    await vi.waitFor(() => expect($("#mic").textContent).toBe("Go ahead, I'm listening"));
+    voiceAnswer = () => new Response(JSON.stringify({ transcript: "brass", reply: "Done." }));
+    act(() => {
+      mic.play(1000, 0.001);
+      mic.play(600, 0.2);
+      mic.play(1000, 0);
+    });
+    await vi.waitFor(() => expect($("#reply").textContent).toBe("Done."));
+    const [, init] = vi.mocked(fetch).mock.lastCall!;
+    expect(init?.headers).toEqual({ "Content-Type": "audio/wav", "X-Session": "tablet-test", "X-Listen": "direct" });
+  });
+
   it("session ended: the mic goes off, the reply stops, and the card offers a new session", async () => {
     const { socket, receive, $, mic, audio } = await renderPhone();
     act(() => socket().open());

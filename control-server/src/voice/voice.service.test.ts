@@ -6,7 +6,7 @@ import { createEventBus } from "../core/events";
 import { ServiceUnavailable, Unprocessable } from "../core/errors";
 import { createLogger } from "../core/logger";
 import { RoomSession, roomController, type RoomEvents } from "../room";
-import { PENDING_TTL_MS, VoiceService, type Speech } from "./voice.service";
+import { ENGAGED_MS, PENDING_TTL_MS, VoiceService, type Speech } from "./voice.service";
 
 function setup(speech: Partial<Speech> = {}) {
   let clock = 1_000_000;
@@ -82,6 +82,33 @@ test("voice: ambient speech not meant for the system changes nothing; a request 
   assert.deepEqual(sent, []);
   const r = service.respond("can you show me the brass tap", "room", true);
   assert.equal("reply" in r && r.reply, "Done. The tap finish is now brushed brass.");
+});
+
+test("voice: for ENGAGED_MS after a reply to a phone, its short follow-ups need no opener", () => {
+  const followUp = "and maybe the basin in black then";
+  const ignored = (s: ReturnType<typeof setup>, session = "room") =>
+    "ignored" in s.service.respond(followUp, session, true);
+
+  const fresh = setup();
+  assert.equal(ignored(fresh), true); // nothing said to this phone yet
+
+  const inTime = setup();
+  inTime.service.respond("show me the brass tap", "room", true);
+  inTime.wait(ENGAGED_MS - 1);
+  assert.equal(ignored(inTime), false);
+
+  const late = setup();
+  late.service.respond("show me the brass tap", "room", true);
+  late.wait(ENGAGED_MS);
+  assert.equal(ignored(late), true);
+
+  const other = setup();
+  other.service.respond("show me the brass tap", "phone-1", true);
+  assert.equal(ignored(other, "phone-2"), true);
+
+  const chat = setup();
+  chat.service.respond("show me the brass tap", "room", true);
+  assert.equal("ignored" in chat.service.respond("my sister has a black basin at home", "room", true), true);
 });
 
 test("voice: undo says what was put back, or that there was nothing", () => {

@@ -7,6 +7,7 @@ import * as path from "path";
 import { randomUUID } from "crypto";
 import { config } from "../../core/config";
 import { componentLogger } from "../../core/logger";
+import { cleanTranscript } from "./transcript";
 
 const log = componentLogger("voice");
 const TOOLS = config.toolsDir;
@@ -22,6 +23,11 @@ const WHISPER_MODEL =
 // The big model on the CPU build: flash attention and beam search off, or it can't get its working memory.
 const WHISPER_FLAGS =
   WHISPER !== WHISPER_GPU && WHISPER_MODEL.includes("large") ? ["-nfa", "-bs", "1", "-bo", "1", "-t", "4"] : [];
+// Short commands: greedy decoding is as accurate as beam search and faster; no retry at a higher temperature (it is
+// what invents text); non-speech tokens suppressed; "no speech" decided earlier (config.whisperNoSpeechThreshold), so
+// room noise gives an empty result.
+const SPEED_FLAGS = ["-bs", "1", "-bo", "1", "-nf", "-sns", "-nth", String(config.whisperNoSpeechThreshold)];
+const FAST = [...SPEED_FLAGS, ...WHISPER_FLAGS]; // a repeated flag is harmless: the last one wins
 const PIPER = config.piperBin;
 const PIPER_VOICE = config.piperVoice;
 const FFMPEG = config.ffmpegBin;
@@ -70,15 +76,11 @@ export async function transcribe(audio: Buffer): Promise<string> {
       "-np",
       "-l",
       "en",
-      ...WHISPER_FLAGS,
+      ...FAST,
       "--prompt",
       VOCAB_HINT,
     ]);
-    // Whisper marks silence/noise as "[BLANK_AUDIO]" or "(music)"; treat as nothing heard.
-    return text
-      .replace(/\[[^\]]*\]|\([^)]*\)/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
+    return cleanTranscript(text);
   } finally {
     fs.rmSync(input, { force: true });
     fs.rmSync(wav, { force: true });

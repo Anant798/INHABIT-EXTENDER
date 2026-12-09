@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "voice/reply.schema.json",
   "title": "VoiceReply",
-  "description": "The 200 answer of POST /voice: what was heard and the reply, or, for ambient speech not meant for the system (X-Listen: ambient), only what was heard.",
+  "description": "The 200 answer of POST /voice: what was heard and the reply, or, for ambient speech not meant for the system (X-Listen: ambient), only what was heard. X-Listen: direct is never ignored.",
   "oneOf": [{ "$ref": "#/$defs/answered" }, { "$ref": "#/$defs/ignored" }],
   "$defs": {
     "answered": {

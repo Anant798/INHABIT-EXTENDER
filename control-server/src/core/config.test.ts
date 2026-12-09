@@ -14,6 +14,7 @@ test("config: defaults when nothing is set", () => {
   assert.equal(c.ffmpegBin, "ffmpeg");
   assert.equal(c.whisperBin, undefined);
   assert.equal(c.whisperModel, undefined);
+  assert.equal(c.whisperNoSpeechThreshold, 0.5);
   assert.equal(c.logLevel, "info");
 });
 
@@ -33,6 +34,7 @@ test("config: every variable overrides its default; tool paths follow INHABIT_TO
   );
   assert.equal(c.python, path.join("/opt/tools", "bin", "python", "python.exe"));
   assert.equal(loadConfig({ INHABIT_PYTHON: "/py", PIPER_BIN: "/p", PIPER_VOICE: "/v" }).python, "/py");
+  assert.equal(loadConfig({ WHISPER_NO_SPEECH_THOLD: "0.3" }).whisperNoSpeechThreshold, 0.3);
 });
 
 test("config: an empty variable counts as unset", () => {
@@ -52,6 +54,13 @@ test("config: bad values stop start-up, naming every one", () => {
     assert.throws(
       () => loadConfig({ PORT: bad }),
       (e: Error) => e instanceof ConfigError && e.message.includes(`PORT must be`) && e.message.includes(`"${bad}"`),
+    );
+  }
+  for (const bad of ["x", "-0.1", "1.5"]) {
+    assert.throws(
+      () => loadConfig({ WHISPER_NO_SPEECH_THOLD: bad }),
+      (e: Error) =>
+        e instanceof ConfigError && e.message.includes("WHISPER_NO_SPEECH_THOLD must be a number from 0 to 1"),
     );
   }
   assert.throws(

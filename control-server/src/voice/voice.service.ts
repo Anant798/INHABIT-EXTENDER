@@ -10,6 +10,7 @@ import type { RoomCommands } from "../room";
 import { addressed, describe, handle, type Pending } from "./intent/intent";
 
 export const PENDING_TTL_MS = 60_000; // an unanswered "which one?" is forgotten after a minute
+export const ENGAGED_MS = 12_000; // after a reply, follow-ups to it need no "Inhabit" or "show me"
 
 // Offline speech in and out (speech/: ffmpeg, Whisper, Piper).
 export interface Speech {
@@ -53,12 +54,14 @@ export class VoiceService {
   }
 
   /** The reply to one sentence from a phone (`session`), carrying out its command on the room. With `ambient`
-   *  (an always-on microphone) a sentence not addressed to the system is ignored: nothing changes. */
+   *  (an always-on microphone) a sentence not addressed to the system is ignored: nothing changes. Within
+   *  ENGAGED_MS of the last reply to this phone, a short sentence naming something in the catalogue counts. */
   respond(text: string, session: string, ambient: boolean): Heard {
     const d = this.dialogues.get(session);
     const pending = d && this.now() - d.at < PENDING_TTL_MS ? d.pending : null;
     // People talking to each other: say nothing, change nothing, show nothing.
-    if (ambient && !addressed(text, pending)) return { transcript: text, ignored: true };
+    const engaged = !!d && this.now() - d.at < ENGAGED_MS;
+    if (ambient && !addressed(text, pending, engaged)) return { transcript: text, ignored: true };
     const turn = handle(text, pending, this.room.choices());
     this.dialogues.set(session, { pending: turn.pending, at: this.now() });
 

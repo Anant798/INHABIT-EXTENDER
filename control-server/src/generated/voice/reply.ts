@@ -1,7 +1,7 @@
 // Generated from schema/voice/reply.schema.json by `npm run schema:types`. Don't edit: change the schema and regenerate.
 
 /**
- * The 200 answer of POST /voice: what was heard and the reply, or, for ambient speech not meant for the system (X-Listen: ambient), only what was heard.
+ * The 200 answer of POST /voice: what was heard and the reply, or, for ambient speech not meant for the system (X-Listen: ambient), only what was heard. X-Listen: direct is never ignored.
  */
 export type VoiceReply = VoiceAnswered | VoiceIgnored;
 

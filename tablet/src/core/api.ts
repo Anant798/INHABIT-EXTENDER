@@ -24,9 +24,11 @@ export async function postVoice(
   type: string,
   session: string,
   ambient: boolean,
+  direct = false,
 ): Promise<VoiceAnswer> {
   const headers: Record<string, string> = { "Content-Type": type, "X-Session": session };
-  if (ambient) headers["X-Listen"] = "ambient";
+  // `direct`: heard by the always-on mic just after the visitor tapped it, so the sentence is for the system.
+  if (ambient) headers["X-Listen"] = direct ? "direct" : "ambient";
   const res = await fetch("/voice", { method: "POST", headers, body });
   const data: unknown = await res.json();
   if (res.ok) return { ok: true, reply: data as VoiceReply };
