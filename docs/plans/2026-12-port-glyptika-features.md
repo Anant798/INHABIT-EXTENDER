@@ -1,0 +1,178 @@
+# Plan: rebuild the Glyptika features on the new structure
+
+| | |
+|---|---|
+| **Started** | 2026-12-09 |
+| **Goal** | Rebuild the features made on the Glyptika PC from 3 to 8 December 2026 (commits `02314c9` to `05f1281`, never pushed) on today's `main`, in the modular structure, with schemas and tests. Visitors should see the same features his build had. |
+| **Source** | His folder, unzipped **outside this repo** at `D:\Inhabit-glyptika-2026-12-08\` (read-only reference). The zip has **no `.git` folder**, so there are no commits, only the final files: compare them with this repo at `26ea584` (his base). Summary of his changes: `CHANGES-2026-12-03-to-12-08.md` (his notes, not committed). |
+| **Rules** | `CLAUDE.md` and `docs/rules/engineering-rules.md` |
+| **Architecture** | `docs/architecture/overview.md`, `docs/architecture/command-protocol.md` |
+
+## Why rebuild instead of merge
+
+His commits start at `26ea584`. Since then `main` has had 104 commits touching 341 files: the pages are now React,
+the server is in feature folders, the level script is split into steps, and the C++ client is split into files. Almost
+none of his code changes apply as they are. So we read what he built and write it again in the new structure.
+His **binary files** (Blender scene, mockup images, thumbnails, the baked water) can't be rewritten, so they are copied
+from the zip.
+
+## How we work
+
+- **One phase per branch and PR** (`feat/…` or `fix/…`), Conventional Commits, `npm run check` (server and tablet),
+  Ruff and the Python tests green before each commit. The owner reviews and merges. Phase 1 is docs only and goes
+  straight to `main`.
+- **Same behaviour as his build** unless the owner decides otherwise (see Open questions). Where his code and his notes
+  disagree, his code wins. Write down any difference in **Decisions**.
+- **New messages are additive:** a schema file for each one in `schema/<feature>/`, regenerate the types
+  (`npm run schema:types`), add C++ parsing in `CommandBusMessages` and tests, and document it in `command-protocol.md`.
+  Old clients keep working.
+- **Generated files are regenerated, never copied or hand-edited:** `unreal/Content/`, `tablet/assets/model3d.js`,
+  `plan.json`, `control-server/src/generated/`. The one exception is the water meshes, which are copied from his zip
+  (see Decisions).
+- **One phase per chat.** At the end of a phase: run the checks, update the progress table and the **Handoff**, report
+  what changed, the numbers and what wasn't checked. Then stop.
+
+## Starting a phase
+
+1. Read `CLAUDE.md`, the rules, this plan (decisions, open questions, handoff) and the phase's section in
+   `CHANGES-2026-12-03-to-12-08.md`.
+2. Read his real changes for that feature by comparing his files with his base, for example
+   `git diff --no-index <(git show 26ea584:control-server/src/voice.ts) D:/Inhabit-glyptika-2026-12-08/control-server/src/voice.ts`
+   (bash), or `git show 26ea584:<path>` next to his file. All his commits are combined in his files, so use the CHANGES
+   notes to tell the features apart.
+3. Tell the owner what the phase will deliver (folders, messages, screens) and what it won't touch.
+4. `git switch main && git pull`, then create the branch. Mark the phase *In progress*.
+5. Build it, test it, verify it in the running demo where the table below says so, then report and stop.
+
+## Phase 0: get his work (owner)
+
+- [x] Friend zipped his repo folder, and it is unzipped at `D:\Inhabit-glyptika-2026-12-08\` (2026-12-09).
+- [x] Checked present: `docs/mockups/` (`presets.json` and 13 images), `docs/how-inhabit-works.html`,
+      `blender/room/room_shell.blend`, `add_commodes.py`, `thumb_commodes.py`, `bake_water.py`,
+      `control-server/src/tile.test.ts`, and the water meshes in `unreal/Content/Inhabit/Meshes/Water/`:
+      252 shower (`SM_Water_{A,B,C}`, 24 start and 60 loop frames each) and 210 tap (`SM_TapWater_<tap>_<basin>`,
+      10 pairs, 6 start and 15 loop frames each), with no missing frames.
+- [x] Not in the zip: `.git` (no commit history), `blender/export/water.fbx` (only needed to re-bake), `node_modules`.
+- [ ] We can't tell whether he had changes he never committed. Ask him if anything after `05f1281` was left
+      uncommitted. His files may include them.
+- [ ] Friend may now delete his folder and `git clone` the repo again (his zip is the backup).
+
+## Phases
+
+Order: small and low-risk first. The shower angle needs the water. The mockups card comes last because the presets set
+things that earlier phases add.
+
+### 1. Docs: mockups and overview (straight to `main`)
+- Copy `docs/mockups/` (`presets.json` and the 13 images) from the zip.
+- `docs/how-inhabit-works.html` and `.pdf`: copy, then correct whatever no longer matches the code (React pages,
+  feature folders). Add both to `docs/README.md`.
+
+### 2. `feat/voice-input`: faster, cleaner audio input
+- `control-server/src/voice/speech/`: Whisper runs greedy (`-bs 1 -bo 1 -nf -sns -nth 0.5`), with those values in
+  config. Drop phantom results ("you", "Thank you.") that Whisper makes up from silence. This is a pure rule with its own tests.
+- `voice/intent/`: `addressed(text, pending, engaged)`. For `ENGAGED_MS` (12 s) after a reply, a short sentence that
+  names a catalogue item counts as a request without "Inhabit". Chat words still don't. Port his
+  `intent.test.ts` cases.
+- Accept the `X-Listen: direct` header on `POST /voice` (optional, so old phones still work). Add it to the request
+  schema and the docs.
+- Phone (`tablet/src/features/voice`): a sentence ends after 600 ms of quiet (was 900), quiet voices are boosted
+  before sending, and tapping the mic sends the next 10 s straight to the system.
+- Check: unit tests, then **real speech on a real phone** (his build never checked this).
+
+### 3. `feat/water`: baked shower and tap water, flush
+- Copy his 462 water meshes (`unreal/Content/Inhabit/Meshes/Water/`) from the zip. Port `blender/bake_water.py`
+  (with his thinner streaks) so they can be re-baked later.
+- Messages `water`, `tap`, `flush`: schemas in `schema/fixtures/`, a `fixtures/` feature in the server (routes →
+  controller → service → rules), added to the room state and snapshot if his server kept it there.
+- Unreal: a new `CommandBusWater.cpp/.h`, one actor that plays the flipbook by swapping meshes and follows the
+  fitting. A new level step `inhabit_level/water.py` imports the meshes.
+- Phone: the controls he had.
+- Check: in the running room, shower and each tap on and off, flush, water following a fitting change.
+
+### 4. `fix/stream-link-drop`: streaming survives link drops, 30 fps cap
+- AV1 and the watchdog in `package/start-inhabit.ps1`, plus his `tools/start-demo.ps1` change.
+- His `tv.html` rework (about 100 lines), rebuilt in `tablet/src/tv` and `features/stream`.
+- 30 fps cap in the packaged game, set the same way he set it.
+- Check: pull the network and restore it, and the TV recovers. Then the **20-minute soak test** (never run).
+
+### 5. `feat/shower-angle`: tilt and swivel the shower head
+- Message `angle` (tilt and swivel, each limited to ±30°): schema, server rule and state.
+- Unreal: rotate the head about the arm tip, and the water follows. Known limit: the floor splash turns too.
+- Phone: two sliders.
+
+### 6. `feat/commodes-d-e`: two new commodes with separate lids
+- `blender/add_commodes.py`, `thumb_commodes.py`, and `room/room_shell.blend` taken from the zip. Then rerun the
+  exports: models, thumbnails, `plan.json`, `model3d.js` (from `tools/viewer3d/`).
+- `catalogue.json`: commodes D and E, and the category `commodelidfinish` (voice words "lid", "seat", "cover").
+- Intent: five commodes. Level script variants for D, E and the lid material.
+- 3D viewer: lid in its own material.
+- Check: the lid colour in the phone's 3D viewer (never checked).
+
+### 7. `feat/lighting-schedule`: exact light colours, lumens and lux table
+- Catalogue lighting entries carry the hex colours (Warm `#FFE5C5`, Daylight `#FFFCF8`, Evening `#FFDDB8`,
+  Night `#FFCEA6`). The level script uses them.
+- The level script writes `tablet/assets/lighting.json` (lumens and lux for each light and mood). This is a pure
+  calculation in `light_values.py` with Python tests. Keep it separate from the existing `lights.json`.
+- Phone: the table.
+
+### 8. `feat/tile-studio`: a custom tile picture on the walls
+- Server: `POST`/`GET /tile-image` (PNG or JPEG, 10 MB limit), message `tile` and its schema (replaces his
+  `parseTile`). Choosing a catalogue wall tile clears the custom tile. Port his `tile.test.ts`.
+- Level script `materials.py`: `M_Inhabit` gets `AutoAxis`, `TileW`, `TileH`, `GroutWidth`, `GroutColor`.
+- Unreal: fetch the picture over HTTP (from the local server only), then build a dynamic material on all the wall
+  pieces.
+- Phone: file picker downscaled to 1024 px, roughness, luster, brightness, tile size in mm, grout width and colour.
+  Reuse `features/upload` where it fits.
+
+### 9. `feat/mockups-card`: four one-tap designs
+- The four presets (Calacatta Ivory, Noir & Gold, Emerald Retreat, Grey Spa) served by the catalogue feature, not
+  embedded in the page. Each button sends that design's `set` messages, the same way his did.
+- Phone: a "Mockups" card with buttons Mockup 1 to 4.
+
+## Verification per phase
+
+| Phase | Tests | In the running demo |
+|---|---|---|
+| 1 | — | Links open |
+| 2 | Server unit (speech filter, `addressed`), Vitest (mic) | Real speech on a phone |
+| 3 | Schema, service, C++ message tests | Water on, off, flush, follows the fitting |
+| 4 | Vitest (TV) | Link drop and recovery, 20-minute soak test |
+| 5 | Schema, rule (limits), C++ | Sliders move the head and the water |
+| 6 | Catalogue, intent, Python variant tables | D and E in the room and in the 3D viewer, lid colour |
+| 7 | Python (`light_values`), Vitest (table) | Colours in the room, table on the phone |
+| 8 | `tile` schema and rules, upload limits, C++ | Upload a picture, it shows on the walls, a catalogue tile clears it |
+| 9 | Vitest (card sends the right messages) | Each mockup sets the room |
+
+## Open questions (the owner answers before the phase starts)
+
+None yet. The first five were answered on 2026-12-09 (see Decisions).
+
+## Decisions
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-09 | Rebuild on `main` from his zip, not merge or rebase | 104 commits and 341 files have changed since his base. A merge would conflict almost everywhere. |
+| 2026-12-09 | (owner) Each feature is rebuilt **exactly as he built it**; improvements come later as follow-ups | Same behaviour as the build that was checked live |
+| 2026-12-09 | (owner) Phase 3: **copy his 462 water `.uasset` files** from the zip instead of re-baking. This is the one exception to "generated files are regenerated". `bake_water.py` is still ported, so the water can be re-baked later | His bake was checked live; no `water.fbx` in the zip, and a re-bake needs Blender time for no visible gain |
+| 2026-12-09 | (owner) Phase 6: commodes D and E are **shown to visitors** although they are concept shapes with no SKU | As his build did |
+| 2026-12-09 | (owner) Phase 7: the lumens and lux table is **labelled as design values** on the phone | They are not a real fixture schedule |
+| 2026-12-09 | (owner) Phase 8: the uploaded tile picture is kept **in memory only**, so it's gone on restart and at end of session | Simplest, and nothing a visitor uploads stays on disk |
+
+## Phases and progress
+
+| # | Phase | Branch | Status |
+|---|---|---|---|
+| 0 | Get his work | — | Done (zip without `.git`) |
+| 1 | Docs: mockups, overview | `main` | Not started |
+| 2 | Voice input | `feat/voice-input` | Not started |
+| 3 | Water, tap, flush | `feat/water` | Not started |
+| 4 | Link drop, 30 fps | `fix/stream-link-drop` | Not started |
+| 5 | Shower angle | `feat/shower-angle` | Not started |
+| 6 | Commodes D and E | `feat/commodes-d-e` | Not started |
+| 7 | Lighting schedule | `feat/lighting-schedule` | Not started |
+| 8 | Tile studio | `feat/tile-studio` | Not started |
+| 9 | Mockups card | `feat/mockups-card` | Not started |
+
+## Handoff
+
+Phase 0 done: his files are at `D:\Inhabit-glyptika-2026-12-08\` (no `.git`). Nothing built yet. Next: phase 1.
