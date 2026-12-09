@@ -166,7 +166,7 @@
 | 2026-12-09 | Level script: `build_level.py` stays the entry point (same command) and puts its folder on `sys.path`; the steps are in `Scripts/inhabit_level/`: `materials.py`, `meshes.py` (FBX import, mesh actors, the hidden wall blocks and shower panel), `lights.py`, `scene.py` (TV camera, exposure, mirror, listener), `variants.py`, run in order by `build.py`. The plan's `walls.py` went into `meshes.py` (the blocks) and `variant_values.py` (their tiles): too small alone. Tables and maths without `unreal`: `material_values.py`, `light_values.py`, `variant_values.py`, `units.py`, `settings.py` | Data and maths testable outside the editor; the engine steps read top to bottom in `build.run()` |
 | 2026-12-09 | The level script checked with a recording stand-in for the `unreal` module (every call, attribute write and value it is given, objects numbered in creation order; mesh names from `Content/Inhabit/Meshes`; scratch, not committed): old and new give the same 4,196-line log and the same `lights.json`; changing one light's watts shows in the diff | The real rebuild needs Blender's export, not on this PC. The stand-in is coupled to the script's every call, so it isn't kept as a test |
 | 2026-12-09 | Level script tests: the Variant Sets equal `catalogue.json`'s items and options exactly; `lights.json` equals the light positions; every texture named exists; the derived material rows. Run by `tools/run_python_tests.py` with the tools' tests | A name that differs from the catalogue is an option that silently does nothing in Unreal |
-| 2026-12-09 | `light_values.srgb()` kept though nothing calls it (unused in the old script too); it now returns a tuple, not an `unreal.Color` | Deleting is the owner's call (`CLAUDE.md` rule 3) |
+| 2026-12-09 | `srgb()` deleted from the level script: nothing called it (in the old script either) | Owner's choice (phase 14 review) |
 | 2026-12-09 | C++ client: `CommandBusConnection` (WebSocket, 2 s retry, `GET /state`), `CommandBusMessages` (plain C++ structs, one per message Unreal acts on, mirroring `schema/`; `ParseCommandBusMessage()`), `CommandBusVariants` (`SwitchCommandBusVariant()`), `CommandBusMoves` (`FCommandBusMover`, `CommandBusPlacement()`), `CommandBusView` (`FCommandBusView`: camera, layout camera, head; easing and pose, no engine objects). `UCommandBusClient` keeps its name and `UPROPERTY`s, so the level loads unchanged | Plain structs, not `USTRUCT`s: nothing reflects over them. Parsing stays as forgiving as before (missing or wrong-typed fields keep defaults); the server validates before sending |
 | 2026-12-09 | Unchanged on purpose: log lines (still `LogTemp`, same text), the order a `state` is applied in (camera, layout, moves, choices). Changed: the socket, timer and HTTP callbacks are weak lambdas on the component (were raw captures of it) | A dedicated log category would change what the smoke tests grep for. The weak lambdas only matter at teardown |
 | 2026-12-09 | C++ tests: Unreal automation tests (`IMPLEMENT_SIMPLE_AUTOMATION_TEST`, `Inhabit.CommandBus.*`, in `Tests/`, compiled only `WITH_DEV_AUTOMATION_TESTS`), run headless with `UnrealEditor-Cmd -nullrhi`; `PrivateIncludePaths` gets the module folder for `Tests/` | The engine's own framework, no new dependency. They pin Unreal's Json behaviour the parser relies on: a number where a string should be is read as its text (`3` -> `"3"`) |
@@ -273,7 +273,7 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 | 11 | `refactor/tablet-react-tv` | Vite + React + TS set-up in `tablet/`, served by Express; **TV page** rebuilt as features; Vitest + Testing Library | Done, awaiting review: server **226 tests, 226 pass** (221 before + 5 new), `npm run check` clean, coverage 94.96 / 90.58 / 88.41 %; tablet **36 tests, 36 pass**, `npm run check` clean, coverage 97.54 % lines / 90.35 % branches / 89.92 % functions (floors 96 / 88 / 87). CSP on the TV page |
 | 12 | `refactor/tablet-react-phone` | **Phone page** rebuilt as features (catalogue, 3D viewer, look dial, plan, voice) | Done, awaiting review: server **227 tests, 227 pass** (226 before + 1 new), `npm run check` clean, coverage 95.04 / 90.65 / 88.41 %; tablet **76 tests, 76 pass** (36 before + 40 new), `npm run check` clean, coverage 98.37 % lines / 91.03 % branches / 93.1 % functions (floors raised to 97 / 90 / 92). CSP on both pages |
 | 13 | `refactor/python-tools` | Head tracker and floor-plan reader split + unit tests | Done, awaiting review: **43 Python tests, 43 pass** (head tracker 16, floor-plan reader 27); Ruff clean; old and new outputs byte-identical (see Decisions). Server and tablet untouched |
-| 14 | `refactor/unreal` | `build_level.py` package; `CommandBusClient` split, message structs matching `schema/` | Done, awaiting review: **12 Unreal automation tests, 12 pass** (new); Python **67 tests, 67 pass** (43 before + 24 new); editor and game targets compile with no warnings; Ruff clean. Old and new level scripts make the same 4,196 engine calls; old and new clients log the same 22 `[CommandBus]` lines in a live run. Level rebuild not run (no Blender here) |
+| 14 | `refactor/unreal` | `build_level.py` package; `CommandBusClient` split, message structs matching `schema/` | Done, awaiting review: **12 Unreal automation tests, 12 pass** (new); Python **66 tests, 66 pass** (43 before + 23 new); editor and game targets compile with no warnings; Ruff clean. Old and new level scripts make the same 4,196 engine calls; old and new clients log the same 22 `[CommandBus]` lines in a live run. Level rebuild not run (no Blender here) |
 
 ## Verification per phase
 
@@ -690,7 +690,7 @@ the pages accept images. Whether to read numbers from images (OCR) or accept onl
 - `unreal/Scripts/`: `build_level.py` (17 lines, was 712; same command) runs `inhabit_level/build.py`. Engine steps:
   `materials.py`, `meshes.py`, `lights.py`, `scene.py`, `variants.py`. No `unreal` import: `material_values.py`,
   `light_values.py`, `variant_values.py`, `units.py`, `settings.py`. Tests: `test_material_values.py` (7),
-  `test_light_values.py` (10), `test_variant_values.py` (7), found by `tools/run_python_tests.py`.
+  `test_light_values.py` (9), `test_variant_values.py` (7), found by `tools/run_python_tests.py`.
 - `unreal/Source/CommandBusClient/`: `CommandBusClient.cpp` (115 lines, was 330: wiring and the camera tick),
   `CommandBusConnection`, `CommandBusMessages`, `CommandBusVariants`, `CommandBusMoves`, `CommandBusView`;
   `Tests/CommandBusMessagesTest.cpp` (8), `Tests/CommandBusViewTest.cpp` (4). `Build.cs`: the module folder on the
@@ -704,7 +704,7 @@ the pages accept images. Whether to read numbers from images (OCR) or accept onl
 - `UnrealEditor-Cmd ... -ExecCmds="Automation RunTests Inhabit.CommandBus;Quit" -nullrhi`: **12 tests, 12 pass**,
   exit 0. The first run had 3 failures (my wrong guesses about the Json reader, see Decisions), and it exited
   non-zero then, so a failing test fails the command.
-- `uv run tools/run_python_tests.py`: **67 tests, 67 pass**. `uvx ruff@0.17.6 check .` and `format --check .` clean.
+- `uv run tools/run_python_tests.py`: **66 tests, 66 pass**. `uvx ruff@0.17.6 check .` and `format --check .` clean.
 - Level script, old and new against a recording stand-in for `unreal` (see Decisions): the same 4,196 calls, the
   same `lights.json` (also equal to the committed one).
 - Live, old client and new (see Decisions): the same 22 `[CommandBus]` lines.
@@ -719,7 +719,7 @@ the pages accept images. Whether to read numbers from images (OCR) or accept onl
 - `tools/make-package.ps1` end to end (unchanged; needs the cooked build).
 
 **Decisions needed (owner):**
-- `light_values.srgb()` is unused (it was in the old script too): delete it?
+- ~~`light_values.srgb()` is unused: delete it?~~ Deleted (owner, 2026-12-09).
 - The level script's stand-in `unreal` module could become a committed test (catches a typo in an engine step
   without a 2-minute editor run), but it would need updating with every change to the script. Recommendation: no.
 
