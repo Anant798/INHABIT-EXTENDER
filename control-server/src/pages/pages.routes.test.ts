@@ -12,18 +12,23 @@ import { notFound } from "../core/http";
 import { pagesController } from "./pages.controller";
 import { pagesRouter } from "./pages.routes";
 import { PagesService } from "./pages.service";
+import { NOT_BUILT } from "./pages.controller";
 
-async function setup(t: test.TestContext) {
+async function setup(t: test.TestContext, { built = true } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "inhabit-pages-"));
   fs.mkdirSync(path.join(dir, "assets"));
+  fs.mkdirSync(path.join(dir, "dist", "app"), { recursive: true });
   fs.writeFileSync(path.join(dir, "index.html"), "<p>phone</p>");
-  fs.writeFileSync(path.join(dir, "tv.html"), "<p>tv</p>");
+  if (built) fs.writeFileSync(path.join(dir, "dist", "tv.html"), "<p>tv</p>");
+  fs.writeFileSync(path.join(dir, "dist", "app", "tv-abc123.js"), "run()");
+  fs.writeFileSync(path.join(dir, "dist", "app", "tv-abc123.css"), "p{}");
   fs.writeFileSync(path.join(dir, "assets", "clip.mp4"), Buffer.from("0123456789"));
   fs.writeFileSync(path.join(dir, "assets", "secret.ts"), "no");
   const app = express();
   app.set("strict routing", true);
   app.set("case sensitive routing", true);
-  app.use(pagesRouter(pagesController(new PagesService({ pages: dir, assets: path.join(dir, "assets") }))));
+  const service = new PagesService({ phone: dir, built: path.join(dir, "dist"), assets: path.join(dir, "assets") });
+  app.use(pagesRouter(pagesController(service)));
   app.use(notFound);
   const server = http.createServer(app).listen(0);
   t.after(() => {
@@ -111,4 +116,33 @@ test("pages: nothing outside the folder, no unknown types, a bad escape is a 400
     assert.deepEqual([(await get(url)).status, (await get(url)).body], [404, ""], url);
   }
   assert.deepEqual([(await get("/assets/%E0%A4%A")).status, (await get("/assets/%E0%A4%A")).body], [400, ""]);
+});
+
+test("pages: the TV page is never cached; the phone page as before", async (t) => {
+  const get = await setup(t);
+  assert.equal((await get("/tv")).headers.get("cache-control"), "no-cache");
+  assert.equal((await get("/")).headers.get("cache-control"), null);
+});
+
+test("pages: before the TV page is built, /tv says what to do (503); the phone page still works", async (t) => {
+  const get = await setup(t, { built: false });
+  const tv = await get("/tv");
+  assert.deepEqual([tv.status, tv.headers.get("content-type"), tv.body], [503, "text/plain; charset=utf-8", NOT_BUILT]);
+  assert.equal((await get("/")).status, 200);
+});
+
+test("pages: the TV page's built scripts and styles under /app/, cached for good; nothing else there", async (t) => {
+  const get = await setup(t);
+  const js = await get("/app/tv-abc123.js");
+  assert.deepEqual(
+    [js.status, js.headers.get("content-type"), js.headers.get("cache-control"), js.body],
+    [200, "text/javascript; charset=utf-8", "public, max-age=31536000, immutable", "run()"],
+  );
+  const css = await get("/app/tv-abc123.css");
+  assert.deepEqual([css.status, css.headers.get("content-type")], [200, "text/css; charset=utf-8"]);
+  // The assets' own replies don't change.
+  assert.equal((await get("/assets/clip.mp4")).headers.get("cache-control"), null);
+  for (const url of ["/app/..%2Ftv.html", "/app/missing.js", "/app/", "/app/clip.mp4", "/App/tv-abc123.js"])
+    assert.deepEqual([(await get(url)).status, (await get(url)).body], [404, ""], url);
+  assert.equal((await get("/app/tv-abc123.js", { method: "HEAD" })).status, 404);
 });

@@ -2,14 +2,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "../app";
+import { standInTvBuild } from "./client";
 
 test("assets: served with ranges, nothing outside the folder", async (t) => {
-  const server = createServer().listen(0);
+  const server = createServer({ tvBuild: standInTvBuild(t) }).listen(0);
   t.after(() => server.close());
   const base = `http://localhost:${(server.address() as { port: number }).port}`;
 
   for (const [url, type] of [
     ["/tv", "text/html"],
+    ["/app/tv-test.js", "text/javascript"],
     ["/assets/intro.js", "text/javascript"],
     ["/assets/intro-vertical.mp4", "video/mp4"],
   ]) {

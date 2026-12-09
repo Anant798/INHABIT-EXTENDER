@@ -2,7 +2,22 @@
 // HTTP, as the phone, the TV and Unreal do. One test file per feature in this folder.
 // shortcut: no auth/reconnect tests yet; add before the showroom demo, not before this.
 import assert from "node:assert/strict";
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
+import type test from "node:test";
 import WebSocket from "ws";
+
+// A stand-in for the TV page's build (tablet/dist), so the server's tests don't need the tablet built. The real
+// build is checked by the tablet's own tests and npm run build.
+export function standInTvBuild(t: test.TestContext): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "inhabit-tv-"));
+  fs.mkdirSync(path.join(dir, "app"));
+  fs.writeFileSync(path.join(dir, "tv.html"), '<!doctype html><script type="module" src="/app/tv-test.js"></script>');
+  fs.writeFileSync(path.join(dir, "app", "tv-test.js"), "");
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
 
 // Queue messages from the moment the socket is created, not from when "open" resolves --
 // the server sends its initial state message immediately on connect, and a listener

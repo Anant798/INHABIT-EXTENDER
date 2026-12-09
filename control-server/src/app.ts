@@ -20,18 +20,24 @@ import { HeadTracker, headtrackController, headtrackRoutes, launchTracker } from
 import { appVersion, createHealthService, healthRouter } from "./health";
 import { LayoutSession, layoutController, layoutRoutes, planFiles } from "./layout";
 import { RoomSession, roomController, roomRouter, type RoomEvents } from "./room";
-import { PagesService, pagesController, pagesRouter } from "./pages";
+import { NOT_BUILT, PagesService, pagesController, pagesRouter } from "./pages";
 import { SnapshotService, snapshotController, snapshotRoutes } from "./snapshot";
 import { StreamUpstream, streamController, streamRoutes } from "./stream";
 import { ViewSession, viewController, viewRoutes } from "./view";
 import { VoiceService, speech, voiceController, voiceRouter } from "./voice";
 
 // The phone and TV pages, and their assets: the plan's code and geometry (layout/) come from there too, so the
-// 2D plan and the 3D room agree.
+// 2D plan and the 3D room agree. The TV page is built by Vite into tablet/dist (npm run build in tablet/).
 const TABLET = path.join(__dirname, "..", "..", "tablet");
 const ASSETS = path.join(TABLET, "assets");
+const TABLET_BUILD = path.join(TABLET, "dist");
 
-export function createServer(): http.Server {
+export interface ServerOptions {
+  /** Where the built TV page is; tests pass a stand-in so they don't need the tablet built. */
+  tvBuild?: string;
+}
+
+export function createServer(options: ServerOptions = {}): http.Server {
   const hub = createWsHub();
   const app = express();
   // Replies stay as they were before Express: no X-Powered-By, no ETags, paths matched exactly.
@@ -92,7 +98,9 @@ export function createServer(): http.Server {
   snapshotRoutes(snapshotController(snapshot, hub), hub);
 
   // The pages, and the room's picture (Pixel Streaming's player page and signalling) passed through.
-  app.use(pagesRouter(pagesController(new PagesService({ pages: TABLET, assets: ASSETS }))));
+  const pages = new PagesService({ phone: TABLET, built: options.tvBuild ?? TABLET_BUILD, assets: ASSETS });
+  if (!pages.built()) componentLogger("pages").error({ dir: options.tvBuild ?? TABLET_BUILD }, NOT_BUILT);
+  app.use(pagesRouter(pagesController(pages)));
   app.use(streamRoutes(streamController(new StreamUpstream(config.streamPort)), hub));
   app.use(notFound);
   app.use(errorHandler(httpLog));
