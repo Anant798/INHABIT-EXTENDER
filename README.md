@@ -161,7 +161,7 @@ other characters.
 
 ## What the voice understands
 
-Deterministic phrase rules (`control-server/src/intent.ts`), no LLM:
+Deterministic phrase rules (`control-server/src/voice/intent/intent.ts`), no LLM:
 
 - **Clear request:** acts and confirms. "Change the tap" → "Done. The tap is now the Purist Wall-Mount Tap."
   The names on the buttons work too: "the round basin", "the combo shower", "the deck tap".
@@ -183,7 +183,7 @@ A question waits 60 seconds for an answer, then is forgotten.
 ### Always-on mic: request or conversation?
 
 The page sends every stretch of speech; the server transcribes it and acts only when it's
-addressed to the system (`addressed()` in `intent.ts`, tested with real sentences):
+addressed to the system (`addressed()` in `voice/intent/intent.ts`, tested with real sentences):
 
 - **Acts on:** short requests ("brass tap", "grey tiles please"), sentences that start like a
   request ("show me…", "can you…", "could we try…", "I'd like…", "switch…", "let's see…"), a short

@@ -101,6 +101,16 @@
 | 2026-12-09 | The connect-time `state` message stays one message, still put together in `server.ts`, from `view.state()` and `layout.state()` (each feature's part; layout adds `moves` only when something is moved) | Keeps the message byte-for-byte; where it finally lives is decided in phase 8 when `server.ts` goes |
 | 2026-12-09 | `app.ts` passes the assets folder (`tablet/assets`) to `planFiles()`; `server.ts` keeps its own copy of the path for `/assets` until `pages/` (phase 8) | One wiring place; no behaviour change |
 | 2026-12-09 | Bad `camera`, `view`, `layout` and `room` messages are refused by the hub's schema check instead of hand code in `server.ts`; no visible difference was found (same `bad_command` with `received`, same cases accepted). Unit tests pin 4 bad cameras, 10 bad layouts and 7 bad rooms | Same reply, one place |
+| 2026-12-09 | Phase 5 branches from `refactor/view-layout` (stacked): phase 4 isn't merged yet | As phases 2 and 3 did |
+| 2026-12-09 | `voice/` = `voice.service.ts` (`VoiceService`: `transcribe`, `respond` with the dialogue memory and the undo reply, `spoken`, `forget`; room commands, `Speech`, clock and logger passed in), `voice.controller.ts` (`post`, `onSessionEnded`), `voice.routes.ts` (`voiceRouter(controller, log)`), `speech/speech.ts` (`voice.ts` moved whole), `intent/intent.ts` + `intent.test.ts` (moved whole; only the catalogue import path changed), `index.ts` (exports `speech` as a namespace for `main.ts` and `app.ts`) | Layers as rules §4.1; fake speech and a fake clock make the dialogue timeout and the 503/422 paths testable |
+| 2026-12-09 | Body middleware: `core/http` `rawBody({limit, tooLarge})` reads the whole body into `req.body` as a Buffer (via `readBody`, 10 MB), not `express.json()`/`express.raw()` | `/voice` takes JSON or any audio type, decided by `Content-Type` *including* `application/json`, and must keep its replies; body-parser would differ on edge cases (strict JSON, gzip, empty bodies). `POST /floorplan` (phase 7) needs the same |
+| 2026-12-09 | Old error shapes through the one error handler: `HttpError.reply` (set with `oldReply(err, body)`) replaces `{message, code, details}`; `errorHandler(log, {what, internal})` sets the log message and the 500 body. The voice router mounts its own `errorHandler(voiceLog, {what: "Voice request failed", internal: {error: "internal"}})` | Rules §5: errors are thrown and answered in one place, while old routes keep their shapes. A router-level handler catches only that router's errors |
+| 2026-12-09 | The JSON body is checked with Ajv in the route (`voice/request.schema.json`: an object with a string `text`; `session` anything, used only when a string; extra fields open); any mismatch answers `text_required`. The 500-character cut stays in code (`MAX_TEXT`). Schemas `voice/reply`, `voice/voice` (the caption; room's pairing caption is typed with it too) and `voice/error` are server-only and closed; tests validate the route's replies against them | All of today's checks fit; truncation isn't a refusal |
+| 2026-12-09 | Voice's `session-ended` listener is subscribed in `app.ts` before `createLegacy` (which now only turns head tracking off) | It sends nothing, so message order is unchanged (`app.test.ts`) |
+| 2026-12-09 | Accepted differences: a JSON body that isn't an object (`null`) answers `400 {"error":"text_required"}` (was `500 {"error":"internal"}`: a crash reading `.text`); `POST /voice?x=1` is answered (was 404), as `/catalogue` and `/state` were; the 500's log line now carries `method` and `path` | Failure paths only; no page sends either |
+| 2026-12-09 | Phase 6 branches from `refactor/voice` (stacked): phases 4 and 5 aren't merged yet | As phases 2–5 did |
+| 2026-12-09 | `voice/intent/` = `vocabulary.ts` (word lists, `ALL`, `ITEMS`, `words()`, `hasPhrase()`), `fuzzy.ts` (`editDistance`, `near`, `findFuzzyValue`, `fuzzyCategories`), `resolve.ts` (`exactCategories`, `findValue`, `valueIn`, `toFinish`, `resolve`, `ownersOf`, `categoryForValue`, `list`, `describe`), `handle.ts` (`Action`, `Pending`, `Turn`, `HELP`, `handle`), `addressed.ts` (its own `REQUEST_START`, `CHAT`, `MAX_REQUEST_WORDS`). `intent.ts` stays as the folder's front door (re-exports) | `intent.test.ts` imports `./intent` and must stay unchanged; `voice.service.ts` keeps its import. Code moved as it was; the only edits are the old `findCategories` split into `exactCategories` + `fuzzyCategories` (fuzzy still only when no exact word) and the help phrases named `HELP_WORDS` |
+| 2026-12-09 | Equivalence checked by running the phase 5 build's `intent.js` and the new one on a generated corpus (35,891 sentences × 6 open questions × 3 room states: 861,472 comparisons, 0 differences). The script isn't kept in the repo | A one-off proof for a pure move; the unit tests stay |
 
 ## Target structure
 
@@ -193,8 +203,8 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 | 2 | `refactor/express-core` | Express 5 app (`app.ts`), `core/` (config, logger moved; errors, validation, WebSocket hub, events), `schema/` set-up with Ajv and generated types; **`catalogue/` and `health/` as the first complete features** (GET /catalogue, new GET /health); old handler mounted behind them; boundary test | Done, awaiting review: **92 tests, 92 pass** (61 before + 31 new), build clean, schema types current. `events.ts` moved to phase 3 |
 | 3 | `refactor/room` | **`room/`**: choices, undo, pairing, end-session; GET /state; `set`, `undo`, `end-session` messages and schemas; `core/events.ts`; Ajv checks at the route / hub | Done, awaiting review: **114 tests, 114 pass** (92 before + 22 new), build clean, schema types current. Body middleware moved to phase 5 |
 | 4 | `refactor/view-layout` | **`view/`** (camera, view) and **`layout/`** (layout, room, 3D moves; listens to room events) | Done, awaiting review: **138 tests, 138 pass** (114 before + 24 new), build clean, schema types current |
-| 5 | `refactor/voice` | **`voice/`**: POST /voice, dialogue memory, `speech/` (Whisper, Piper, ffmpeg), `intent/` (moved whole) | Not started |
-| 6 | `refactor/intent` | `voice/intent/` split into vocabulary, fuzzy, resolve, handle, addressed; `intent.test.ts` unchanged | Not started |
+| 5 | `refactor/voice` | **`voice/`**: POST /voice, dialogue memory, `speech/` (Whisper, Piper, ffmpeg), `intent/` (moved whole) | Done, awaiting review: **154 tests, 154 pass** (138 before + 16 new), build clean, schema types current |
+| 6 | `refactor/intent` | `voice/intent/` split into vocabulary, fuzzy, resolve, handle, addressed; `intent.test.ts` unchanged | Done, awaiting review: **170 tests, 170 pass** (154 before + 16 new), build clean, schema types current |
 | 7 | `refactor/headtrack-floorplan` | **`headtrack/`** and **`floorplan/`** | Not started |
 | 8 | `refactor/pages-stream` | **`pages/`** and **`stream/`**; `server.ts` deleted; `test.ts` split by feature | Not started |
 | 9 | `chore/tooling-foundations` | ESLint + Prettier (+ Ruff), one `npm run check`, coverage floors, request ids + request logging + security headers, `.gitattributes` for LF; each in its own commit | Not started |
@@ -309,4 +319,39 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 - Error replies of `POST /voice` keep their old shapes (`{"error":"too_large"}`, ...).
 - The connect-time `state` is still put together in `server.ts`.
 
-**Next:** phase 5, `refactor/voice`, in a new chat.
+**Done:** Phase 5 (`refactor/voice`, stacked on `refactor/view-layout`):
+- `voice/` is a complete feature: `VoiceService` (transcript, reply with the dialogue memory and `PENDING_TTL_MS`, undo reply, spoken reply, `forget()`), controller (`post`, `onSessionEnded`), `voiceRouter` (`POST /voice`: `rawBody`, the JSON-or-audio check, its own error handler), `speech/speech.ts`, `intent/intent.ts` + `intent.test.ts`, `index.ts`.
+- `core/http` has `rawBody()`; `core/errors` has `HttpError.reply`, `oldReply()` and `errorHandler(log, {what, internal})`.
+- `schema/voice/` (`request`, `reply`, `voice`, `error`); types in `src/generated/voice/`.
+- `app.ts` builds voice (`VoiceService(room, speech, Date.now, voiceLog)`), mounts its router before the old handler and subscribes it to `session-ended` first. `main.ts` uses `speech` from `./voice`.
+- `server.ts` is 236 lines (was 319): head tracking, floor-plan upload, pages, assets, stream and the connect-time `state`. `createLegacy` now takes only `choices` from the room.
+- New tests: `voice/voice.service.test.ts` (6), `voice/voice.routes.test.ts` (7), an old-shape `errorHandler` test, a `rawBody` test, `app.test.ts` (end-session forgets a voice question).
+
+**Phase 5 verified:**
+- `npm test`: 154 tests, 154 pass; `src/test.ts` unchanged.
+- The new build (`dist/main.js`) and phase 4's build (from a worktree), side by side on spare ports with the real Whisper, Piper and ffmpeg, got the same script: text, question and answer per session, undo, ambient chat, `bad_json`, `text_required`, `empty_audio`, a Piper-spoken WAV ("change the lighting to daylight" → lighting Daylight through ffmpeg and Whisper), junk audio (422 with ffmpeg's message), an 11 MB upload (both reset the connection mid-upload, as `readBody` always did), `GET /voice` 404. The outputs were identical except the two accepted differences (`null` body, `?x=1`).
+- The ts-node path answers `POST /voice`.
+
+**Phase 5 demo smoke test (2026-12-09, `refactor/voice` at a60e9c7):** `tools/start-demo.ps1` with Unreal streaming. A script played a phone over the WebSocket and `POST /voice` (tap B, "brass tap" as text, a Piper-spoken "change the lighting to daylight" through ffmpeg and Whisper, a "which one?" question answered, ambient chat ignored, voice undo, phone undo, a plan move of the commode, end-session). Every reply and broadcast was as expected, and Unreal's log shows each change applied (moves: 163 placed, 0 not found). Then the owner used a real phone and the TV: everything worked.
+
+**Finding (not from this phase): Unreal died after about 12 minutes**, and the pages showed "no streamers available". Its log stops mid-session with no crash report. At the same time Windows logged a low virtual memory event: UnrealEditor.exe was using 50.7 GB, WSL/Docker (`vmmem`) 11.6 GB and an unrelated Python 3.4 GB, against a 73.4 GB limit (64 GB RAM + a 9.5 GB page file). The control server, the signalling server and the tunnel kept running. Still open: whether Unreal's memory grows during a session (a leak, e.g. per variant change or per stream viewer) or is that high from the start. Next run: log its memory over a session.
+
+**Notes for phase 6 (`voice/intent/` split):**
+- `intent.ts` (335 lines) and `intent.test.ts` now sit in `voice/intent/`; only `voice.service.ts` imports them (`handle`, `addressed`, `describe`, `Pending`). Keep `intent.test.ts` unchanged while splitting.
+
+**Notes for phase 7 (`headtrack/`, `floorplan/`):**
+- `POST /floorplan` can use `rawBody({ tooLarge: { error: "That file is over 10 MB." } })` and a router-level `errorHandler(floorplanLog, { what: "Floor plan upload failed", internal: { error: "internal" } })`. Its type check (415) comes *before* the body is read today; keep that order.
+- Head tracking's `session-ended` listener is the only one left in `createLegacy`; it must stay before `view`'s in `app.ts`.
+
+**Done:** Phase 6 (`refactor/intent`, stacked on `refactor/voice`):
+- `voice/intent/intent.ts` (was 379 lines) is an 11-line front door over `vocabulary.ts` (103), `fuzzy.ts` (38), `resolve.ts` (90), `handle.ts` (132), `addressed.ts` (39). `intent.test.ts` and `voice.service.ts` unchanged.
+- New tests: `vocabulary.test.ts` (5, incl. every colour, mood and model word names a catalogue option), `fuzzy.test.ts` (4), `resolve.test.ts` (7).
+
+**Phase 6 verified:**
+- `npm test`: 170 tests, 170 pass.
+- Old and new `intent.js` side by side: 861,472 comparisons, 0 differences (see Decisions).
+- `dist/main.js` on a spare port: `POST /voice` "brass tap", "make it black" (asks which), "the tap" (answers it); `/state` shows the change. The ts-node path loads the rules.
+
+**Phase 6 not verified:** the demo smoke test with Unreal and a real phone (nothing outside `voice/intent/` changed).
+
+**Next:** phase 7, `refactor/headtrack-floorplan`, in a new chat. Phases 4, 5 and 6 await review (stacked: merge 4, then 5, then 6).

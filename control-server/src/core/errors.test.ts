@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as http from "http";
 import type { AddressInfo } from "net";
 import express from "express";
-import { BadRequest, PayloadTooLarge, UnsupportedType, Unprocessable, ServiceUnavailable, HttpError, errorBody, errorHandler } from "./errors";
+import { BadRequest, PayloadTooLarge, UnsupportedType, Unprocessable, ServiceUnavailable, HttpError, errorBody, errorHandler, oldReply } from "./errors";
 import { createLogger } from "./logger";
 
 test("typed errors: status and stable code", () => {
@@ -55,4 +55,25 @@ test("errorHandler: answers typed errors as JSON; reports unknown ones, once", a
   assert.equal(lines.length, 1);
   assert.equal(lines[0].level, 50);
   assert.equal(lines[0].path, "/boom");
+});
+
+test("errorHandler: an old route's errors keep their old bodies, its own 500 and log message", async (t) => {
+  const lines: Array<Record<string, unknown>> = [];
+  const log = createLogger("info", { write: (s: string) => void lines.push(JSON.parse(s)) });
+  const app = express();
+  app.get("/old", () => { throw oldReply(new BadRequest("No text."), { error: "text_required" }); });
+  app.get("/boom", () => { throw new Error("boom"); });
+  app.use(errorHandler(log, { what: "Voice request failed", internal: { error: "internal" } }));
+  const server = http.createServer(app).listen(0);
+  t.after(() => server.close());
+  await new Promise((r) => server.once("listening", r));
+  const base = `http://localhost:${(server.address() as AddressInfo).port}`;
+
+  const old = await fetch(`${base}/old`);
+  assert.equal(old.status, 400);
+  assert.deepEqual(await old.json(), { error: "text_required" });
+  const boom = await fetch(`${base}/boom`);
+  assert.equal(boom.status, 500);
+  assert.deepEqual(await boom.json(), { error: "internal" });
+  assert.deepEqual(lines.map((l) => l.msg), ["Voice request failed"]);
 });

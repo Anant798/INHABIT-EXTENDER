@@ -5,8 +5,8 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { randomUUID } from "crypto";
-import { config } from "./core/config";
-import { componentLogger } from "./core/logger";
+import { config } from "../../core/config";
+import { componentLogger } from "../../core/logger";
 
 const log = componentLogger("voice");
 const TOOLS = config.toolsDir;

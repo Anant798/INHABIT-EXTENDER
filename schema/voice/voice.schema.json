@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "voice/voice.schema.json",
+  "title": "VoiceMessage",
+  "description": "From the server, to every client: the caption after every spoken request that was acted on or answered. Also sent with an empty transcript when a phone tap triggered the pairing rule, to say why (room/).",
+  "type": "object",
+  "properties": {
+    "type": { "const": "voice" },
+    "transcript": { "type": "string", "description": "What was heard; empty for the pairing rule's note." },
+    "reply": { "type": "string" }
+  },
+  "required": ["type", "transcript", "reply"],
+  "additionalProperties": false
+}

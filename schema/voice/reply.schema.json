@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "voice/reply.schema.json",
+  "title": "VoiceReply",
+  "description": "The 200 answer of POST /voice: what was heard and the reply, or, for ambient speech not meant for the system (X-Listen: ambient), only what was heard.",
+  "oneOf": [{ "$ref": "#/$defs/answered" }, { "$ref": "#/$defs/ignored" }],
+  "$defs": {
+    "answered": {
+      "title": "VoiceAnswered",
+      "type": "object",
+      "properties": {
+        "transcript": { "type": "string", "description": "What was heard (or the text sent)." },
+        "reply": { "type": "string", "description": "The reply, also shown as a caption on every screen (the voice message)." },
+        "command": {
+          "description": "What was done; absent when the server asked a question instead (the next POST /voice answers it).",
+          "oneOf": [{ "$ref": "#/$defs/set" }, { "$ref": "#/$defs/undo" }]
+        },
+        "audio": { "type": "string", "description": "The spoken reply, a base64 WAV; absent when text-to-speech isn't installed or failed." }
+      },
+      "required": ["transcript", "reply"],
+      "additionalProperties": false
+    },
+    "ignored": {
+      "title": "VoiceIgnored",
+      "type": "object",
+      "properties": {
+        "transcript": { "type": "string" },
+        "ignored": { "const": true }
+      },
+      "required": ["transcript", "ignored"],
+      "additionalProperties": false
+    },
+    "set": {
+      "title": "VoiceSetCommand",
+      "type": "object",
+      "properties": {
+        "type": { "const": "set" },
+        "category": { "type": "string", "description": "The item (see schema/room/set.schema.json)." },
+        "value": { "type": "string" }
+      },
+      "required": ["type", "category", "value"],
+      "additionalProperties": false
+    },
+    "undo": {
+      "title": "VoiceUndoCommand",
+      "type": "object",
+      "properties": {
+        "type": { "const": "undo" }
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    }
+  }
+}

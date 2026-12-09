@@ -12,7 +12,7 @@ Schema in `schema/` (one file per message, one folder per feature; see `schema/R
 the schemas must agree. Described so far: `GET /catalogue` (`schema/catalogue/`), `GET /health`
 (`schema/health/`), `set`, `undo`, `end-session`, `session-ended` and the `GET /state` reply
 (`schema/room/`), `camera` and `view` (`schema/view/`), `layout`, `room` and `moves` (`schema/layout/`),
-the WebSocket `error` reply and the new-style HTTP error body (`schema/common/`). The
+`POST /voice`'s JSON body, its answer and error replies and the `voice` caption (`schema/voice/`), the WebSocket `error` reply and the new-style HTTP error body (`schema/common/`). The
 rest are added as their features move out of `server.ts`. The server checks each incoming message that has
 a schema before acting on it; one that doesn't match is answered `bad_command`, as before.
 
@@ -122,7 +122,7 @@ Answer (`200`):
 - `audio` is absent when text-to-speech isn't installed or fails; the text reply still comes.
 - Ambient speech not meant for the system: `{"transcript":"...","ignored":true}`, nothing broadcast.
 
-Errors: `400 {"error":"bad_json"}`, `400 {"error":"text_required"}`, `400 {"error":"empty_audio"}`,
+Errors: `400 {"error":"bad_json"}`, `400 {"error":"text_required"}` (also when the JSON isn't an object), `400 {"error":"empty_audio"}`,
 `413 {"error":"too_large"}`, `422 {"error":"transcription_failed","detail":"..."}`,
 `503 {"error":"whisper_not_installed","fix":"run tools/setup.ps1"}`, `500 {"error":"internal"}`.
 

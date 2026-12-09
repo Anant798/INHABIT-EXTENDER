@@ -4,7 +4,7 @@
 // - services and pure rules don't import Express or ws; controllers don't read files or spawn processes;
 // - no import cycles.
 // Feature = any folder directly under src/ other than core/ and generated/. Top-level files (app.ts, main.ts and
-// the old server.ts, intent.ts, voice.ts until they move) follow the front-door rule too.
+// the old server.ts until it is gone) follow the front-door rule too.
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "fs";

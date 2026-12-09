@@ -9,6 +9,10 @@ import { reportError, type Logger } from "./logger";
 export type { ErrorBody };
 
 export class HttpError extends Error {
+  /** The body to answer with instead of {message, code, details}: set (with oldReply) by routes that existed
+   *  before that shape, so their replies don't change. */
+  reply?: Record<string, unknown>;
+
   constructor(
     readonly status: number,
     readonly code: string,
@@ -45,18 +49,33 @@ export class MessageRefused extends Error {
   }
 }
 
+// A route that existed before the {message, code, details} shape answers this error with its old body (rules §5).
+export function oldReply<E extends HttpError>(err: E, body: Record<string, unknown>): E {
+  err.reply = body;
+  return err;
+}
+
 export function errorBody(err: unknown): { status: number; body: ErrorBody } {
   if (err instanceof HttpError) return { status: err.status, body: { message: err.message, code: err.code, details: err.details } };
   return { status: 500, body: { message: "Something went wrong on the server.", code: "INTERNAL", details: [] } };
 }
 
-// Mounted last in app.ts. Unknown errors are reported (an error tracker plugs in there later) and answer 500.
-export function errorHandler(log: Logger): ErrorRequestHandler {
+export interface ErrorHandlerOptions {
+  /** The log message for an unknown error. */
+  what?: string;
+  /** The body of the 500 for an unknown error, for a route that had its own before (e.g. {"error":"internal"}). */
+  internal?: Record<string, unknown>;
+}
+
+// Mounted last in app.ts, and inside the router of a route that keeps its old error replies (with `internal`).
+// Unknown errors are reported (an error tracker plugs in there later) and answer 500.
+export function errorHandler(log: Logger, options: ErrorHandlerOptions = {}): ErrorRequestHandler {
   return (err, req, res, _next) => {
     const { status, body } = errorBody(err);
-    if (status >= 500) reportError(log, err, "Request failed", { method: req.method, path: req.path });
+    if (status >= 500) reportError(log, err, options.what ?? "Request failed", { method: req.method, path: req.path });
     if (res.headersSent) return void res.end();
+    const reply = err instanceof HttpError ? (err.reply ?? body) : (options.internal ?? body);
     // Written as core/http's sendJson does (no charset, no ETag); not imported, since http.ts uses these errors.
-    res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
+    res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(reply));
   };
 }

@@ -3,15 +3,15 @@
 import { config } from "./core/config";
 import { componentLogger } from "./core/logger";
 import { createServer } from "./app";
-import { sttAvailable, sttModel, ttsAvailable, warmUp } from "./voice";
+import { speech } from "./voice";
 
 const log = componentLogger("server");
 
 createServer().listen(config.port, () => {
   log.info({ port: config.port }, `Control server on http://localhost:${config.port} (ws + /voice)`);
-  if (sttAvailable()) log.info({ model: sttModel() }, "Speech-to-text ready");
+  if (speech.sttAvailable()) log.info({ model: speech.sttModel() }, "Speech-to-text ready");
   else log.warn("Speech-to-text missing, run tools/setup.ps1");
-  warmUp();
-  if (ttsAvailable()) log.info("Text-to-speech ready");
+  speech.warmUp();
+  if (speech.ttsAvailable()) log.info("Text-to-speech ready");
   else log.warn("Text-to-speech missing, run tools/setup.ps1");
 });
