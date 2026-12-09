@@ -1,8 +1,9 @@
 // Serves the pages and their files, with the headers they always had. Range requests answer 206 (iPad Safari asks
-// for one before it plays an mp4), or 416 past the end. The TV page is never cached; its hashed scripts and styles
-// are cached for good (a new build has new names).
+// for one before it plays an mp4), or 416 past the end. The TV page is never cached and carries its
+// Content-Security-Policy; its hashed scripts and styles are cached for good (a new build has new names).
 import type { Request, Response } from "express";
 import { byteRange } from "./assets";
+import { tvPagePolicy } from "./csp";
 import type { AssetFile, Page, PagesService } from "./pages.service";
 
 export type PagesController = ReturnType<typeof pagesController>;
@@ -58,7 +59,7 @@ export function pagesController(service: PagesService) {
 
   return {
     page: (page: Page) => {
-      return (_req: Request, res: Response): void => {
+      return (req: Request, res: Response): void => {
         const html = service.page(page);
         if (!html && page === "tv") {
           res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8" }).end(NOT_BUILT);
@@ -69,7 +70,10 @@ export function pagesController(service: PagesService) {
           return;
         }
         const headers: Record<string, string> = { "Content-Type": "text/html; charset=utf-8" };
-        if (page === "tv") headers["Cache-Control"] = "no-cache";
+        if (page === "tv") {
+          headers["Cache-Control"] = "no-cache";
+          headers["Content-Security-Policy"] = tvPagePolicy(req.headers.host);
+        }
         res.writeHead(200, headers);
         html.pipe(res);
       };

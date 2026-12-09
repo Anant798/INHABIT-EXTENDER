@@ -118,10 +118,16 @@ test("pages: nothing outside the folder, no unknown types, a bad escape is a 400
   assert.deepEqual([(await get("/assets/%E0%A4%A")).status, (await get("/assets/%E0%A4%A")).body], [400, ""]);
 });
 
-test("pages: the TV page is never cached; the phone page as before", async (t) => {
+test("pages: the TV page is never cached and has its Content-Security-Policy; the phone page has neither", async (t) => {
   const get = await setup(t);
-  assert.equal((await get("/tv")).headers.get("cache-control"), "no-cache");
-  assert.equal((await get("/")).headers.get("cache-control"), null);
+  const tv = await get("/tv"); // fetch always sends its own Host: localhost and the port
+  assert.equal(tv.headers.get("cache-control"), "no-cache");
+  const csp = tv.headers.get("content-security-policy") ?? "";
+  assert.match(csp, /^default-src 'self'; script-src 'self';/);
+  assert.match(csp, /connect-src 'self' ws:\/\/localhost:\d+ wss:\/\/localhost:\d+;/);
+  assert.match(csp, /frame-src 'self'/);
+  const phone = await get("/");
+  assert.deepEqual([phone.headers.get("cache-control"), phone.headers.get("content-security-policy")], [null, null]);
 });
 
 test("pages: before the TV page is built, /tv says what to do (503); the phone page still works", async (t) => {

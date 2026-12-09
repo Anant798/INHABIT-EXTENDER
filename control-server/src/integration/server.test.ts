@@ -67,7 +67,8 @@ test("security headers on the server's own replies, none on the room's picture p
     assert.equal(r.headers.get("x-content-type-options"), "nosniff", url);
     assert.equal(r.headers.get("x-frame-options"), "SAMEORIGIN", url);
     assert.equal(r.headers.get("referrer-policy"), "same-origin", url);
-    assert.equal(r.headers.get("content-security-policy"), null, url);
+    // Only the TV page has a Content-Security-Policy (the phone page still runs inline scripts).
+    assert.equal(r.headers.get("content-security-policy") !== null, url === "/tv", url);
   }
   const stream = await fetch(base + "/stream/"); // nothing streaming in tests: the pass-through's own 502
   await stream.arrayBuffer();
