@@ -11,6 +11,7 @@ import { componentLogger } from "./core/logger";
 import { errorHandler } from "./core/errors";
 import { notFound } from "./core/http";
 import { requestLog } from "./core/requests";
+import { securityHeaders } from "./core/security";
 import { createEventBus } from "./core/events";
 import { createWsHub } from "./core/ws-hub";
 import { CATALOGUE, OPTIONS, catalogueRouter, optionName } from "./catalogue";
@@ -42,6 +43,7 @@ export function createServer(): http.Server {
   // Every request gets an id (X-Request-Id) and one log line; health checks aren't logged.
   const httpLog = componentLogger("http");
   app.use(requestLog(httpLog));
+  app.use(securityHeaders()); // not on /stream/: Pixel Streaming's replies pass through as they are
 
   app.use(healthRouter(createHealthService({ version: appVersion(), now: Date.now })));
   app.use(catalogueRouter(CATALOGUE));

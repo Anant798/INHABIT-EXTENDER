@@ -57,6 +57,25 @@ test("every HTTP reply carries its own request id, whatever the route or status"
   assert.equal(ids.size, 5);
 });
 
+test("security headers on the server's own replies, none on the room's picture passed through", async (t) => {
+  const server = createServer().listen(0);
+  t.after(() => server.close());
+  const base = `http://localhost:${(server.address() as { port: number }).port}`;
+  for (const url of ["/", "/tv", "/state", "/catalogue", "/assets/logo.svg", "/nope"]) {
+    const r = await fetch(base + url);
+    await r.arrayBuffer();
+    assert.equal(r.headers.get("x-content-type-options"), "nosniff", url);
+    assert.equal(r.headers.get("x-frame-options"), "SAMEORIGIN", url);
+    assert.equal(r.headers.get("referrer-policy"), "same-origin", url);
+    assert.equal(r.headers.get("content-security-policy"), null, url);
+  }
+  const stream = await fetch(base + "/stream/"); // nothing streaming in tests: the pass-through's own 502
+  await stream.arrayBuffer();
+  assert.equal(stream.status, 502);
+  for (const name of ["x-content-type-options", "x-frame-options", "referrer-policy"])
+    assert.equal(stream.headers.get(name), null, name);
+});
+
 test("WebSocket: bad JSON is answered with bad_json to the sender, and the connection stays usable", async (t) => {
   const server = createServer().listen(0);
   const port = (server.address() as { port: number }).port;
