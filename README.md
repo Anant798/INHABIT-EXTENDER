@@ -86,6 +86,12 @@ It prints three addresses:
 
 Stop everything with `powershell -ExecutionPolicy Bypass -File tools\stop-demo.ps1`.
 
+**Older graphics card (Pascal: Quadro P6000, GTX 10xx)?** Add `-Dx11`. On these cards Pixel Streaming's
+H.264 encoder leaks memory under Direct3D 12 (about 1.5 GB a minute per viewer) until Unreal dies and the
+TV shows "no streamers available". Direct3D 11 doesn't leak, but the lighting looks visibly worse. Without
+the switch nothing changes (not yet checked on an RTX card: watch Task Manager's committed memory while
+someone views the stream).
+
 **Intro videos:** `tablet/assets/intro-vertical.mp4` plays on phones (portrait), `intro-landscape.mp4`
 (the client's horizontal 16 s intro, 1920 x 1080, loudness matched to the vertical one) on the PC display and
 landscape screens. They play with sound when the browser allows it: the launcher's Edge window always does;
