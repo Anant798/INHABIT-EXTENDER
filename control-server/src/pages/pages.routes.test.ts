@@ -18,7 +18,7 @@ async function setup(t: test.TestContext, { built = true } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "inhabit-pages-"));
   fs.mkdirSync(path.join(dir, "assets"));
   fs.mkdirSync(path.join(dir, "dist", "app"), { recursive: true });
-  fs.writeFileSync(path.join(dir, "index.html"), "<p>phone</p>");
+  if (built) fs.writeFileSync(path.join(dir, "dist", "index.html"), "<p>phone</p>");
   if (built) fs.writeFileSync(path.join(dir, "dist", "tv.html"), "<p>tv</p>");
   fs.writeFileSync(path.join(dir, "dist", "app", "tv-abc123.js"), "run()");
   fs.writeFileSync(path.join(dir, "dist", "app", "tv-abc123.css"), "p{}");
@@ -27,7 +27,7 @@ async function setup(t: test.TestContext, { built = true } = {}) {
   const app = express();
   app.set("strict routing", true);
   app.set("case sensitive routing", true);
-  const service = new PagesService({ phone: dir, built: path.join(dir, "dist"), assets: path.join(dir, "assets") });
+  const service = new PagesService({ built: path.join(dir, "dist"), assets: path.join(dir, "assets") });
   app.use(pagesRouter(pagesController(service)));
   app.use(notFound);
   const server = http.createServer(app).listen(0);
@@ -118,26 +118,31 @@ test("pages: nothing outside the folder, no unknown types, a bad escape is a 400
   assert.deepEqual([(await get("/assets/%E0%A4%A")).status, (await get("/assets/%E0%A4%A")).body], [400, ""]);
 });
 
-test("pages: the TV page is never cached and has its Content-Security-Policy; the phone page has neither", async (t) => {
+test("pages: both pages are never cached and have their own Content-Security-Policy", async (t) => {
   const get = await setup(t);
-  const tv = await get("/tv"); // fetch always sends its own Host: localhost and the port
-  assert.equal(tv.headers.get("cache-control"), "no-cache");
-  const csp = tv.headers.get("content-security-policy") ?? "";
-  assert.match(csp, /^default-src 'self'; script-src 'self';/);
-  assert.match(csp, /connect-src 'self' ws:\/\/localhost:\d+ wss:\/\/localhost:\d+;/);
-  assert.match(csp, /frame-src 'self'/);
-  const phone = await get("/");
-  assert.deepEqual([phone.headers.get("cache-control"), phone.headers.get("content-security-policy")], [null, null]);
+  for (const [url, frames] of [
+    ["/tv", /frame-src 'self'/],
+    ["/", /frame-src 'none'/],
+  ] as const) {
+    const page = await get(url); // fetch always sends its own Host: localhost and the port
+    assert.equal(page.headers.get("cache-control"), "no-cache", url);
+    const csp = page.headers.get("content-security-policy") ?? "";
+    assert.match(csp, /^default-src 'self'; script-src 'self';/, url);
+    assert.match(csp, /connect-src 'self'( blob:)? ws:\/\/localhost:\d+ wss:\/\/localhost:\d+;/, url);
+    assert.match(csp, frames, url);
+  }
 });
 
-test("pages: before the TV page is built, /tv says what to do (503); the phone page still works", async (t) => {
+test("pages: before the pages are built, / and /tv say what to do (503); the assets still work", async (t) => {
   const get = await setup(t, { built: false });
-  const tv = await get("/tv");
-  assert.deepEqual([tv.status, tv.headers.get("content-type"), tv.body], [503, "text/plain; charset=utf-8", NOT_BUILT]);
-  assert.equal((await get("/")).status, 200);
+  for (const url of ["/", "/index.html", "/tv", "/tv.html"]) {
+    const r = await get(url);
+    assert.deepEqual([r.status, r.headers.get("content-type"), r.body], [503, "text/plain; charset=utf-8", NOT_BUILT]);
+  }
+  assert.equal((await get("/assets/clip.mp4")).status, 200);
 });
 
-test("pages: the TV page's built scripts and styles under /app/, cached for good; nothing else there", async (t) => {
+test("pages: the pages' built scripts and styles under /app/, cached for good; nothing else there", async (t) => {
   const get = await setup(t);
   const js = await get("/app/tv-abc123.js");
   assert.deepEqual(

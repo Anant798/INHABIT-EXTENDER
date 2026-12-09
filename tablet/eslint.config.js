@@ -1,12 +1,12 @@
 // ESLint flat config (rules §3): typescript-eslint with type information, React's hooks rules, Prettier owns
-// formatting. Only the React source is linted; assets/ and the phone page are the old plain scripts.
+// formatting. Only the React source is linted; assets/ holds the plain scripts the pages share and generated code.
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 import reactHooks from "eslint-plugin-react-hooks";
 import prettier from "eslint-config-prettier";
 
 export default tseslint.config(
-  { ignores: ["dist/", "coverage/", "node_modules/", "assets/", "index.html"] },
+  { ignores: ["dist/", "coverage/", "node_modules/", "assets/"] },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   reactHooks.configs.flat.recommended,

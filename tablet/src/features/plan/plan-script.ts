@@ -1,6 +1,6 @@
-// The 2D plan's drawing and dragging are still the plain script the phone page uses (/assets/plan.js, on top of
-// plan-core.js, which the server also runs); tv.html loads both before the page's own code. This is its typed
-// front: what the TV page calls.
+// The 2D plan's drawing and dragging are still a plain script both pages load (/assets/plan.js, on top of
+// plan-core.js, which the server also runs); index.html and tv.html load both before the page's own code. This is
+// its typed front: what the pages call.
 import type { Catalogue, Choices, Layout, RoomSize } from "../../core/messages";
 
 /** What InhabitPlan.interact() returns: the plan's own selection, moves and undo. */

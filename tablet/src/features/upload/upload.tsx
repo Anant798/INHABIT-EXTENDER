@@ -1,4 +1,4 @@
-// "Upload floor plan": the plain upload card the phone page shares (/assets/upload.js) reads the plan through the
+// "Upload floor plan": the plain upload card both pages share (/assets/upload.js) reads the plan through the
 // server, asks for the ceiling height, then {"type":"room"} goes out and every screen and the 3D room take the new
 // size.
 import { useConnection, useRoomStore } from "../../core/context";
@@ -20,14 +20,16 @@ export function uploadOpen(): boolean {
   return document.querySelector(".inhabit-upload") !== null;
 }
 
-export function UploadButton() {
+/** Each page places and styles it its own way (`id`, `className`, `title`). */
+export function UploadButton({ id, className, title }: { id?: string; className?: string; title?: string }) {
   const connection = useConnection();
   const store = useRoomStore();
   return (
     <button
       type="button"
-      className="plan-upload"
-      title="Rebuild the room from a floor plan PDF"
+      id={id}
+      className={className}
+      title={title}
       onClick={() => {
         if (!window.InhabitUpload) throw new Error("/assets/upload.js isn't loaded");
         window.InhabitUpload.open({

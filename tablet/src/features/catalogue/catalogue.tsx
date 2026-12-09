@@ -1,0 +1,109 @@
+// The catalogue on the phone: a card per fitting (its models as rows, then its finishes) and a card each for the
+// wall tiles, the lighting and the shower frame. A tap sends {"type":"set"}; what's in the room is ticked once the
+// server's state has arrived (every screen sees the same).
+import type { ReactNode } from "react";
+import { useConnection, useRoom } from "../../core/context";
+import type { Catalogue, CatalogueOption } from "../../core/messages";
+import { CHIP_SECTIONS, FITTINGS, chipTitle, chosen, dotBackground, numbered, type Fitting } from "./fittings";
+
+export function Dot({ background }: { background: string | undefined }) {
+  return <span className="dot" style={{ background }} />;
+}
+
+/** Whether `value` is the one in the room; undefined until the server's state has arrived (nothing ticked yet). */
+function useSelected(catalogue: Catalogue) {
+  const { synced, choices } = useRoom();
+  return (category: keyof Catalogue, value: string) =>
+    synced ? chosen(catalogue, choices, category) === value : undefined;
+}
+
+function ChipRow({ catalogue, category }: { catalogue: Catalogue; category: keyof Catalogue }) {
+  const connection = useConnection();
+  const selected = useSelected(catalogue);
+  return (
+    <div className="chips" role="group">
+      {catalogue[category].map((o) => {
+        const on = selected(category, o.value);
+        return (
+          <button
+            key={o.value}
+            type="button"
+            className={on ? "chip selected" : "chip"}
+            aria-pressed={on}
+            title={chipTitle(o)}
+            onClick={() => connection.send({ type: "set", category, value: o.value })}
+          >
+            <Dot background={dotBackground(category, o)} />
+            {o.name}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Card({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+  return (
+    <section className="card">
+      <h2>
+        {title}
+        {note && <small>{note}</small>}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+/** Every card; `onOpen` shows a fitting in 3D (the row has already put it in the room). */
+export function CatalogueCards({
+  catalogue,
+  onOpen,
+}: {
+  catalogue: Catalogue;
+  onOpen: (fitting: Fitting, option: CatalogueOption) => void;
+}) {
+  const connection = useConnection();
+  const selected = useSelected(catalogue);
+  return (
+    <>
+      {FITTINGS.map((f) => (
+        <Card key={f.key} title={f.label} note={`${catalogue[f.key].length} models · tap one to see it in 3D`}>
+          <div className="rows">
+            {catalogue[f.key].map((opt) => {
+              const on = selected(f.key, opt.value);
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={on ? "row selected" : "row"}
+                  aria-pressed={on}
+                  onClick={() => {
+                    connection.send({ type: "set", category: f.key, value: opt.value });
+                    onOpen(f, opt);
+                  }}
+                >
+                  <img alt="" loading="lazy" src={opt.image} />
+                  <span className="t">
+                    {/* "Tap 2 (Purist Wall-Mount Tap)": the number is easy to say; voice takes either. */}
+                    <span className="name">
+                      {`${numbered(catalogue, f, opt)} `}
+                      <span className="real">{`(${opt.name})`}</span>
+                    </span>
+                    <span className="model">{`${opt.brand} ${opt.model} · ${opt.mount}`}</span>
+                  </span>
+                  <span className="go" />
+                </button>
+              );
+            })}
+          </div>
+          <ChipRow catalogue={catalogue} category={f.finish} />
+        </Card>
+      ))}
+      {CHIP_SECTIONS.map((c) => (
+        <Card key={c.key} title={c.label}>
+          <ChipRow catalogue={catalogue} category={c.key} />
+        </Card>
+      ))}
+    </>
+  );
+}

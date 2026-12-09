@@ -1,8 +1,8 @@
-// Stand-ins for the network and the plain plan scripts, for the page tests. Nothing here talks to a real server:
-// fetch answers only plan.json and /catalogue and fails the test for anything else.
+// Stand-ins for the network, the plain plan scripts, the microphone and the 3D viewer, for the page tests. Nothing
+// here talks to a real server: fetch answers only plan.json and /catalogue and fails the test for anything else.
 import { vi } from "vitest";
 import { Connection } from "../core/connection";
-import type { ServerMessage } from "../core/messages";
+import type { Catalogue, ServerMessage } from "../core/messages";
 import { RoomStore } from "../core/room-store";
 import type { InhabitPlanScript, PlanController } from "../features/plan";
 
@@ -10,6 +10,7 @@ export class FakeSocket {
   readyState = 0; // CONNECTING
   bufferedAmount = 0;
   sent: unknown[] = [];
+  onopen: (() => void) | null = null;
   onmessage: ((ev: { data: unknown }) => void) | null = null;
   onclose: (() => void) | null = null;
 
@@ -18,6 +19,7 @@ export class FakeSocket {
   }
   open(): void {
     this.readyState = 1;
+    this.onopen?.();
   }
   receive(msg: ServerMessage | string): void {
     this.onmessage?.({ data: typeof msg === "string" ? msg : JSON.stringify(msg) });
@@ -89,4 +91,101 @@ export function stubPlanScript() {
   };
   window.InhabitPlan = plan as unknown as InhabitPlanScript;
   return { plan, controller, drag: (layout: Record<string, { dx: number; dy: number }>) => send?.(layout) };
+}
+
+/** A small catalogue of the real shape (every item, a few options each), for the phone's tests. */
+export function catalogueFixture(): Catalogue {
+  const fitting = (key: string, n: number) =>
+    Array.from({ length: n }, (_, i) => {
+      const value = "ABCD"[i];
+      return {
+        value,
+        name: `${key} ${value} name`,
+        label: `${key} ${value} label`,
+        brand: "Kohler",
+        model: `K-${i + 1}`,
+        mount: i === 1 ? "wall" : "deck",
+        image: `/assets/thumb-${key}-${value}.png`,
+      };
+    }) as Catalogue["tap"];
+  const finishes = (): Catalogue["tapfinish"] => [
+    { value: "Chrome", name: "Polished Chrome", label: "Polished Chrome", code: "CP", swatch: "#ccc" },
+    { value: "Brass", name: "Vibrant Brass", label: "Vibrant Brass", code: "2MB", swatch: "#b08d57" },
+  ];
+  return {
+    tap: fitting("tap", 3),
+    commode: fitting("commode", 2),
+    washbasin: fitting("washbasin", 2),
+    showerhead: fitting("showerhead", 2),
+    walltile: [
+      { value: "Grey", name: "Grey stone" },
+      { value: "Beige", name: "Beige stone" },
+    ],
+    lighting: [
+      { value: "Daylight", name: "Daylight", swatch: "#fff" },
+      { value: "Evening", name: "Evening", label: "Warm evening", swatch: "#fa0" },
+    ],
+    tapfinish: finishes(),
+    showerheadfinish: finishes(),
+    commodefinish: finishes(),
+    washbasinfinish: finishes(),
+    screenfinish: finishes(),
+  };
+}
+
+/** A stand-in microphone for the voice feature: an audio context whose frames the test plays in. */
+export function fakeMic({ allowed = true, running = true } = {}) {
+  let process: ((e: { inputBuffer: { getChannelData(): Float32Array } }) => void) | null = null;
+  const tracks = [{ stop: vi.fn() }];
+  const ctx = {
+    state: running ? "running" : "suspended",
+    sampleRate: 16000,
+    destination: {},
+    resume: vi.fn(() => Promise.resolve()),
+    close: vi.fn(() => Promise.resolve()),
+    createMediaStreamSource: () => ({ connect: () => {} }),
+    createScriptProcessor: () => {
+      const node = {
+        connect: () => {},
+        set onaudioprocess(fn: typeof process) {
+          process = fn;
+        },
+      };
+      return node;
+    },
+  };
+  let clock = 0;
+  const deps = {
+    getUserMedia: vi.fn(() =>
+      allowed
+        ? Promise.resolve({ getTracks: () => tracks } as unknown as MediaStream)
+        : Promise.reject(new Error("no")),
+    ),
+    createContext: () => ctx as unknown as AudioContext,
+    now: () => clock,
+    wakeLock: undefined,
+  };
+  /** Plays `ms` of sound at `level` (0 silence, 0.2 speech) in 2048-sample frames, the clock moving with it. */
+  const play = (ms: number, level: number) => {
+    const frameMs = (2048 / ctx.sampleRate) * 1000;
+    for (let t = 0; t < ms; t += frameMs) {
+      clock += frameMs;
+      process?.({ inputBuffer: { getChannelData: () => new Float32Array(2048).fill(level) } });
+    }
+  };
+  return { deps, ctx, tracks, play, advance: (ms: number) => (clock += ms) };
+}
+
+/** A stand-in for /assets/model3d.js: records what is shown. */
+export function fakeModelScript() {
+  const shown: Array<{ url: string; finish: string; opts: unknown; view: Record<string, ReturnType<typeof vi.fn>> }> =
+    [];
+  const script = {
+    show: vi.fn((_el: HTMLElement, url: string, finish: string, opts: unknown) => {
+      const view = { finish: vi.fn(), turn: vi.fn(), dispose: vi.fn() };
+      shown.push({ url, finish, opts, view });
+      return { ...view, ready: Promise.resolve() };
+    }),
+  };
+  return { script, shown, load: () => Promise.resolve(script) };
 }

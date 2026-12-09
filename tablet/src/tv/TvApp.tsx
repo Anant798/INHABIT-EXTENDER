@@ -57,7 +57,7 @@ export function TvApp({ startCamera }: { startCamera?: StartCamera }) {
       <HeadTrackButton on={head.on} error={head.error} onToggle={() => void head.toggle()} />
       <EndSessionButton ref={endButton} onClick={() => setConfirming(true)} />
       <PlanView controllerRef={plan}>
-        <UploadButton />
+        <UploadButton className="plan-upload" title="Rebuild the room from a floor plan PDF" />
       </PlanView>
       <ConfirmEnd
         open={confirming}

@@ -3,8 +3,6 @@ dist/
 node_modules/
 coverage/
 package-lock.json
-# The plain scripts, styles and data the phone page and the server still load as they are (phase 12 ports the
-# phone page); model3d.js and plan.json are generated (CLAUDE.md rule 9)
+# The plain scripts, styles and data the pages and the server load as they are; model3d.js and plan.json are
+# generated (CLAUDE.md rule 9)
 assets/
-# The phone page, rebuilt in phase 12
-index.html

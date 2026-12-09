@@ -1,0 +1,44 @@
+// Pure rules for showing the catalogue on the phone (names, model numbers and colours come from the server's
+// catalogue, control-server/src/catalogue/catalogue.json). Fittings are rows that open a 3D view; tiles, lighting
+// and the shower frame are chips.
+import type { Catalogue, CatalogueOption, Choices } from "../../core/messages";
+
+export interface Fitting {
+  key: "tap" | "washbasin" | "commode" | "showerhead";
+  label: string;
+  /** The category holding its finish. */
+  finish: "tapfinish" | "washbasinfinish" | "commodefinish" | "showerheadfinish";
+}
+
+export const FITTINGS: readonly Fitting[] = [
+  { key: "tap", label: "Tap", finish: "tapfinish" },
+  { key: "washbasin", label: "Washbasin", finish: "washbasinfinish" },
+  { key: "commode", label: "Commode", finish: "commodefinish" },
+  { key: "showerhead", label: "Shower head", finish: "showerheadfinish" },
+];
+
+export const CHIP_SECTIONS: ReadonlyArray<{ key: keyof Catalogue; label: string }> = [
+  { key: "walltile", label: "Wall tiles" },
+  { key: "lighting", label: "Lighting" },
+  { key: "screenfinish", label: "Shower screen frame" },
+];
+
+/** "Tap 2": the item and its place in the catalogue (what voice understands as "tap 2"). */
+export function numbered(catalogue: Catalogue, f: Fitting, opt: CatalogueOption): string {
+  return `${f.label} ${catalogue[f.key].indexOf(opt) + 1}`;
+}
+
+/** What's in the room: the chosen option, or the first (the scene's default) when nobody chose one yet. */
+export function chosen(catalogue: Catalogue, choices: Choices, category: keyof Catalogue): string {
+  return choices[category] ?? catalogue[category][0].value;
+}
+
+/** A chip's tooltip: the maker's name and code for finishes, otherwise its label or name. */
+export function chipTitle(o: CatalogueOption): string {
+  return o.code ? `Kohler ${o.label} (${o.code})` : o.label || o.name;
+}
+
+/** A chip's dot: the tile's picture for wall tiles, otherwise the option's colour. */
+export function dotBackground(category: keyof Catalogue, o: CatalogueOption): string | undefined {
+  return category === "walltile" ? `url(/assets/tile-${o.value}.jpg) center / cover` : o.swatch;
+}

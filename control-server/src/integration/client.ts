@@ -8,11 +8,15 @@ import * as path from "path";
 import type test from "node:test";
 import WebSocket from "ws";
 
-// A stand-in for the TV page's build (tablet/dist), so the server's tests don't need the tablet built. The real
+// A stand-in for the pages' build (tablet/dist), so the server's tests don't need the tablet built. The real
 // build is checked by the tablet's own tests and npm run build.
-export function standInTvBuild(t: test.TestContext): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "inhabit-tv-"));
+export function standInBuild(t: test.TestContext): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "inhabit-pages-"));
   fs.mkdirSync(path.join(dir, "app"));
+  fs.writeFileSync(
+    path.join(dir, "index.html"),
+    '<!doctype html><script type="module" src="/app/phone-test.js"></script>',
+  );
   fs.writeFileSync(path.join(dir, "tv.html"), '<!doctype html><script type="module" src="/app/tv-test.js"></script>');
   fs.writeFileSync(path.join(dir, "app", "tv-test.js"), "");
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

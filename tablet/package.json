@@ -2,7 +2,7 @@
   "name": "inhabit-tablet",
   "version": "0.1.0",
   "private": true,
-  "description": "The TV page (React + TypeScript, built with Vite into dist/); served by the control server at /tv.",
+  "description": "The phone and TV pages (React + TypeScript, built with Vite into dist/); served by the control server at / and /tv.",
   "type": "module",
   "scripts": {
     "dev": "vite",
