@@ -108,6 +108,9 @@
 | 2026-12-09 | The JSON body is checked with Ajv in the route (`voice/request.schema.json`: an object with a string `text`; `session` anything, used only when a string; extra fields open); any mismatch answers `text_required`. The 500-character cut stays in code (`MAX_TEXT`). Schemas `voice/reply`, `voice/voice` (the caption; room's pairing caption is typed with it too) and `voice/error` are server-only and closed; tests validate the route's replies against them | All of today's checks fit; truncation isn't a refusal |
 | 2026-12-09 | Voice's `session-ended` listener is subscribed in `app.ts` before `createLegacy` (which now only turns head tracking off) | It sends nothing, so message order is unchanged (`app.test.ts`) |
 | 2026-12-09 | Accepted differences: a JSON body that isn't an object (`null`) answers `400 {"error":"text_required"}` (was `500 {"error":"internal"}`: a crash reading `.text`); `POST /voice?x=1` is answered (was 404), as `/catalogue` and `/state` were; the 500's log line now carries `method` and `path` | Failure paths only; no page sends either |
+| 2026-12-09 | Phase 6 branches from `refactor/voice` (stacked): phases 4 and 5 aren't merged yet | As phases 2–5 did |
+| 2026-12-09 | `voice/intent/` = `vocabulary.ts` (word lists, `ALL`, `ITEMS`, `words()`, `hasPhrase()`), `fuzzy.ts` (`editDistance`, `near`, `findFuzzyValue`, `fuzzyCategories`), `resolve.ts` (`exactCategories`, `findValue`, `valueIn`, `toFinish`, `resolve`, `ownersOf`, `categoryForValue`, `list`, `describe`), `handle.ts` (`Action`, `Pending`, `Turn`, `HELP`, `handle`), `addressed.ts` (its own `REQUEST_START`, `CHAT`, `MAX_REQUEST_WORDS`). `intent.ts` stays as the folder's front door (re-exports) | `intent.test.ts` imports `./intent` and must stay unchanged; `voice.service.ts` keeps its import. Code moved as it was; the only edits are the old `findCategories` split into `exactCategories` + `fuzzyCategories` (fuzzy still only when no exact word) and the help phrases named `HELP_WORDS` |
+| 2026-12-09 | Equivalence checked by running the phase 5 build's `intent.js` and the new one on a generated corpus (35,891 sentences × 6 open questions × 3 room states: 861,472 comparisons, 0 differences). The script isn't kept in the repo | A one-off proof for a pure move; the unit tests stay |
 
 ## Target structure
 
@@ -201,7 +204,7 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 | 3 | `refactor/room` | **`room/`**: choices, undo, pairing, end-session; GET /state; `set`, `undo`, `end-session` messages and schemas; `core/events.ts`; Ajv checks at the route / hub | Done, awaiting review: **114 tests, 114 pass** (92 before + 22 new), build clean, schema types current. Body middleware moved to phase 5 |
 | 4 | `refactor/view-layout` | **`view/`** (camera, view) and **`layout/`** (layout, room, 3D moves; listens to room events) | Done, awaiting review: **138 tests, 138 pass** (114 before + 24 new), build clean, schema types current |
 | 5 | `refactor/voice` | **`voice/`**: POST /voice, dialogue memory, `speech/` (Whisper, Piper, ffmpeg), `intent/` (moved whole) | Done, awaiting review: **154 tests, 154 pass** (138 before + 16 new), build clean, schema types current |
-| 6 | `refactor/intent` | `voice/intent/` split into vocabulary, fuzzy, resolve, handle, addressed; `intent.test.ts` unchanged | Not started |
+| 6 | `refactor/intent` | `voice/intent/` split into vocabulary, fuzzy, resolve, handle, addressed; `intent.test.ts` unchanged | Done, awaiting review: **170 tests, 170 pass** (154 before + 16 new), build clean, schema types current |
 | 7 | `refactor/headtrack-floorplan` | **`headtrack/`** and **`floorplan/`** | Not started |
 | 8 | `refactor/pages-stream` | **`pages/`** and **`stream/`**; `server.ts` deleted; `test.ts` split by feature | Not started |
 | 9 | `chore/tooling-foundations` | ESLint + Prettier (+ Ruff), one `npm run check`, coverage floors, request ids + request logging + security headers, `.gitattributes` for LF; each in its own commit | Not started |
@@ -340,4 +343,15 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 - `POST /floorplan` can use `rawBody({ tooLarge: { error: "That file is over 10 MB." } })` and a router-level `errorHandler(floorplanLog, { what: "Floor plan upload failed", internal: { error: "internal" } })`. Its type check (415) comes *before* the body is read today; keep that order.
 - Head tracking's `session-ended` listener is the only one left in `createLegacy`; it must stay before `view`'s in `app.ts`.
 
-**Next:** phase 6, `refactor/intent`, in a new chat.
+**Done:** Phase 6 (`refactor/intent`, stacked on `refactor/voice`):
+- `voice/intent/intent.ts` (was 379 lines) is an 11-line front door over `vocabulary.ts` (103), `fuzzy.ts` (38), `resolve.ts` (90), `handle.ts` (132), `addressed.ts` (39). `intent.test.ts` and `voice.service.ts` unchanged.
+- New tests: `vocabulary.test.ts` (5, incl. every colour, mood and model word names a catalogue option), `fuzzy.test.ts` (4), `resolve.test.ts` (7).
+
+**Phase 6 verified:**
+- `npm test`: 170 tests, 170 pass.
+- Old and new `intent.js` side by side: 861,472 comparisons, 0 differences (see Decisions).
+- `dist/main.js` on a spare port: `POST /voice` "brass tap", "make it black" (asks which), "the tap" (answers it); `/state` shows the change. The ts-node path loads the rules.
+
+**Phase 6 not verified:** the demo smoke test with Unreal and a real phone (nothing outside `voice/intent/` changed).
+
+**Next:** phase 7, `refactor/headtrack-floorplan`, in a new chat. Phases 4, 5 and 6 await review (stacked: merge 4, then 5, then 6).
