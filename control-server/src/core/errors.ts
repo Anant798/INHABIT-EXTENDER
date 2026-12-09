@@ -5,6 +5,7 @@ import type { ErrorRequestHandler } from "express";
 import type { ErrorBody } from "../generated/common/error";
 import type { WsError } from "../generated/common/ws-error";
 import { reportError, type Logger } from "./logger";
+import { requestId } from "./requests";
 
 export type { ErrorBody };
 
@@ -83,7 +84,12 @@ export interface ErrorHandlerOptions {
 export function errorHandler(log: Logger, options: ErrorHandlerOptions = {}): ErrorRequestHandler {
   return (err, req, res, _next) => {
     const { status, body } = errorBody(err);
-    if (status >= 500) reportError(log, err, options.what ?? "Request failed", { method: req.method, path: req.path });
+    if (status >= 500)
+      reportError(log, err, options.what ?? "Request failed", {
+        requestId: requestId(res),
+        method: req.method,
+        path: req.path,
+      });
     if (res.headersSent) return void res.end();
     const reply = err instanceof HttpError ? (err.reply ?? body) : (options.internal ?? body);
     // Written as core/http's sendJson does (no charset, no ETag); not imported, since http.ts uses these errors.

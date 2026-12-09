@@ -36,6 +36,27 @@ test("Express keeps today's replies: no X-Powered-By or ETag, plain JSON type, e
   }
 });
 
+test("every HTTP reply carries its own request id, whatever the route or status", async (t) => {
+  const server = createServer().listen(0);
+  t.after(() => server.close());
+  const base = `http://localhost:${(server.address() as { port: number }).port}`;
+  const ids = new Set<string>();
+  for (const [method, url] of [
+    ["GET", "/state"],
+    ["GET", "/health"],
+    ["GET", "/assets/logo.svg"],
+    ["GET", "/nope"],
+    ["POST", "/voice"],
+  ]) {
+    const r = await fetch(base + url, { method });
+    await r.arrayBuffer();
+    const id = r.headers.get("x-request-id") ?? "";
+    assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, `${method} ${url}`);
+    ids.add(id);
+  }
+  assert.equal(ids.size, 5);
+});
+
 test("WebSocket: bad JSON is answered with bad_json to the sender, and the connection stays usable", async (t) => {
   const server = createServer().listen(0);
   const port = (server.address() as { port: number }).port;

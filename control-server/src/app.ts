@@ -10,6 +10,7 @@ import { config } from "./core/config";
 import { componentLogger } from "./core/logger";
 import { errorHandler } from "./core/errors";
 import { notFound } from "./core/http";
+import { requestLog } from "./core/requests";
 import { createEventBus } from "./core/events";
 import { createWsHub } from "./core/ws-hub";
 import { CATALOGUE, OPTIONS, catalogueRouter, optionName } from "./catalogue";
@@ -37,6 +38,10 @@ export function createServer(): http.Server {
   app.set("etag", false);
   app.set("strict routing", true);
   app.set("case sensitive routing", true);
+
+  // Every request gets an id (X-Request-Id) and one log line; health checks aren't logged.
+  const httpLog = componentLogger("http");
+  app.use(requestLog(httpLog));
 
   app.use(healthRouter(createHealthService({ version: appVersion(), now: Date.now })));
   app.use(catalogueRouter(CATALOGUE));
@@ -88,7 +93,7 @@ export function createServer(): http.Server {
   app.use(pagesRouter(pagesController(new PagesService({ pages: TABLET, assets: ASSETS }))));
   app.use(streamRoutes(streamController(new StreamUpstream(config.streamPort)), hub));
   app.use(notFound);
-  app.use(errorHandler(componentLogger("http")));
+  app.use(errorHandler(httpLog));
 
   const server = http.createServer(app);
   hub.attach(server);
