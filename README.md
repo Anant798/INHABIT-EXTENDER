@@ -148,6 +148,19 @@ Set up on a new PC: `uv python install 3.12`, copy that Python to `tools\bin\pyt
 and `... segmentation-models-pytorch==0.5.0 opencv-python-headless scikit-image pymupdf`; put XPLOR's `best.pt`
 (from the project lead) at `tools\models\xplor-best.pt`.
 
+## Python tests
+
+The head tracker's maths (`tools/headtrack/head_math.py`) and the floor-plan reader's pure parts
+(`tools/floorplan/plan_scale.py`, `plan_shape.py`, and `read_plan.py` with a stand-in for XPLOR's model) have
+unit tests (stdlib `unittest`, files `test_*.py` next to the code). From the repo root:
+
+```powershell
+uv run tools/run_python_tests.py   # uv fetches Python 3.12 and the pinned numpy and OpenCV (the script's header)
+uvx ruff@0.17.6 check .; uvx ruff@0.17.6 format --check .
+```
+
+No torch, PyMuPDF, models or camera needed. The client package leaves the tests out.
+
 ## Client package
 
 A zip for a client's PC with no source code in it: the room as a packaged Unreal game (cooked `.pak`),

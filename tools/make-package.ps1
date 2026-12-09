@@ -33,6 +33,7 @@ Copy-Tree "$root\tools\models" "$app\tools\models"
 Copy-Tree "$root\tools\bin" "$app\tools\bin" @('tv-browser', '__pycache__')  # bin\python: the floor-plan reader's Python + torch
 Copy-Tree "$root\tools\floorplan" "$app\tools\floorplan" @('__pycache__')  # needs tools\models\xplor-best.pt
 Copy-Tree "$root\tools\headtrack" "$app\tools\headtrack" @('__pycache__')  # needs tools\models\face_detection_yunet_2023mar.onnx
+Get-ChildItem "$app\tools\floorplan", "$app\tools\headtrack" -Filter 'test_*.py' | Remove-Item  # tests stay at home
 Copy-Item "$root\tools\stream-peer-options.json" "$app\tools"  # STUN relays: the room's picture across the internet
 Remove-Item "$app\tools\bin\*.log" -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force "$app\node", "$app\ffmpeg" | Out-Null

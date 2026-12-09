@@ -51,6 +51,7 @@ npm run build     # both pages into tablet/dist (the server serves / and /tv fro
 npm run dev       # Vite on :5173 with the control server (npm run dev, :8787) behind it: / phone, /tv.html TV
 
 uvx ruff@0.17.6 check .; uvx ruff@0.17.6 format --check .   # Python (from the repo root; ruff.toml)
+uv run tools/run_python_tests.py   # Python tools' unit tests (unittest; head tracker maths, floor-plan reader)
 
 tools/setup.ps1       # download Whisper, Piper, models; build the streaming server
 tools/start-demo.ps1  # start everything (control server runs dist/main.js)

@@ -158,6 +158,11 @@
 | 2026-12-09 | Accepted differences on the phone: the 3D viewer's finish chips follow every `set` of that finish from any screen (the old page repainted the model but left the old chip ticked); the slider's "10° up" text follows the finger at once (the old page updated it with each send, up to 66 ms later: React keeps the input in step); the dial and slider have `aria-valuetext` from the start (old: after the first change); the closed viewer leaves the DOM (old: hidden); `/` before the build answers 503 (it always existed before) | None changes a message; checked side by side (below) |
 | 2026-12-09 | Equivalence checked with `main`'s build (old phone page) and the new one side by side on spare ports, with the same tools folder, each driven by the same script in headless Chrome 390x844 (intro, Skip, a fitting in 3D, a finish, arrow keys, Close, three chips, dial keys, tilt keys, a dial drag, Centre, the TV's view twice, the floor plan with a drag, Undo, Reset, Close, two typed requests (one a question), the upload card, end-session from another client): the **same 30 messages sent in the same order**, the same 54 received, the same visible state at all 18 checkpoints, the same console output, no exceptions, **no CSP violation**. 12 screenshots: 9 pixel-identical (the full 2,742-px page twice); the intro (another video frame), the 3D viewer twice (WebGL shading caught at another moment) and the plan (7 pixels, 1 level of anti-aliasing) differ. The script isn't kept | — |
 | 2026-12-09 | Tablet coverage floors raised to 97 % lines, 90 % branches, 92 % functions (measured 98.37 / 91.03 / 93.1) | Rules §9: raise as coverage grows |
+| 2026-12-09 | Python tests: stdlib **`unittest`**, `test_*.py` next to the code, run by `tools/run_python_tests.py` through `uv run`; the script's inline header (PEP 723) pins Python 3.12, numpy 2.5.5 and opencv-python-headless 5.1.0.95 | Nothing outside the stack to install or keep (the open question's recommendation); one cross-platform command, the pins in one place; 3.12 is the room's `tools/bin/python` |
+| 2026-12-09 | Head tracker: `head_math.py` (`head_from`, `OneEuro`, `HeadTracker.step(faces, frame_w, t)`); `head_track.py` keeps frames, the YuNet detector and printing, and reads the clock once per frame. `--selftest` dropped: its checks are now in `test_head_math.py` | The calibration, lost grace, clipping and smoothing were inside the I/O loop and untestable; a clock passed in makes them deterministic. Old code read the clock twice in a frame: microseconds apart, no visible difference |
+| 2026-12-09 | Floor-plan reader: `plan_scale.py` (`numbers_in`, `scale_note`, `fit_numbers`), `plan_shape.py` (`components`, `room_box`, `snap`, `find_door`), `plan_load.py` (`load`); `read_plan.py` keeps the model call, `preview()` and the JSON line. Tests use drawn plans (`test_helpers.py`) and a stand-in `xplor_predict` (no torch) | The plan's split (loading, door finding, number fitting, model call); the stand-in lets `read()` be tested end to end |
+| 2026-12-09 | The client package leaves `test_*.py` out of `tools/floorplan` and `tools/headtrack` | As with the server's tests ("tests stay at home"); the package runs the same code |
+| 2026-12-09 | Behaviour checked by running old and new side by side: the head tracker in a harness (stand-in YuNet with scripted faces, a clock moved per frame, 5,000 JPEG frames, three seeds, a camera size change); the reader as a script with a stand-in segmenter on the three sample PDFs, two PDFs without a scale note, a PNG, a non-image and a missing file | The real models and the tools' Python aren't on this PC |
 
 ## Target structure
 
@@ -259,7 +264,7 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 | 10 | `refactor/plan-core` | Split `plan.js` into `plan-core.js` (maths) and the drawing / editing code; server loads only the core | Done, awaiting review: **221 tests, 221 pass** (219 before + 2 new), `npm run check` clean, coverage 94.93 % lines / 90.58 % branches / 88.56 % functions. `LayoutSession.moves()` 420–520 ms → ~60 ms |
 | 11 | `refactor/tablet-react-tv` | Vite + React + TS set-up in `tablet/`, served by Express; **TV page** rebuilt as features; Vitest + Testing Library | Done, awaiting review: server **226 tests, 226 pass** (221 before + 5 new), `npm run check` clean, coverage 94.96 / 90.58 / 88.41 %; tablet **36 tests, 36 pass**, `npm run check` clean, coverage 97.54 % lines / 90.35 % branches / 89.92 % functions (floors 96 / 88 / 87). CSP on the TV page |
 | 12 | `refactor/tablet-react-phone` | **Phone page** rebuilt as features (catalogue, 3D viewer, look dial, plan, voice) | Done, awaiting review: server **227 tests, 227 pass** (226 before + 1 new), `npm run check` clean, coverage 95.04 / 90.65 / 88.41 %; tablet **76 tests, 76 pass** (36 before + 40 new), `npm run check` clean, coverage 98.37 % lines / 91.03 % branches / 93.1 % functions (floors raised to 97 / 90 / 92). CSP on both pages |
-| 13 | `refactor/python-tools` | Head tracker and floor-plan reader split + unit tests | Not started |
+| 13 | `refactor/python-tools` | Head tracker and floor-plan reader split + unit tests | Done, awaiting review: **43 Python tests, 43 pass** (head tracker 16, floor-plan reader 27); Ruff clean; old and new outputs byte-identical (see Decisions). Server and tablet untouched |
 | 14 | `refactor/unreal` | `build_level.py` package; `CommandBusClient` split, message structs matching `schema/` | Not started |
 
 ## Verification per phase
@@ -274,7 +279,6 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 
 ## Open questions (to settle when the phase starts)
 
-- **Phase 13:** Python test runner: stdlib `unittest` (nothing to install) or `pytest`. Recommendation: `unittest`, since the tools use an embedded Python from `tools/bin/`.
 - **Phase 14:** Can the owner build the Unreal project and rebuild the level after the change, to verify it?
 - **Database (later, not this refactor):** which database Prisma talks to (Postgres for row-level security, or SQLite on an offline site PC). Decide when the first table is needed.
 
@@ -630,4 +634,44 @@ recent sends) would be a behaviour change: for the owner.
   (`schema/headtrack/head`, `schema/floorplan/plan`).
 - Still untouched from earlier notes: `showerFit`'s unused `room` parameter, the HEAD routes helper.
 
-**Next:** phase 13, `refactor/python-tools`, in a new chat.
+**Phase 12 merged** into `main` (PR #15).
+
+**Done:** Phase 13 (`refactor/python-tools`, from `main`):
+- `tools/headtrack/`: `head_math.py` (`head_from`, `OneEuro`, `HeadTracker`: calibration, lost grace, clipping,
+  smoothing, the line to print), `head_track.py` (52 lines, was 126: frames, the detector, printing),
+  `test_head_math.py` (16, incl. the old `--selftest` checks).
+- `tools/floorplan/`: `plan_scale.py`, `plan_shape.py`, `plan_load.py`; `read_plan.py` (75 lines, was 207: the
+  model call, `preview()`, the JSON line); `test_plan_scale.py` (8), `test_plan_shape.py` (12), `test_read_plan.py`
+  (7, `read()` with a stand-in segmenter, `load()` of an image), `test_helpers.py` (drawn test plans).
+  `xplor_predict.py` and `make_samples.py` unchanged.
+- `tools/run_python_tests.py`: `uv run tools/run_python_tests.py` runs both folders' tests (see Decisions).
+- `tools/make-package.ps1` leaves the Python tests out.
+- Docs: `CLAUDE.md` and `README.md` commands (README "Python tests"), overview §4 and §9.1, rules §9 and
+  Appendix B ("No Python tests" removed).
+
+**Phase 13 verified:**
+- `uv run tools/run_python_tests.py`: **43 tests, 43 pass**; two deliberate breaks (the clip limit, `fit_numbers`)
+  each fail the run with exit 1. `uvx ruff@0.17.6 check .` and `format --check .` clean.
+- Old and new side by side (see Decisions): the head tracker's output identical for three seeds (about 3,100 lines
+  each, about 70 `lost`); the reader's 8 answers identical byte for byte, previews included. With the stand-in, the
+  three sample PDFs read back as drawn (2700 x 2300, door S at 1000, 800 wide; 3300 x 2600, N 1250, 800;
+  3600 x 2400, S 900, 900); a PDF without a note took its scale from the written 3000 x 2400.
+- The new `head_track.py` starts as the server starts it (`python -W ignore -u head_track.py`, the sibling import
+  found) and exits 0 when its input closes.
+
+**Phase 13 not verified:**
+- The real tools: no `tools/bin/python` with torch, no YuNet model and no XPLOR weights on this PC. Head tracking
+  and plan upload in the demo (rules §9: before merging anything that touches the room).
+- `tools/make-package.ps1` end to end (needs the cooked Unreal build); the new line was only read.
+
+**Finding (not from this phase):** an uploaded **image** (PNG, JPEG) always ends in "No scale on the drawing ...
+Type the size in": only a PDF gives a scale note or written numbers (no text is read from images). The server and
+the pages accept images. Whether to read numbers from images (OCR) or accept only PDFs is for the owner.
+
+**Notes for phase 14 (Unreal):**
+- Open question (top of this plan): can the owner build the Unreal project and rebuild the level to verify it?
+- mypy on the Python's pure code is still a known gap (rules Appendix B); `head_math.py`, `plan_scale.py` and
+  `plan_shape.py` are the natural first targets.
+- Still untouched from earlier notes: `showerFit`'s unused `room` parameter, the HEAD routes helper.
+
+**Next:** phase 14, `refactor/unreal`, in a new chat.

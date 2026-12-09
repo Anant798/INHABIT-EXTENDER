@@ -268,7 +268,7 @@ feature map for Inhabit is in the overview (§9.2).
   | Unit | Pure rules and services (with fake processes), next to the code (`x.test.ts`) | `node:test`, Vitest |
   | Integration | The real server over HTTP and WebSocket on a random port (`control-server/src/integration/`, one file per feature) | `node:test` + `ws` + `fetch` |
   | Component | Page components as a user sees them; network faked; any unfaked request fails the test | Vitest + Testing Library |
-  | Python | Pure maths of the head tracker and floor-plan reader | `unittest` or `pytest` |
+  | Python | Pure maths of the head tracker and floor-plan reader (`test_*.py` next to the code) | `unittest` (`uv run tools/run_python_tests.py`) |
   | Unreal | Compiles; the level rebuilds identically | Owner check in the editor |
   | Demo smoke test | Start the demo; change a tap by phone and by voice; undo; move a fitting on the plan; end session | By hand, before merging anything that touches the room |
 
@@ -455,4 +455,3 @@ Rules above that Inhabit doesn't meet yet. Remove a line when it's fixed. Most a
 - Phones reach the room through the internet tunnel (§18 offline rule): local HTTPS would remove that.
 - The phone link has no login and no rate limits.
 - Uploads are checked by declared type, not by their first bytes.
-- No Python tests.
