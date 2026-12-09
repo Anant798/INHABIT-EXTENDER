@@ -10,6 +10,8 @@ import { fixturesController } from "./fixtures.controller";
 import { fixturesRoutes } from "./fixtures.routes";
 import { FixturesSession } from "./fixtures.service";
 
+const straight = { pitch: 0, yaw: 0 };
+
 async function setup(t: test.TestContext) {
   const hub = createWsHub();
   const fixtures = fixturesController(new FixturesSession(), hub);
@@ -50,11 +52,11 @@ test("fixtures: the shower and the tap go on and off for every screen; extra fie
   assert.deepEqual(await b.next(), { type: "water", on: true });
   b.send({ type: "tap", on: true });
   assert.deepEqual(await a.next(), { type: "tap", on: true });
-  assert.deepEqual(fixtures.state(), { water: true, tap: true });
+  assert.deepEqual(fixtures.state(), { water: true, tap: true, angle: straight });
   a.send({ type: "water", on: false });
   assert.deepEqual(await b.next(), { type: "tap", on: true });
   assert.deepEqual(await b.next(), { type: "water", on: false });
-  assert.deepEqual(fixtures.state(), { water: false, tap: true });
+  assert.deepEqual(fixtures.state(), { water: false, tap: true, angle: straight });
 });
 
 test("fixtures: a flush is passed on to every screen as it came, without extra fields, and changes nothing", async (t) => {
@@ -64,7 +66,7 @@ test("fixtures: a flush is passed on to every screen as it came, without extra f
   a.send({ type: "flush", hard: true });
   assert.deepEqual(await a.next(), { type: "flush" });
   assert.deepEqual(await b.next(), { type: "flush" });
-  assert.deepEqual(fixtures.state(), { water: false, tap: false });
+  assert.deepEqual(fixtures.state(), { water: false, tap: false, angle: straight });
 });
 
 test("fixtures: a bad water or tap message is answered bad_command to the sender only, and changes nothing", async (t) => {
@@ -83,18 +85,46 @@ test("fixtures: a bad water or tap message is answered bad_command to the sender
   }
   b.send({ type: "flush" }); // b's first message is its own flush: it saw none of a's errors
   assert.deepEqual(await b.next(), { type: "flush" });
-  assert.deepEqual(fixtures.state(), { water: false, tap: false });
+  assert.deepEqual(fixtures.state(), { water: false, tap: false, angle: straight });
 });
 
-test("fixtures: at the end of a session the shower and the tap go off, shower first", async (t) => {
+test("fixtures: the shower head's angle goes to every screen, both angles, kept within 30 degrees", async (t) => {
+  const { fixtures, connect } = await setup(t);
+  const a = await connect();
+  const b = await connect();
+  a.send({ type: "angle", pitch: 12.34, extra: 1 });
+  assert.deepEqual(await a.next(), { type: "angle", pitch: 12.3, yaw: 0 });
+  assert.deepEqual(await b.next(), { type: "angle", pitch: 12.3, yaw: 0 });
+  b.send({ type: "angle", yaw: -50 });
+  assert.deepEqual(await a.next(), { type: "angle", pitch: 12.3, yaw: -30 });
+  assert.deepEqual(fixtures.state().angle, { pitch: 12.3, yaw: -30 });
+});
+
+test("fixtures: a bad angle message is answered bad_command to the sender only, and changes nothing", async (t) => {
+  const { fixtures, connect } = await setup(t);
+  const a = await connect();
+  const b = await connect();
+  for (const bad of [{ type: "angle" }, { type: "angle", pitch: "up" }, { type: "angle", yaw: null, pitch: 3 }]) {
+    a.send(bad);
+    assert.deepEqual(await a.next(), { type: "error", reason: "bad_command", received: bad });
+  }
+  b.send({ type: "flush" });
+  assert.deepEqual(await b.next(), { type: "flush" });
+  assert.deepEqual(fixtures.state().angle, straight);
+});
+
+test("fixtures: at the end of a session the head straightens, then the shower and the tap go off", async (t) => {
   const { fixtures, connect } = await setup(t);
   const a = await connect();
   a.send({ type: "water", on: true });
   a.send({ type: "tap", on: true });
+  a.send({ type: "angle", pitch: -10, yaw: 20 });
+  await a.next();
   await a.next();
   await a.next();
   fixtures.onSessionEnded();
+  assert.deepEqual(await a.next(), { type: "angle", pitch: 0, yaw: 0 });
   assert.deepEqual(await a.next(), { type: "water", on: false });
   assert.deepEqual(await a.next(), { type: "tap", on: false });
-  assert.deepEqual(fixtures.state(), { water: false, tap: false });
+  assert.deepEqual(fixtures.state(), { water: false, tap: false, angle: straight });
 });

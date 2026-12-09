@@ -1,7 +1,7 @@
 // Generated from schema/snapshot/state.schema.json by `npm run schema:types`. Don't edit: change the schema and regenerate.
 
 /**
- * From the server, to one client, once, right after it connects: everything it needs to show the room as it is now. Apply all of it. Put together from the room's choices, the view's camera and mode, the layout's plan moves, room size and 3D moves, whether head tracking is on, and whether the shower and the basin tap are running.
+ * From the server, to one client, once, right after it connects: everything it needs to show the room as it is now. Apply all of it. Put together from the room's choices, the view's camera and mode, the layout's plan moves, room size and 3D moves, whether head tracking is on, whether the shower and the basin tap are running, and the shower head's angle.
  */
 export interface StateMessage {
   type: "state";
@@ -28,6 +28,7 @@ export interface StateMessage {
    * Whether the basin tap is running, as the tap message's on.
    */
   tap: boolean;
+  angle: StateAngle;
   /**
    * Only when something is moved or the room is resized: where every object stands in the 3D room, as the moves message.
    */
@@ -91,6 +92,13 @@ export interface RoomDoor {
    * The door's middle, mm from the wall's west / south end.
    */
   at: number;
+}
+/**
+ * The shower head's angle, as the last angle message sent it (0, 0: straight).
+ */
+export interface StateAngle {
+  pitch: number;
+  yaw: number;
 }
 export interface UnrealMove {
   /**

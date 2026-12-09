@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createServer } from "../app";
 import { openClient } from "./client";
 
-test("the shower and the tap: on/off sent to every screen, a flush passed on, kept for new ones, bad values rejected, off after end-session", async () => {
+test("the shower, the tap and the head's angle: sent to every screen, a flush passed on, kept for new ones, bad values rejected, off and straight after end-session", async () => {
   const server = createServer().listen(0);
   const port = (server.address() as { port: number }).port;
   const a = await openClient(port);
@@ -18,20 +18,26 @@ test("the shower and the tap: on/off sent to every screen, a flush passed on, ke
   assert.deepEqual(await a.next(), { type: "tap", on: true });
   a.ws.send(JSON.stringify({ type: "flush" }));
   assert.deepEqual(await a.next(), { type: "flush" });
+  a.ws.send(JSON.stringify({ type: "angle", pitch: 45 }));
+  assert.deepEqual(await a.next(), { type: "angle", pitch: 30, yaw: 0 });
+  a.ws.send(JSON.stringify({ type: "angle", yaw: "left" }));
+  assert.equal(((await a.next()) as { type: string }).type, "error");
   const b = await openClient(port);
-  const first = (await b.next()) as { water: boolean; tap: boolean };
+  const first = (await b.next()) as { water: boolean; tap: boolean; angle: unknown };
   assert.equal(first.water, true);
   assert.equal(first.tap, true);
+  assert.deepEqual(first.angle, { pitch: 30, yaw: 0 });
   a.ws.send(JSON.stringify({ type: "end-session" }));
-  const ended: Array<{ type: string; on?: boolean }> = [];
+  const ended: Array<{ type: string; on?: boolean; pitch?: number; yaw?: number }> = [];
   for (;;) {
-    const m = (await b.next()) as { type: string; on?: boolean };
+    const m = (await b.next()) as { type: string; on?: boolean; pitch?: number; yaw?: number };
     ended.push(m);
     if (m.type === "session-ended") break;
   }
   assert.deepEqual(
-    ended.filter((m) => m.type === "water" || m.type === "tap"),
+    ended.filter((m) => m.type === "angle" || m.type === "water" || m.type === "tap"),
     [
+      { type: "angle", pitch: 0, yaw: 0 },
       { type: "water", on: false },
       { type: "tap", on: false },
     ],

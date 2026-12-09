@@ -7,7 +7,7 @@ import WebSocket from "ws";
 import { CATEGORIES } from "./catalogue";
 import { createServer } from "./app";
 
-test("app: end-session sends a set per item, then headtrack, water, tap, camera, view, layout, room, moves, and session-ended last", async (t) => {
+test("app: end-session sends a set per item, then headtrack, angle, water, tap, camera, view, layout, room, moves, and session-ended last", async (t) => {
   const server = createServer().listen(0);
   await new Promise((r) => server.once("listening", r));
   const ws = new WebSocket(`ws://localhost:${(server.address() as AddressInfo).port}`);
@@ -30,6 +30,7 @@ test("app: end-session sends a set per item, then headtrack, water, tap, camera,
     "state",
     ...CATEGORIES.map(() => "set"),
     "headtrack",
+    "angle",
     "water",
     "tap",
     "camera",
