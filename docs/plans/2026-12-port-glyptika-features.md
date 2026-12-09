@@ -169,7 +169,7 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 |---|---|---|---|
 | 0 | Get his work | — | Done (zip without `.git`) |
 | 1 | Docs: mockups, overview | `main` | Done (2026-12-09) |
-| 2 | Voice input | `feat/voice-input` | Built, PR open; real-phone check not done (2026-12-09) |
+| 2 | Voice input | `feat/voice-input` | Done (2026-12-09, PR #18) |
 | 3 | Water, tap, flush | `feat/water` | Not started |
 | 4 | Link drop, 30 fps | `fix/stream-link-drop` | Not started |
 | 5 | Shower angle | `feat/shower-angle` | Not started |
@@ -187,12 +187,13 @@ Phase 1 done (2026-12-09, straight to `main`): `docs/mockups/` copied unchanged 
 Counts used in the overview: 227 server tests, 76 page tests, 66 Python tests, 12 C++ tests. The presets in
 `docs/mockups/presets.json` were not checked against the catalogue: phase 9 does that when it serves them.
 
-Phase 2 built (2026-12-09, `feat/voice-input`, PR for the owner): server `voice/speech/transcript.ts` (phantom
+Phase 2 done (2026-12-09, `feat/voice-input`, PR #18 merged): server `voice/speech/transcript.ts` (phantom
 filter) and greedy Whisper flags with `WHISPER_NO_SPEECH_THOLD`; `addressed(text, pending, engaged)` and
 `ENGAGED_MS` (12 s) in the voice service; `X-Listen: direct` documented (schema descriptions, `command-protocol.md`,
 `overview.md`). Phone: 600 ms end of sentence, quiet voices boosted (`boost()` in `wav.ts`), tapping the listening mic
 sends the next 10 s as `direct` (`Microphone.tap()`, label "Go ahead, I'm listening"). Tests: 232 server (was 227),
-81 page (was 76); Python and C++ untouched. **Not checked:** real speech on a real phone, and the new Whisper flags on
-this PC (no Whisper run here). Before marking it done: on the phone, say a request, a follow-up within 12 s without
-"Inhabit" ("brass instead"), chat (ignored), and tap the mic then say a chat-like sentence (answered).
-Next: phase 3, `feat/water` (after the owner merges phase 2).
+81 page (was 76); Python and C++ untouched. **Checked live** in the running demo (CPU
+Whisper, base.en): silence gives nothing; Piper-spoken requests, an engaged follow-up and chat behave as intended;
+the owner then checked real speech on a real phone and found it all good. Not checked: the new flags with the GPU
+Whisper and large-v3-turbo (not installed on this PC).
+Next: phase 3, `feat/water`.
