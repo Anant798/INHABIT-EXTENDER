@@ -614,6 +614,10 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
   smoke test with Unreal and the TV.
 - `tools/make-package.ps1` end to end (needs the cooked Unreal build); `start-demo.ps1` not run.
 
+**Phase 12 demo smoke test (2026-12-09, `refactor/tablet-react-phone` at e38445f):** `tools/start-demo.ps1 -Dx11`
+with Unreal streaming; the tunnel served `/`, `/tv`, `/catalogue` and `/health`. The owner tested the new phone page
+on a real phone and the TV: everything worked as expected.
+
 **Finding (not from this phase, same in the old page):** the dial follows every `camera` message from the server
 while no finger is on it, including the echo of its own earlier sends. Arrow keys pressed faster than the echo
 comes back (seen in the side-by-side run, keys sent back to back by the script) can jump back a step; with 150 ms between keys
