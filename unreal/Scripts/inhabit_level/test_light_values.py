@@ -12,7 +12,6 @@ from inhabit_level.light_values import (
     STATES,
     led_material,
     mirror_ring,
-    srgb,
     watts,
 )
 from inhabit_level.settings import LIGHTS_JSON
@@ -53,11 +52,6 @@ class LedTest(unittest.TestCase):
     def test_daylight_strips_in_daylight_warm_otherwise(self):
         self.assertEqual(led_material("Daylight"), ("M_LED_Day", "M_LED_Day"))
         self.assertEqual(led_material("Night"), ("M_LED_Warm", "M_LED_Warm"))
-
-
-class SrgbTest(unittest.TestCase):
-    def test_linear_to_srgb_bytes(self):
-        self.assertEqual(srgb((0, 1, 0.5)), (0, 255, 188))
 
 
 class LightsJsonTest(unittest.TestCase):

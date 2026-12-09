@@ -80,10 +80,3 @@ def led_material(state):
     """The LED strips' material in a state, and the downlights' diffusers' (off when the downlights are)."""
     led = "M_LED_Day" if state == "Daylight" else "M_LED_Warm"
     return led, led if STATES[state]["down"] > 0 else "M_LED_Off"
-
-
-def srgb(c):  # light colour is an sRGB FColor; Blender gives linear
-    def f(v):
-        return 1.055 * v ** (1 / 2.4) - 0.055 if v > 0.0031308 else 12.92 * v
-
-    return round(f(c[0]) * 255), round(f(c[1]) * 255), round(f(c[2]) * 255)
