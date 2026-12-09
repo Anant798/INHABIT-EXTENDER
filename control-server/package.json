@@ -9,6 +9,8 @@
     "start": "node dist/main.js",
     "dev": "ts-node src/main.ts | pino-pretty",
     "test": "npm run build && npm run schema:check && node --test --test-timeout=20000 \"dist/**/*test.js\"",
+    "test:coverage": "npm run build && npm run schema:check && node --test --test-timeout=20000 --experimental-test-coverage --test-coverage-exclude=\"dist/**/*test.js\" --test-coverage-exclude=\"dist/integration/**\" --test-coverage-exclude=\"dist/generated/**\" --test-coverage-lines=93 --test-coverage-branches=90 --test-coverage-functions=85 \"dist/**/*test.js\"",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test:coverage",
     "schema:types": "ts-node scripts/schema-types.ts",
     "schema:check": "ts-node scripts/schema-types.ts --check",
     "format": "prettier --write .",
