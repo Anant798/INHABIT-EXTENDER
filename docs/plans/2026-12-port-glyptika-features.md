@@ -157,13 +157,14 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 | 2026-12-09 | (owner) Phase 6: commodes D and E are **shown to visitors** although they are concept shapes with no SKU | As his build did |
 | 2026-12-09 | (owner) Phase 7: the lumens and lux table is **labelled as design values** on the phone | They are not a real fixture schedule |
 | 2026-12-09 | (owner) Phase 8: the uploaded tile picture is kept **in memory only**, so it's gone on restart and at end of session | Simplest, and nothing a visitor uploads stays on disk |
+| 2026-12-09 | Phase 1: `how-inhabit-works.html` keeps his layout and text; only facts that changed were corrected (React pages, feature folders, file names, line counts, test counts, Whisper fallback, added a message-contract row and the server and page libraries). The PDF is printed from the HTML with Edge headless (`msedge --headless --no-pdf-header-footer --print-to-pdf=...`) | The code is the source of truth; the PDF must match the HTML |
 
 ## Phases and progress
 
 | # | Phase | Branch | Status |
 |---|---|---|---|
 | 0 | Get his work | — | Done (zip without `.git`) |
-| 1 | Docs: mockups, overview | `main` | Not started |
+| 1 | Docs: mockups, overview | `main` | Done (2026-12-09) |
 | 2 | Voice input | `feat/voice-input` | Not started |
 | 3 | Water, tap, flush | `feat/water` | Not started |
 | 4 | Link drop, 30 fps | `fix/stream-link-drop` | Not started |
@@ -175,4 +176,10 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 
 ## Handoff
 
-Phase 0 done: his files are at `D:\Inhabit-glyptika-2026-12-08\` (no `.git`). Nothing built yet. Next: phase 1.
+Phase 0 done: his files are at `D:\Inhabit-glyptika-2026-12-08\` (no `.git`).
+
+Phase 1 done (2026-12-09, straight to `main`): `docs/mockups/` copied unchanged (`presets.json` and 13 images);
+`docs/how-inhabit-works.html` and `.pdf` copied and corrected to today's code (3 pages); both listed in `docs/README.md`.
+Counts used in the overview: 227 server tests, 76 page tests, 66 Python tests, 12 C++ tests. The presets in
+`docs/mockups/presets.json` were not checked against the catalogue: phase 9 does that when it serves them.
+Next: phase 2, `feat/voice-input`.
