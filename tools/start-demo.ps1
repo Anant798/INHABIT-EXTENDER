@@ -2,16 +2,19 @@
 # rendering offscreen into the stream, an HTTPS tunnel so a phone can use the tablet page with
 # its microphone, and the room display (intro video, then the live room) full-screen in Edge.
 # Stop it all with tools\stop-demo.ps1.
-#   powershell -ExecutionPolicy Bypass -File tools\start-demo.ps1 [-NoTv] [-Dx11]
+#   powershell -ExecutionPolicy Bypass -File tools\start-demo.ps1 [-NoTv] [-Codec AV1|H264|VP8] [-Dx11]
 # Room (TV): http://localhost:8787/tv   Tablet on this PC: http://localhost:8787   Phone: the printed https link.
 # Needs: tools\setup.ps1 run once, control-server and tablet built (npm run build in each), the level built
 # (unreal\README.md).
 param(
     [switch]$NoTv,  # don't open the full-screen room display on this PC
-    # Render with Direct3D 11 instead of the project's Direct3D 12. Only for a Pascal card (Quadro P6000,
-    # GTX 10xx): there, Pixel Streaming's H.264 encoder leaks memory under Direct3D 12 (~1.5 GB a minute per
-    # viewer, outside Unreal's own allocations) until Unreal dies and the TV shows "no streamers available".
-    # Direct3D 11 doesn't leak, but Lumen lighting looks visibly worse. Measured 2026-12-09, driver 582.99.
+    # The stream's video encoder. AV1 by default: Pixel Streaming's default, H.264, leaks memory while someone
+    # watches (~1.5 GB a minute per viewer) until Unreal dies and every screen shows "no streamers available".
+    # A card that can't encode AV1 (before RTX 40, e.g. this PC's Quadro P6000) makes Unreal fall back to VP8 by
+    # itself (software: more CPU, memory flat). Measured 2026-12-10, driver 582.99.
+    [ValidateSet('AV1', 'H264', 'VP8')][string]$Codec = 'AV1',
+    # Render with Direct3D 11 instead of the project's Direct3D 12. Only with -Codec H264 on a Pascal card
+    # (GTX 10xx, Quadro P6000), where Direct3D 11 stops the H.264 leak; Lumen lighting looks visibly worse.
     [switch]$Dx11
 )
 $ErrorActionPreference = 'Stop'
@@ -28,7 +31,7 @@ Start-Process node -ArgumentList "dist/index.js --serve --http_root www --player
     -WorkingDirectory $web -WindowStyle Minimized
 $started = Get-Date
 $ueArgs = @("`"$root\unreal\Inhabit.uproject`"", '-game', '-RenderOffscreen', '-ResX=1920', '-ResY=1080',
-    '-PixelStreamingConnectionURL=ws://localhost:8888', '-nosplash', '-unattended')
+    '-PixelStreamingConnectionURL=ws://localhost:8888', '-nosplash', '-unattended', "-PixelStreamingEncoderCodec=$Codec")
 if ($Dx11) { $ueArgs += '-dx11' }
 Start-Process "$ue\Engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList $ueArgs
 

@@ -1,10 +1,13 @@
 #include "CommandBusClient.h"
+#include "CommandBusFrameRate.h"
 #include "CommandBusMessages.h"
 #include "CommandBusVariants.h"
 #include "Camera/CameraActor.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Engine/Engine.h"
 #include "Kismet/GameplayStatics.h"
 #include "LevelVariantSetsActor.h"
+#include "Misc/CommandLine.h"
 #include "Modules/ModuleManager.h"
 
 IMPLEMENT_MODULE(FDefaultModuleImpl, CommandBusClient);
@@ -17,6 +20,10 @@ UCommandBusClient::UCommandBusClient()
 void UCommandBusClient::BeginPlay()
 {
 	Super::BeginPlay();
+	if (GEngine)
+	{
+		GEngine->SetMaxFPS(static_cast<float>(FCommandBusFrameRate::FromCommandLine(FCommandLine::Get())));
+	}
 	Connection = MakeUnique<FCommandBusConnection>(*this, ServerUrl, [this](const FString& Message) { OnMessage(Message); });
 	Connection->Connect();
 	Connection->FetchState();

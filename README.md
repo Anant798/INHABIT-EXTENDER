@@ -92,11 +92,19 @@ It prints three addresses:
 
 Stop everything with `powershell -ExecutionPolicy Bypass -File tools\stop-demo.ps1`.
 
-**Older graphics card (Pascal: Quadro P6000, GTX 10xx)?** Add `-Dx11`. On these cards Pixel Streaming's
-H.264 encoder leaks memory under Direct3D 12 (about 1.5 GB a minute per viewer) until Unreal dies and the
-TV shows "no streamers available". Direct3D 11 doesn't leak, but the lighting looks visibly worse. Without
-the switch nothing changes (not yet checked on an RTX card: watch Task Manager's committed memory while
-someone views the stream).
+**The stream's video encoder is AV1.** Pixel Streaming's default, H.264, leaks memory while someone watches
+(about 1.5 GB a minute per viewer) until Unreal dies and the TV shows "no streamers available". A card that
+can't encode AV1 (before RTX 40: GTX 10xx, Quadro P6000, RTX 20 and 30) makes Unreal fall back to VP8 by
+itself (`Falling back to VP8 software video encoding` in its log): memory stays flat, at the cost of CPU.
+`-Codec H264` or `-Codec VP8` chooses another; `-Dx11` (Direct3D 11, visibly worse lighting) stops the H.264
+leak on a Pascal card.
+
+**The room is capped at 30 frames a second** (`-InhabitFps=N` on Unreal's command line, 10 to 120, changes it).
+Uncapped it ran at 99% GPU, and any other load made frames late, which smears the lighting.
+
+**The TV reloads the picture by itself** when it has stood still for 30 seconds (the link dropped and the
+player gave up, or the room restarted). On a client PC, `start-inhabit.ps1` also restarts the room if it
+closes or loses its picture link for 20 seconds (`logs\watchdog.log` says which).
 
 **Intro videos:** `tablet/assets/intro-vertical.mp4` plays on phones (portrait), `intro-landscape.mp4`
 (the client's horizontal 16 s intro, 1920 x 1080, loudness matched to the vertical one) on the PC display and
