@@ -25,6 +25,8 @@ doc: https://claude.ai/artifact/L2ERUewwvti8AzPpzXzVbL. A PDF/Word copy is in th
 | `architecture/deployment-proposal.md` | How Inhabit could run at many client sites (edge + control plane, security, roadmap) | Proposal: direction only, not being built |
 | `rules/engineering-rules.md` | How code is written and changed here, plus known gaps | Living |
 | `plans/` | Dated work plans: progress, decisions, handoff | Status |
+| `how-inhabit-works.html`, `.pdf` | A 3-page overview of the parts, the languages and each feature, for people outside the code | Reference: update when the structure or a feature changes |
+| `mockups/` | Four design mockups (Calacatta Ivory, Noir & Gold, Emerald Retreat, Grey Spa): `presets.json` holds each design's choices, with a commode, shower and vanity render for each and an overview image | Reference material |
 | `costing-brief.md`, `*.html`, `*.jpg`, `*.png`, `*.pdf`, `moods/`, `variants/`, `sample-plans/` | Client sheets, costing, mood and variant images, sample floor plans | Reference material |
 
 ## Where new documents go

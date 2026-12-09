@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How Inhabit works</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 14mm; }
+  * { box-sizing: border-box; }
+  body { font: 10pt/1.42 "Segoe UI", Inter, Arial, sans-serif; color: #2B2927; margin: 0; }
+  h1 { font: italic 400 26pt/1.1 Georgia, serif; margin: 0 0 2mm; }
+  h1 b { font-style: normal; font-weight: 400; color: #B08D57; }
+  .sub { color: #6B655C; margin: 0 0 6mm; border-bottom: 1.2pt solid #2B2927; padding-bottom: 3mm; }
+  h2 { font: italic 400 15pt Georgia, serif; margin: 5.5mm 0 2.5mm; break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  table { width: 100%; border-collapse: collapse; font-size: 9pt; break-inside: auto; }
+  th { text-align: left; font-weight: 600; font-size: 8pt; letter-spacing: .08em; text-transform: uppercase; color: #fff; background: #2B2927; padding: 2mm 2.5mm; }
+  td { padding: 1.6mm 2.5mm; border-bottom: .6pt solid #e2dbcf; vertical-align: top; }
+  tr { break-inside: avoid; }
+  td:first-child { font-weight: 600; width: 23%; }
+  .lang { display: inline-block; padding: .3mm 2mm; border-radius: 99px; font-size: 8pt; font-weight: 600; margin: 0 1mm .8mm 0; white-space: nowrap; }
+  .ts { background: #e3ecf7; color: #1d4a7a; } .js { background: #fbf1d4; color: #6b5210; } .cpp { background: #ece6f6; color: #4a2f7a; }
+  .py { background: #e3f1e6; color: #24572f; } .ps { background: #e6eef2; color: #2b4a5a; } .tool { background: #f1ece4; color: #5a4a35; }
+  code { font: 8.5pt Consolas, monospace; color: #5a4a35; }
+  .flow { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3mm; margin: 2mm 0 1mm; }
+  .box { border: .8pt solid #2B2927; border-radius: 3mm; padding: 2.5mm 3mm; font-size: 8.8pt; }
+  .box b { display: block; font-size: 9.5pt; margin-bottom: .8mm; }
+  .box.gold { border-color: #B08D57; background: #fff8ec; }
+  .arrow { text-align: center; color: #B08D57; font-size: 8.5pt; margin: 1mm 0; }
+  .note { color: #6B655C; font-size: 8.5pt; }
+  .page { break-before: page; }
+</style>
+</head>
+<body>
+<h1>How <b>Inhabit</b> works</h1>
+<p class="sub">Glyptika Studios · technical overview of the prototype, the languages it is written in, and what each part does · December 2026 (updated 9 December for the modular structure)</p>
+
+<h2>In one paragraph</h2>
+<p>Inhabit shows a life-like 3D bathroom on a TV and lets a visitor change it by voice or from a phone. The 3D room is
+made in <b>Blender</b> and rendered live by <b>Unreal Engine</b>. A small <b>control server</b> sits in the middle: every
+phone, the TV page, voice and the 3D room talk to it, and it tells everyone what changed. The room's picture is streamed
+to the TV page as live video, so the TV, a laptop or a phone in another city only needs a browser.</p>
+
+<h2>How the parts fit together</h2>
+<div class="flow">
+  <div class="box"><b>Phone / tablet page</b>Catalogue, voice button, look-around dial, 2D plan, plan upload, 3D product viewer. <br><span class="lang ts">React · TypeScript</span> <span class="lang js">JavaScript (plan, 3D viewer)</span></div>
+  <div class="box gold"><b>Control server</b>Keeps the design, undo, product rules, voice understanding, plan moves; passes every change to every screen. One folder per feature (room, voice, catalogue, layout, stream…). <br><span class="lang ts">TypeScript (Node.js)</span></div>
+  <div class="box"><b>3D room</b>Unreal Engine level; a C++ component receives changes and swaps models, materials, lights and the camera. <br><span class="lang cpp">C++</span> <span class="lang py">Python (build)</span></div>
+</div>
+<div class="arrow">phone ⇄ control server ⇄ 3D room (live messages over WebSocket) · 3D room → Pixel Streaming video → TV page in any browser</div>
+<div class="flow">
+  <div class="box"><b>TV / PC display page</b>Intro video, the live room, 2D plan, head-tracking button, upload. <br><span class="lang ts">React · TypeScript</span></div>
+  <div class="box"><b>Helpers run by the server</b>Speech-to-text, speech, floor-plan reader, head tracker. <br><span class="lang py">Python</span> <span class="lang tool">whisper.cpp · Piper · PyTorch · OpenCV</span></div>
+  <div class="box"><b>Content pipeline (offline)</b>Room and products modelled, measured and exported. <br><span class="lang py">Python in Blender</span> <span class="lang py">Python in Unreal</span></div>
+</div>
+
+<h2>Languages at a glance</h2>
+<table>
+  <tr><th>Language</th><th>What it is used for</th><th>Size (lines)</th></tr>
+  <tr><td><span class="lang ts">TypeScript</span></td><td>The control server, one folder per feature: messages, state and undo, voice understanding (intent), product rules, plan-to-3D moves, file upload, stream pass-through. Also the phone and TV pages (React, built with Vite). About half of the lines are automated tests.</td><td>~11,800</td></tr>
+  <tr><td><span class="lang js">JavaScript · CSS</span></td><td>The 2D floor-plan engine (shared with the server), the upload card, the 3D product viewer (three.js), and the pages' styles.</td><td>~2,200</td></tr>
+  <tr><td><span class="lang cpp">C++</span></td><td>Inside Unreal: the CommandBus component that listens to the server and changes the room, moves objects and lights, and drives the camera (look-around, head tracking). Split into connection, messages, variants, moves and view, with automated tests.</td><td>~1,100</td></tr>
+  <tr><td><span class="lang py">Python</span></td><td>Blender export (room, plan data, 3D models), the Unreal level builder (split into steps), the floor-plan reader (XPLOR AI model), the webcam head tracker, sample plans, the desktop icon, and their tests.</td><td>~2,500</td></tr>
+  <tr><td><span class="lang ps">PowerShell</span></td><td>Starting and stopping everything, the client installer (checks the PC, removes an old version, installs, adds the icon), building the client zip.</td><td>~400</td></tr>
+  <tr><td><span class="lang tool">JSON</span></td><td>Data, not code: the product catalogue (names, Kohler codes, finishes), the measured floor plan, light positions, stream relay settings, and the message contract (JSON Schema, one file per message, checked by the server).</td><td>—</td></tr>
+</table>
+
+<h2>Feature by feature</h2>
+<table>
+  <tr><th>Feature</th><th>How it works</th><th>Language · main files</th></tr>
+  <tr><td>3D bathroom</td><td>Modelled in Blender; a Python script exports the room and measures every fitting into <code>plan.json</code>. Another Python script, run inside Unreal, builds the level: materials, 23 lights, variant sets, the camera.</td><td><span class="lang py">Python</span><br><code>blender/export_room.py</code>, <code>unreal/Scripts/build_level.py</code> (steps in <code>inhabit_level/</code>)</td></tr>
+  <tr><td>Changing models, finishes, tiles, lighting</td><td>A tap on the phone (or a voice command) sends <code>{"type":"set"}</code> to the server, which applies product rules (e.g. the Vox basin needs a wall tap), keeps undo, and tells every screen; Unreal switches the matching variant.</td><td><span class="lang ts">TypeScript</span> <span class="lang cpp">C++</span><br><code>control-server/src/room/</code> (<code>pairing.ts</code>), <code>CommandBusVariants.cpp</code></td></tr>
+  <tr><td>Voice control</td><td>The phone records speech; the server turns it to text with Whisper (large-v3-turbo, good with Indian English, on the graphics card, ~1 s; the smaller base.en model if the large one is not installed), understands it with its own rules ("tap 2", "brass", "warmer", "undo"; asks "did you mean…?" when unsure), then replies out loud with Piper.</td><td><span class="lang ts">TypeScript</span> <span class="lang tool">whisper.cpp · Piper</span><br><code>voice/intent/</code>, <code>voice/speech/speech.ts</code></td></tr>
+  <tr><td>Numbered models</td><td>Each model is shown and spoken as "Tap 2 (Purist Wall-Mount Tap)"; voice accepts the number or the real name.</td><td><span class="lang ts">TypeScript</span><br><code>voice/intent/vocabulary.ts</code>, <code>tablet/src/features/catalogue/</code></td></tr>
+  <tr><td>Live room on the TV (and from anywhere)</td><td>Unreal renders the room and sends it as live video (Pixel Streaming, WebRTC). The control server passes the stream through the same secure link as the phone page, so <code>link/tv</code> works on any browser, in any city.</td><td><span class="lang ts">TypeScript</span> <span class="lang tool">Pixel Streaming · Cloudflare tunnel</span><br><code>control-server/src/stream/</code>, <code>tablet/src/tv/</code>, <code>features/stream/</code></td></tr>
+  <tr><td>Look around</td><td>A round dial on the phone turns the view all the way round; a vertical slider tilts it (up to looking straight up). Unreal turns the short way round and eases into the new angle.</td><td><span class="lang ts">TypeScript</span> <span class="lang cpp">C++</span><br><code>tablet/src/features/look/</code>, <code>CommandBusView.cpp</code></td></tr>
+  <tr><td>2D floor plan</td><td>A measured plan drawn from <code>plan.json</code>: clear floor area, clearances, door swings. Fittings, doors and shower walls can be dragged, rotated and snapped; the same code works out where every object goes in 3D, so the plan and the room always agree.</td><td><span class="lang js">JavaScript</span> (runs in the browser and in the server)<br><code>tablet/assets/plan.js</code></td></tr>
+  <tr><td>Floor-plan upload (2D to 3D)</td><td>A PDF goes to the server; Python reads it with XPLOR's trained AI model (walls, door, room) and the PDF's scale; you add the ceiling height; the room is re-fitted to that size in 2D and 3D (walls, floor, ceiling, fittings and lights move).</td><td><span class="lang py">Python</span> <span class="lang tool">PyTorch · OpenCV · PyMuPDF</span> <span class="lang js">JavaScript</span><br><code>tools/floorplan/read_plan.py</code>, <code>control-server/src/floorplan/</code>, <code>plan.js</code></td></tr>
+  <tr><td>3D product viewer</td><td>Tapping a fitting shows its real 3D model (exported from Blender), turned with a finger and zoomed with a pinch, in the chosen finish, with studio reflections.</td><td><span class="lang js">JavaScript</span> <span class="lang tool">three.js</span> <span class="lang py">Python</span><br><code>tools/viewer3d/model3d.src.js</code>, <code>tablet/src/features/viewer3d/</code>, <code>blender/export_models.py</code></td></tr>
+  <tr><td>Head tracking</td><td>The screen showing the room sends its own camera's frames; Python finds the face and eyes (OpenCV YuNet), works out the head's position in centimetres, smooths it; Unreal moves the camera with the head, like looking through a window.</td><td><span class="lang py">Python</span> <span class="lang tool">OpenCV</span> <span class="lang cpp">C++</span><br><code>tools/headtrack/head_track.py</code>, <code>control-server/src/headtrack/</code>, <code>CommandBusView.cpp</code></td></tr>
+  <tr><td>Phone link</td><td>A Cloudflare quick tunnel gives a secure https link each start, so phones may use the microphone and reach the PC from anywhere.</td><td><span class="lang ps">PowerShell</span> <span class="lang tool">cloudflared</span><br><code>package/start-inhabit.ps1</code></td></tr>
+  <tr><td>Client installer</td><td>One zip: setup checks Windows, graphics card, memory, disk; removes an older Inhabit; installs only what is missing; adds a desktop icon; starts it. No source code is shipped (compiled server, packaged 3D room).</td><td><span class="lang ps">PowerShell</span><br><code>package/setup.ps1</code>, <code>tools/make-package.ps1</code></td></tr>
+  <tr><td>Message contract</td><td>Every message between the phone, TV, server and 3D room is described once as JSON Schema; the server checks each incoming message against it and the TypeScript types are generated from it.</td><td><span class="lang tool">JSON Schema · Ajv</span><br><code>schema/</code>, <code>docs/architecture/command-protocol.md</code></td></tr>
+  <tr><td>Automated checks</td><td>227 server tests (voice understanding, product rules, the plan maths, room resizing, every route and message), 76 tests for the phone and TV pages, 66 Python tests (head tracker, floor-plan reader, level builder tables) and 12 C++ tests for the Unreal client. They run, with type, lint and format checks, before every commit.</td><td><span class="lang ts">TypeScript</span> <span class="lang py">Python</span> <span class="lang cpp">C++</span><br><code>*.test.ts</code>, <code>*.test.tsx</code> (Node test runner, Vitest), <code>test_*.py</code>, <code>CommandBusClient/Tests/</code></td></tr>
+</table>
+
+<h2>Engines and libraries used</h2>
+<p><b>Unreal Engine 5.7</b> (rendering, Pixel Streaming) · <b>Blender</b> (modelling) · <b>Node.js</b> with Express, ws, pino and Ajv (control server) · <b>React</b> and <b>Vite</b> (phone and TV pages) ·
+<b>whisper.cpp</b> with Whisper large-v3-turbo (speech to text, GPU) · <b>Piper</b> (text to speech) · <b>three.js</b> (3D
+viewer) · <b>PyTorch</b> + XPLOR's MiT-B3 U-Net (floor-plan reading) · <b>OpenCV</b> (face tracking, image work) ·
+<b>PyMuPDF</b> (PDFs) · <b>cloudflared</b> (secure link) · <b>ffmpeg</b> (audio conversion).</p>
+<p class="note">Code: github.com/glyptikapc1/Inhabit-Prototype (private). Line counts are approximate and exclude third-party code.</p>
+</body>
+</html>
