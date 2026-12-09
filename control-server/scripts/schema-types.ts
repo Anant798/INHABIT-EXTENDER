@@ -16,7 +16,7 @@ async function main() {
     const schemaPath = rel.split(path.sep).join("/");
     const schema = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, rel), "utf8"));
     const ts = await compile(schema, schema.title, {
-      cwd: SCHEMA_DIR,
+      cwd: path.join(SCHEMA_DIR, path.dirname(rel)), // a $ref to another file is relative to this one, as Ajv reads it from $id
       bannerComment: `// Generated from schema/${schemaPath} by \`npm run schema:types\`. Don't edit: change the schema and regenerate.`,
       additionalProperties: false, // only where a schema allows extra fields does the type allow them
       style: { singleQuote: false, printWidth: 120 },

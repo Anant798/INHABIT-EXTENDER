@@ -120,6 +120,15 @@
 | 2026-12-09 | `server.ts` no longer has a hub fallback: every WebSocket message type belongs to a feature, and the hub answers unknown types `bad_command` itself (same reply). `hub.fallback()` stays in `core/ws-hub.ts` unused until phase 8 removes it with `server.ts` | — |
 | 2026-12-09 | Accepted differences: `POST /floorplan?x=1` is answered (was 404), as `/voice` was; an upload whose connection fails mid-body (not over 10 MB) now answers 500 instead of 413 (nobody is left to read it); a `Content-Type` naming an `Object` property (`constructor`, `toString`) answers 415 (was a crash or a garbage file name); the 500's log line carries `method` and `path` | Failure paths only |
 | 2026-12-09 | Equivalence checked with phase 6's build (`main`) and the new one side by side on spare ports, against stand-in `head_track.py` and `read_plan.py` (real child processes, canned output): 80 lines of replies and broadcasts, identical except the random temp-file names. The stand-ins and script aren't kept | No Python with OpenCV or torch on this PC |
+| 2026-12-09 | Phase 8 branches from `main` (phase 7 and the head tracker fix merged) | — |
+| 2026-12-09 | `pages/` = `assets.ts` (pure: `ASSET_TYPES`, `assetType()`, `byteRange()`), `pages.service.ts` (`PagesService({pages, assets})`: `page()`, `asset()` with type, size and a reader), controller (`page(which)`; `asset` decodes the name from the raw URL, as before), `pages.routes.ts` (GET for `/`, `/index.html`, `/tv`, `/tv.html`; `/assets/` as a RegExp route so a bad escape stays the controller's 400 instead of the router's; HEAD answers the empty 404 as before), `index.ts`. `app.ts` passes `tablet/` and `tablet/assets` (the one copy of the path) | Layers as rules §4.1; the folders are injected so the routes are tested on a temp folder |
+| 2026-12-09 | `stream/` = `upstream.ts` (pure: `upstreamPath`, `upstreamHeaders`, `upgradeRequest`), `stream.service.ts` (`StreamUpstream(port)`: `get` and `connect` to the stream server, given values not the request), controller (`get`: status, headers and body passed on, 502 sentence when down; `onUpgrade`: bytes both ways, either side failing closes both), `stream.routes.ts` (`streamRoutes(controller, hub)`: GET `/stream/` as a RegExp route + `hub.upgrade("/stream-ws")`), `index.ts`. The port is `config.streamPort`, passed in by `app.ts` | Layers as rules §4.1; the routes are tested against a stand-in HTTP + WebSocket server on a random port |
+| 2026-12-09 | The connect-time `state` message is a small feature, **`snapshot/`**: `SnapshotService` takes the four parts as functions (`app.ts` gives `room.choices`, `view.state`, `layout.state`, `headtrack.state`), so it imports none of those features; the controller sends it with `hub.send`; the route is `hub.onConnection`. Keys stay in their old order, `moves` only when the layout gives them. It is the only connect hook, registered where `createLegacy` registered its own | The phase 4 handoff left "app.ts or a small feature" open: a feature keeps `app.ts` wiring only and gives the message a home, a schema and tests |
+| 2026-12-09 | `schema/snapshot/state.schema.json` (server-only, closed) describes the `state` message with `$ref`s to `room/choices`, `layout/layout`'s `layout`, `layout/room`'s `room` and `layout/moves`'s `move`. A `$ref` to another file is **relative to the referring file** (`../room/choices.schema.json`), as Ajv resolves it against `$id`; `scripts/schema-types.ts` now resolves each schema's refs from its own folder to match (no other generated file changed) | First cross-file refs: one shape, one place |
+| 2026-12-09 | `hub.fallback()` removed with `server.ts`; its test replaced by one for the no-handler reply (incl. a message that isn't an object). The hub's reply for unknown types is unchanged | Nothing called it since phase 7 |
+| 2026-12-09 | `test.ts` split into `src/integration/<feature>.test.ts` (catalogue, health, layout, pages, room, server, view, voice) with the helpers (`openClient`, `say`, `hear`) in `integration/client.ts`; the 22 tests' bodies and the helpers moved unchanged (checked by script). The pairing tests sit with room (the rule is room's), though they go through voice. The boundary test counts everything under `integration/` as test code (it may use `ws`) but still holds it to the front doors | One file per feature, as planned; the whole server is still tested from the outside |
+| 2026-12-09 | Accepted difference: the pages with a query (`/?x=1`, `/index.html?x=1`, `/tv?x=1`, `/tv.html?x=1`) answer the page (were 404: the old handler compared the whole URL), as `/catalogue`, `/state` and `/voice` did | No page or link sends a query; an answer is the friendlier failure |
+| 2026-12-09 | Equivalence checked with phase 7's build (`main` + the head tracker fix) and the new one side by side on a spare port, with a stand-in stream server (HTTP + WebSocket echo) on `STREAM_PORT`: the pages, HEAD and wrong methods, 17 asset URLs (traversal, bad escape, hidden, unknown type), 7 `Range` headers on the real intro video, `/stream/...` with headers and query, `/stream-ws` both ways, both again with the stand-in stopped, and a WebSocket script (connect `state`, changes, unknown types, bad JSON, a late screen's `state` with moves, end-session, `state` after). 101 lines, identical except the accepted difference. The script isn't kept | — |
 
 ## Target structure
 
@@ -173,6 +182,7 @@ core/
 | `readFloorPlan`, `POST /floorplan` | `floorplan/` | 7 |
 | `serveAsset`, page handlers | `pages/` | 8 |
 | `proxyStream`, `proxyStreamSocket` | `stream/` | 8 |
+| the connect-time `state` message | `snapshot/` | 8 |
 | what's left of `server.ts` | deleted | 8 |
 
 **Express must not change replies.** Turn off `X-Powered-By`; replace Express's HTML 404 and error pages
@@ -215,7 +225,7 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 | 5 | `refactor/voice` | **`voice/`**: POST /voice, dialogue memory, `speech/` (Whisper, Piper, ffmpeg), `intent/` (moved whole) | Done, awaiting review: **154 tests, 154 pass** (138 before + 16 new), build clean, schema types current |
 | 6 | `refactor/intent` | `voice/intent/` split into vocabulary, fuzzy, resolve, handle, addressed; `intent.test.ts` unchanged | Done, awaiting review: **170 tests, 170 pass** (154 before + 16 new), build clean, schema types current |
 | 7 | `refactor/headtrack-floorplan` | **`headtrack/`** and **`floorplan/`** | Done, awaiting review: **191 tests, 191 pass** (170 before + 21 new), build clean, schema types current |
-| 8 | `refactor/pages-stream` | **`pages/`** and **`stream/`**; `server.ts` deleted; `test.ts` split by feature | Not started |
+| 8 | `refactor/pages-stream` | **`pages/`** and **`stream/`**; `server.ts` deleted; `test.ts` split by feature | Done, awaiting review: **212 tests, 212 pass** (192 before + 20 new), build clean, schema types current. The connect-time `state` became **`snapshot/`** |
 | 9 | `chore/tooling-foundations` | ESLint + Prettier (+ Ruff), one `npm run check`, coverage floors, request ids + request logging + security headers, `.gitattributes` for LF; each in its own commit | Not started |
 | 10 | `refactor/plan-core` | Split `plan.js` into `plan-core.js` (maths) and the drawing / editing code; server loads only the core | Not started |
 | 11 | `refactor/tablet-react-tv` | Vite + React + TS set-up in `tablet/`, served by Express; **TV page** rebuilt as features; Vitest + Testing Library | Not started |
@@ -389,6 +399,32 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 - `app.ts` and `server.ts` each hold the `tablet/assets` path; `pages/` should take it from `app.ts`.
 - Split `test.ts` by feature (the plan's phase 8 row).
 
-**Phase 7 merged** into `main` (PR #9).
+**Phase 7 merged** into `main` (PR #9); the head tracker fix in PR #10.
 
-**Next:** phase 8, `refactor/pages-stream`, in a new chat.
+**Done:** Phase 8 (`refactor/pages-stream`, from `main`):
+- `pages/` is a complete feature: the phone and TV pages, `/assets/*` (flat folder, extension allow-list, `Range`), with the folders passed in by `app.ts`.
+- `stream/` is a complete feature: `/stream/*` and the `/stream-ws` upgrade passed through to Pixel Streaming on `config.streamPort`.
+- `snapshot/` (new): the connect-time `state` message, from each feature's `state()`; `schema/snapshot/state.schema.json` and its generated type.
+- `server.ts` is deleted; `app.ts` mounts only feature routers, then the empty 404 and the error handler. `hub.fallback()` is gone.
+- `src/test.ts` is now `src/integration/` (one file per feature + `client.ts`).
+- `scripts/schema-types.ts` resolves cross-file `$ref`s from the schema's own folder.
+- New tests: `pages/assets.test.ts` (2), `pages/pages.routes.test.ts` (5), `stream/upstream.test.ts` (3), `stream/stream.routes.test.ts` (5), `snapshot/snapshot.service.test.ts` (4), `snapshot/snapshot.routes.test.ts` (1).
+
+**Phase 8 verified:**
+- `npm test`: 212 tests, 212 pass.
+- Old and new builds side by side (see Decisions): 101 lines, identical except the pages answering a query.
+- The ts-node path serves `/`, `/tv`, `/assets/logo.svg`, `/health`, and `/stream/` answers 502 with nothing streaming.
+
+**Phase 8 demo smoke test (2026-12-09, `refactor/pages-stream` at cef7b25):** `tools/start-demo.ps1 -Dx11` (the PC has a Quadro P6000) with Unreal streaming. `/`, `/tv`, an asset, `/catalogue`, `/state`, `/health` and `/stream/` answered the same locally and through the tunnel; a `Range` request gave 206; `/stream-ws` reached the real signalling server (its `config` message came back). A script then played a phone over the WebSocket and `POST /voice`: tap B, "brass tap" as text, a Piper-spoken "change the lighting to daylight" through ffmpeg and Whisper, "make it black" (asked which) answered "the tap", ambient chat ignored, voice undo, phone undo, a plan move of the commode, a late screen's `state` (with 105 moves), end-session (eleven `set`s, `headtrack`, `camera`, `view`, `layout`, `room`, `moves`, `session-ended`; `/state` `{}` after). Every reply and broadcast was as expected, and Unreal's log shows each change applied (moves: 163 objects placed, 0 not found, twice). Unreal used 2.3 GB at the end.
+
+**Phase 8 not verified:** a real phone and looking at the picture on the TV.
+
+**Finding (not from this phase):** `LayoutSession.moves()` takes **420–520 ms** (measured alone in Node: 105 placements through `plan.js` in its sandbox). It runs on the event loop for every `layout` and `room` message, every model change while something is moved, end-session, and every screen that connects while something is moved, so the server answers nothing else for that long. The code is unchanged since phase 4. Phase 10 (`plan-core`) is the natural place to measure where the time goes and fix it.
+
+**Notes for phase 9 (tooling foundations):**
+- Every feature's router answers HEAD with `router.head(url, notFound)` before its GET (catalogue, room, pages, stream); a helper in `core/http` could do it, but it's a refactor of its own.
+- Request ids and request logging will see the `/assets/*` and `/stream/*` traffic too (videos, the player page's files); consider logging those at `debug`.
+- Security headers must not reach the `/stream/*` replies (they are the stream server's own) and must leave the pages working in iPad Safari; check with the integration tests and on a phone.
+- Prettier will reformat the files written before it (e.g. the long lines in `integration/`).
+
+**Next:** phase 9, `chore/tooling-foundations`, in a new chat.

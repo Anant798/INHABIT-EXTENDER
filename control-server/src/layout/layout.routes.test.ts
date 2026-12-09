@@ -1,6 +1,6 @@
 // The layout feature on its own: its WebSocket messages on a real server (random port), with a stand-in for the
-// plan files and the room's choices, without server.ts. The whole server (with the real plan) is tested from the
-// outside in src/test.ts.
+// plan files and the room's choices, without the rest of the server. The whole server (with the real plan) is tested
+// from the outside in src/integration/.
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as http from "http";

@@ -1,6 +1,6 @@
 // What the room tells other features (through core/events, so it never imports them). Listeners, subscribed in
-// app.ts: layout/ (3D moves on changed; clears the plan on session-ended), view/ (camera and view back), and
-// server.ts for head tracking and voice questions until they move to headtrack/ and voice/ (overview §9.2).
+// app.ts: layout/ (3D moves on changed; clears the plan on session-ended), view/ (camera and view back),
+// headtrack/ (tracking off) and voice/ (open questions forgotten) (overview §9.2).
 import type { Category } from "../catalogue";
 
 export type RoomEvents = {

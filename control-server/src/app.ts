@@ -1,6 +1,6 @@
 // Builds the control server: the only place that constructs and wires things (rules §4.1). Express serves
-// HTTP; the WebSocket hub shares its server and port. Migrated features are mounted first; everything not yet
-// migrated still goes to the old handler in server.ts, mounted behind them (the strangler pattern).
+// HTTP; the WebSocket hub shares its server and port. Every route and message belongs to a feature folder
+// (overview §9.2); what no feature answers gets an empty 404.
 import * as http from "http";
 import * as os from "os";
 import * as path from "path";
@@ -18,12 +18,16 @@ import { HeadTracker, headtrackController, headtrackRoutes, launchTracker } from
 import { appVersion, createHealthService, healthRouter } from "./health";
 import { LayoutSession, layoutController, layoutRoutes, planFiles } from "./layout";
 import { RoomSession, roomController, roomRouter, type RoomEvents } from "./room";
-import { createLegacy, proxyStreamSocket } from "./server";
+import { PagesService, pagesController, pagesRouter } from "./pages";
+import { SnapshotService, snapshotController, snapshotRoutes } from "./snapshot";
+import { StreamUpstream, streamController, streamRoutes } from "./stream";
 import { ViewSession, viewController, viewRoutes } from "./view";
 import { VoiceService, speech, voiceController, voiceRouter } from "./voice";
 
-// The pages' assets: the plan's code and geometry (layout/) come from here, so the 2D plan and the 3D room agree.
-const ASSETS = path.join(__dirname, "..", "..", "tablet", "assets");
+// The phone and TV pages, and their assets: the plan's code and geometry (layout/) come from there too, so the
+// 2D plan and the 3D room agree.
+const TABLET = path.join(__dirname, "..", "..", "tablet");
+const ASSETS = path.join(TABLET, "assets");
 
 export function createServer(): http.Server {
   const hub = createWsHub();
@@ -66,13 +70,18 @@ export function createServer(): http.Server {
   roomEvents.on("session-ended", view.onSessionEnded);
   roomEvents.on("session-ended", layout.onSessionEnded);
   roomEvents.on("changed", layout.onChanged);
-  // The old handler, until it is empty (phase 8).
-  app.use(createLegacy(hub, room, view, layout, headtrack));
+
+  // A screen that connects gets the whole state once, from each feature's part.
+  const snapshot = new SnapshotService({ choices: room.choices, view: view.state, layout: layout.state, headtrack: headtrack.state });
+  snapshotRoutes(snapshotController(snapshot, hub), hub);
+
+  // The pages, and the room's picture (Pixel Streaming's player page and signalling) passed through.
+  app.use(pagesRouter(pagesController(new PagesService({ pages: TABLET, assets: ASSETS }))));
+  app.use(streamRoutes(streamController(new StreamUpstream(config.streamPort)), hub));
   app.use(notFound);
   app.use(errorHandler(componentLogger("http")));
 
   const server = http.createServer(app);
-  hub.upgrade("/stream-ws", proxyStreamSocket); // the room's picture: Pixel Streaming's signalling
   hub.attach(server);
   return server;
 }

@@ -1,5 +1,5 @@
 // The room feature on its own: its router and WebSocket messages on a real server (random port), without
-// server.ts. The whole server is tested from the outside in src/test.ts.
+// the rest of the server. The whole server is tested from the outside in src/integration/.
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as http from "http";
@@ -19,7 +19,7 @@ async function setup(t: test.TestContext) {
   const events = createEventBus<RoomEvents>();
   const seen: string[] = []; // the events, as "name categories"
   events.on("changed", ({ categories }) => seen.push(`changed ${categories.join(",")}`));
-  // A listener that tells the screens something, as server.ts does: it must arrive before session-ended.
+  // A listener that tells the screens something, as headtrack/ does: it must arrive before session-ended.
   events.on("session-ended", () => { seen.push("session-ended"); hub.broadcast({ type: "listener" }); });
   const room = roomController(new RoomSession({ options: OPTIONS, name: optionName }), hub, events);
   const app = express();

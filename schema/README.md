@@ -5,9 +5,10 @@ Unreal exchange, plus the content files the server checks (`catalogue.json`). Th
 [`docs/architecture/command-protocol.md`](../docs/architecture/command-protocol.md); the two must agree.
 
 - **One file per message, one folder per feature** of the control server (`catalogue/`, `health/`, `room/`, `view/`,
-  `layout/`, `voice/`, `headtrack/`, `floorplan/`, ...). Shared shapes go in `common/`.
+  `layout/`, `voice/`, `headtrack/`, `floorplan/`, `snapshot/`). Shared shapes go in `common/`.
 - **`$id` is the file's path from this folder** (`catalogue/catalogue.schema.json`); a `$ref` to another file
-  uses that path.
+  is relative to the referring file, as Ajv resolves it against `$id`: `snapshot/state.schema.json` uses
+  `../room/choices.schema.json` and `../layout/moves.schema.json#/$defs/move`.
 - **`title` names the generated type** (`Catalogue`, `ErrorBody`).
 - The server loads every `*.schema.json` here at start-up with Ajv (`control-server/src/core/validate.ts`);
   the client package ships this folder next to the server.

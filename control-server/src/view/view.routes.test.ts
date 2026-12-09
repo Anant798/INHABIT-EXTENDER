@@ -1,5 +1,5 @@
-// The view feature on its own: its WebSocket messages on a real server (random port), without server.ts. The whole
-// server is tested from the outside in src/test.ts.
+// The view feature on its own: its WebSocket messages on a real server (random port), without the rest of the
+// server. The whole server is tested from the outside in src/integration/.
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as http from "http";

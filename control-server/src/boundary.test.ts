@@ -3,8 +3,10 @@
 // - core/ never imports a feature (or the old top-level files); generated/ imports only generated/;
 // - services and pure rules don't import Express or ws; controllers don't read files or spawn processes;
 // - no import cycles.
-// Feature = any folder directly under src/ other than core/ and generated/. Top-level files (app.ts, main.ts and
-// the old server.ts until it is gone) follow the front-door rule too.
+// Feature = any folder directly under src/ other than core/ and generated/ (integration/, the whole-server tests
+// and their helpers, counts as one: it too may use features only through their front doors; being tests, it may
+// use ws). Top-level files (app.ts, main.ts)
+// follow the front-door rule too.
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "fs";
@@ -38,7 +40,7 @@ function resolve(files: Files, from: string, spec: string): string | null {
 
 const topFolder = (file: string): string | null => (file.includes("/") ? file.split("/")[0] : null);
 const isFeature = (folder: string | null): folder is string => folder !== null && folder !== "core" && folder !== "generated";
-const isTest = (file: string) => file.endsWith(".test.ts") || file === "test.ts";
+const isTest = (file: string) => file.endsWith(".test.ts") || file.startsWith("integration/"); // with its helpers
 
 function checkBoundaries(files: Files): string[] {
   const problems: string[] = [];
@@ -112,7 +114,7 @@ test("boundaries: the check catches each kind of break", () => {
     ["room/room.service.test.ts", `import WebSocket from "ws";`], // tests may
     ["voice/index.ts", `export * from "./voice.service";`],
     ["voice/voice.service.ts", `import { z } from "../room";`], // through the front door: fine, but a cycle
-    ["server.ts", `import { OPTIONS } from "./room/room.service";`],
+    ["app.ts", `import { OPTIONS } from "./room/room.service";`],
   ]);
   const problems = checkBoundaries(files);
   const has = (re: RegExp) => assert.ok(problems.some((p) => re.test(p)), `expected ${re} in:\n${problems.join("\n")}`);
@@ -121,7 +123,7 @@ test("boundaries: the check catches each kind of break", () => {
   has(/^room\/room\.service\.ts imports express/);
   has(/^room\/room\.service\.ts imports \.\.\/voice\/voice\.service: use the voice\/ front door/);
   has(/^room\/room\.controller\.ts imports node:fs/);
-  has(/^server\.ts imports \.\/room\/room\.service: use the room\/ front door/);
+  has(/^app\.ts imports \.\/room\/room\.service: use the room\/ front door/);
   has(/^import cycle: room\/index\.ts -> room\/room\.service\.ts -> voice\/voice\.service\.ts -> room\/index\.ts$/);
   assert.ok(!problems.some((p) => /room\.routes\.ts|room\.service\.test\.ts/.test(p)), problems.join("\n"));
 });

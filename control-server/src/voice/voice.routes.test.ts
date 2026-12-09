@@ -1,6 +1,6 @@
 // POST /voice on its own: the voice router on a real server (random port) with a real room, fake speech tools and
-// a recording hub, without server.ts. Every reply is checked against schema/voice/. The whole server is tested
-// from the outside in src/test.ts.
+// a recording hub, without the rest of the server. Every reply is checked against schema/voice/. The whole
+// server is tested from the outside in src/integration/.
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as http from "http";

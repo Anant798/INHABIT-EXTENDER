@@ -1,5 +1,5 @@
 // Head tracking on its own: its WebSocket messages on a real server (random port) with a stand-in tracker,
-// without server.ts. The whole server is tested from the outside in src/test.ts.
+// without the rest of the server. The whole server is tested from the outside in src/integration/.
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as http from "http";

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "snapshot/state.schema.json",
+  "title": "StateMessage",
+  "description": "From the server, to one client, once, right after it connects: everything it needs to show the room as it is now. Apply all of it. Put together from the room's choices, the view's camera and mode, the layout's plan moves, room size and 3D moves, and whether head tracking is on.",
+  "type": "object",
+  "properties": {
+    "type": { "const": "state" },
+    "state": { "$ref": "../room/choices.schema.json" },
+    "camera": {
+      "title": "StateCamera",
+      "description": "The look-around angles, as the last camera message sent them.",
+      "type": "object",
+      "properties": {
+        "yaw": { "type": "number" },
+        "pitch": { "type": "number" }
+      },
+      "required": ["yaw", "pitch"],
+      "additionalProperties": false
+    },
+    "view": { "enum": ["3d", "plan"], "description": "What the TV page shows, as the view message's mode." },
+    "layout": { "$ref": "../layout/layout.schema.json#/$defs/layout" },
+    "room": {
+      "anyOf": [{ "type": "null" }, { "$ref": "../layout/room.schema.json#/$defs/room" }],
+      "description": "The uploaded room's size, or null for the room as built."
+    },
+    "headtrack": { "type": "boolean", "description": "Whether head tracking is on." },
+    "moves": {
+      "type": "array",
+      "items": { "$ref": "../layout/moves.schema.json#/$defs/move" },
+      "description": "Only when something is moved or the room is resized: where every object stands in the 3D room, as the moves message."
+    }
+  },
+  "required": ["type", "state", "camera", "view", "layout", "room", "headtrack"],
+  "additionalProperties": false
+}
