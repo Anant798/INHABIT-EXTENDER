@@ -11,6 +11,7 @@ or {"error": "..."}.
 4. Millimetres: from a "1:N" scale note in the PDF, else from the dimension numbers written on the drawing
    (the pair that fits the room's width and depth). Heights are never on a plan: the page asks for them.
 """
+
 import base64
 import json
 import os
@@ -41,7 +42,11 @@ def load(path):
     page = doc[0]
     text = page.get_text()
     # The linework's extent (walls, doors, dimension lines), so titles and notes around it are cropped away.
-    boxes = [d["rect"] for d in page.get_drawings() if d["rect"].width * d["rect"].height > 0 or d["rect"].width + d["rect"].height > 20]
+    boxes = [
+        d["rect"]
+        for d in page.get_drawings()
+        if d["rect"].width * d["rect"].height > 0 or d["rect"].width + d["rect"].height > 20
+    ]
     clip = page.rect
     if boxes:
         r = fitz.Rect(boxes[0])
@@ -70,8 +75,11 @@ def snap(gray, box):
     res = []
     for horiz in (True, False):
         lo_hits, hi_hits = [], []
-        span = range(y0 + (y1 - y0) // 6, y1 - (y1 - y0) // 6, max(1, (y1 - y0) // 30)) if horiz else \
-            range(x0 + (x1 - x0) // 6, x1 - (x1 - x0) // 6, max(1, (x1 - x0) // 30))
+        span = (
+            range(y0 + (y1 - y0) // 6, y1 - (y1 - y0) // 6, max(1, (y1 - y0) // 30))
+            if horiz
+            else range(x0 + (x1 - x0) // 6, x1 - (x1 - x0) // 6, max(1, (x1 - x0) // 30))
+        )
         for k in span:
             line = dark[k, :] if horiz else dark[:, k]
             mid = (x0 + x1) // 2 if horiz else (y0 + y1) // 2
@@ -82,8 +90,12 @@ def snap(gray, box):
             if len(hi):
                 hi_hits.append(mid + hi[0])
         # Median over the lines: the door gap and the swing only spoil a few of them.
-        res.append((int(np.median(lo_hits)) if lo_hits else (x0 if horiz else y0),
-                    int(np.median(hi_hits)) if hi_hits else (x1 if horiz else y1)))
+        res.append(
+            (
+                int(np.median(lo_hits)) if lo_hits else (x0 if horiz else y0),
+                int(np.median(hi_hits)) if hi_hits else (x1 if horiz else y1),
+            )
+        )
     (sx0, sx1), (sy0, sy1) = res
     return sx0, sy0, sx1, sy1
 
@@ -127,8 +139,12 @@ def find_door(mask, gray, room, mmpx):
     if not found:
         return None
     near, _, wall, a, b = max(found)  # the opening the model's door pixels point at (else the widest)
-    return {"wall": wall, "at": round((a + b) / 2 * mmpx / 10) * 10, "width": round((b - a) * mmpx / 10) * 10,
-            "model": bool(near)}
+    return {
+        "wall": wall,
+        "at": round((a + b) / 2 * mmpx / 10) * 10,
+        "width": round((b - a) * mmpx / 10) * 10,
+        "model": bool(near),
+    }
 
 
 def fit_numbers(numbers, wpx, dpx):
@@ -173,7 +189,13 @@ def read(path, model_path=MODEL):
     if s < 1:
         view = cv2.resize(view, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
     ok, jpg = cv2.imencode(".jpg", view, [cv2.IMWRITE_JPEG_QUALITY, 80])
-    return {"w": w, "d": d, "door": door, "scale": how, "preview": "data:image/jpeg;base64," + base64.b64encode(jpg).decode()}
+    return {
+        "w": w,
+        "d": d,
+        "door": door,
+        "scale": how,
+        "preview": "data:image/jpeg;base64," + base64.b64encode(jpg).decode(),
+    }
 
 
 if __name__ == "__main__":

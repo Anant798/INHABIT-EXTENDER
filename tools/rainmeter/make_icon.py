@@ -2,6 +2,7 @@
 glass shows through, like the skin's other icons) and the door handle as a coral dot, the desktop's accent colour.
     python make_icon.py <out.png>     -> 240 x 240 RGBA
 """
+
 import sys
 
 import cv2

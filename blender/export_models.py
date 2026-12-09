@@ -23,9 +23,18 @@ for item, models in ITEMS.items():
             o.material_slots[0].material = finish
             o.select_set(True)
         path = os.path.join(OUT, f"model-{item}-{v}.glb")
-        bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True,
-                                  export_yup=True, export_texcoords=False, export_materials="EXPORT",
-                                  export_cameras=False, export_lights=False, export_animations=False)
+        bpy.ops.export_scene.gltf(
+            filepath=path,
+            export_format="GLB",
+            use_selection=True,
+            export_apply=True,
+            export_yup=True,
+            export_texcoords=False,
+            export_materials="EXPORT",
+            export_cameras=False,
+            export_lights=False,
+            export_animations=False,
+        )
         for o, hv, hr, hs, m in keep:
             o.material_slots[0].material = m
             o.hide_viewport, o.hide_render = hv, hr

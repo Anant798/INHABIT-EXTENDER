@@ -18,10 +18,26 @@ O = bpy.data.objects
 # they aren't drawn on a floor plan.
 GROUPS = [  # (id, label, kind, objects); kind: builtin | fixture | shower | glass | rug | above | wallitem
     ("ledge", "Ledge (WC carrier)", "builtin", ["SM_Room_Ledge"]),
-    ("vanity", "Vanity", "builtin", ["SM_Vanity_Cabinet", "SM_Vanity_Counter", "SM_Vanity_Drawer_0", "SM_Vanity_Drawer_1",
-                                      "SM_Vanity_Pull_0", "SM_Vanity_Pull_1"]),
+    (
+        "vanity",
+        "Vanity",
+        "builtin",
+        [
+            "SM_Vanity_Cabinet",
+            "SM_Vanity_Counter",
+            "SM_Vanity_Drawer_0",
+            "SM_Vanity_Drawer_1",
+            "SM_Vanity_Pull_0",
+            "SM_Vanity_Pull_1",
+        ],
+    ),
     ("warmer", "Towel warmer", "wallitem", ["SM_TowelWarmer"]),
-    ("towelbar", "Towel bar", "wallitem", ["SM_TowelBar", "SM_Towel_Bath", "SM_TowelBar_Post_0.18", "SM_TowelBar_Post_0.76"]),
+    (
+        "towelbar",
+        "Towel bar",
+        "wallitem",
+        ["SM_TowelBar", "SM_Towel_Bath", "SM_TowelBar_Post_0.18", "SM_TowelBar_Post_0.76"],
+    ),
     ("shower", "Shower", "shower", ["SM_Shower_Tray"]),
     ("drain", "Linear drain", "rug", ["SM_Shower_Drain"]),
     ("glass_fixed", "Fixed glass", "glass", ["SM_Shower_Glass"]),
@@ -31,29 +47,63 @@ OPTIONS = {"commode": "ABC", "washbasin": "ABC", "tap": "ABCD", "showerhead": "A
 # Moved with an item in the 3D room when it is moved on the plan, but not part of its footprint: what stands
 # on it or hangs from it, and the shower glass's frame. Names that start with these prefixes.
 CARRY = {
-    "ledge": ["SM_TowelRoll_", "SM_Bottle_Ledge", "SM_Candle", "SM_Vase", "SM_Plant_", "SM_RollHolder_", "SM_ToiletRoll"],
+    "ledge": [
+        "SM_TowelRoll_",
+        "SM_Bottle_Ledge",
+        "SM_Candle",
+        "SM_Vase",
+        "SM_Plant_",
+        "SM_RollHolder_",
+        "SM_ToiletRoll",
+    ],
     "vanity": ["SM_Bottle_Vanity", "SM_Soap_Vanity", "SM_Tray_Counter"],
     "towelbar": ["SM_TowelBar_Rose_"],
-    "glass_fixed": ["SM_Shower_Channel_Wall", "SM_Shower_Channel_Floor", "SM_Shower_Frame_Edge", "SM_Shower_Frame_Top", "SM_Shower_Post"],
+    "glass_fixed": [
+        "SM_Shower_Channel_Wall",
+        "SM_Shower_Channel_Floor",
+        "SM_Shower_Frame_Edge",
+        "SM_Shower_Frame_Top",
+        "SM_Shower_Post",
+    ],
     "glass_return": ["SM_Shower_Frame_Return"],
 }
-DOOR_OBJECTS = {"Shower door": ["SM_Shower_Glass_Door", "SM_Shower_Frame_Door", "SM_Shower_Frame_Pull"],
-                "Door": ["SM_Door_Leaf", "SM_Door_Jamb_L", "SM_Door_Jamb_R", "SM_Door_Head", "SM_Door_Architrave_L",
-                         "SM_Door_Architrave_R", "SM_Door_Architrave_Top", "SM_Door_Lever", "SM_Door_Rose", "SM_Door_Spindle"]}
-WALL_OBJECTS = {"S": "SM_Room_Wall_South", "N": "SM_Room_Wall_North", "W": "SM_Room_Wall_West", "E": "SM_Room_Wall_East"}
+DOOR_OBJECTS = {
+    "Shower door": ["SM_Shower_Glass_Door", "SM_Shower_Frame_Door", "SM_Shower_Frame_Pull"],
+    "Door": [
+        "SM_Door_Leaf",
+        "SM_Door_Jamb_L",
+        "SM_Door_Jamb_R",
+        "SM_Door_Head",
+        "SM_Door_Architrave_L",
+        "SM_Door_Architrave_R",
+        "SM_Door_Architrave_Top",
+        "SM_Door_Lever",
+        "SM_Door_Rose",
+        "SM_Door_Spindle",
+    ],
+}
+WALL_OBJECTS = {
+    "S": "SM_Room_Wall_South",
+    "N": "SM_Room_Wall_North",
+    "W": "SM_Room_Wall_West",
+    "E": "SM_Room_Wall_East",
+}
 
 
 def carried(gid):
-    return sorted(o.name for o in O if o.type == 'MESH' and any(o.name.startswith(p) for p in CARRY.get(gid, [])))
+    return sorted(o.name for o in O if o.type == "MESH" and any(o.name.startswith(p) for p in CARRY.get(gid, [])))
 
 
 def footprint(names):
     dg = bpy.context.evaluated_depsgraph_get()
     pts, zs = [], []
     for n in names:
-        e = O[n].evaluated_get(dg); m = e.to_mesh()
+        e = O[n].evaluated_get(dg)
+        m = e.to_mesh()
         for v in m.vertices:
-            p = e.matrix_world @ v.co; pts.append((p.x, p.y)); zs.append(p.z)
+            p = e.matrix_world @ v.co
+            pts.append((p.x, p.y))
+            zs.append(p.z)
         e.to_mesh_clear()
     return hull(pts), [round(min(zs) * 1000), round(max(zs) * 1000)]
 
@@ -65,10 +115,12 @@ def hull(pts):  # Andrew's monotone chain, counter-clockwise, in mm
     cross = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
     lo, up = [], []
     for p in pts:
-        while len(lo) >= 2 and cross(lo[-2], lo[-1], p) <= 0: lo.pop()
+        while len(lo) >= 2 and cross(lo[-2], lo[-1], p) <= 0:
+            lo.pop()
         lo.append(p)
     for p in reversed(pts):
-        while len(up) >= 2 and cross(up[-2], up[-1], p) <= 0: up.pop()
+        while len(up) >= 2 and cross(up[-2], up[-1], p) <= 0:
+            up.pop()
         up.append(p)
     return [list(p) for p in lo[:-1] + up[:-1]]
 
@@ -91,28 +143,43 @@ def door(leaf, handle, label):
     inward_sign = 1 if perp > 0 else -1
     if along_x:
         hinge_x = lx0 if (hx0 + hx1) / 2 > (lx0 + lx1) / 2 else lx1
-        y = (ly0 + ly1) / 2; w = lx1 - lx0
+        y = (ly0 + ly1) / 2
+        w = lx1 - lx0
         far = lx1 if hinge_x == lx0 else lx0
         hinge, closed, opened = [hinge_x, y], [far, y], [hinge_x, y + inward_sign * w]
     else:
         hinge_y = ly0 if (hy0 + hy1) / 2 > (ly0 + ly1) / 2 else ly1
-        x = (lx0 + lx1) / 2; w = ly1 - ly0
+        x = (lx0 + lx1) / 2
+        w = ly1 - ly0
         far = ly1 if hinge_y == ly0 else ly0
         hinge, closed, opened = [x, hinge_y], [x, far], [x + inward_sign * w, hinge_y]
-    return {"label": label, "hinge": [mm(v) for v in hinge], "closed": [mm(v) for v in closed],
-            "open": [mm(v) for v in opened], "width": mm(w), "objects": DOOR_OBJECTS.get(label, [])}
+    return {
+        "label": label,
+        "hinge": [mm(v) for v in hinge],
+        "closed": [mm(v) for v in closed],
+        "open": [mm(v) for v in opened],
+        "width": mm(w),
+        "objects": DOOR_OBJECTS.get(label, []),
+    }
 
 
 # Unhide everything: Blender doesn't update a hidden object's matrix (see README). Restored at the end.
 objs = list(O)
 state = {o.name: (o.hide_viewport, o.hide_render, o.hide_get()) for o in objs}
 for o in objs:
-    o.hide_viewport = False; o.hide_render = False; o.hide_set(False)
+    o.hide_viewport = False
+    o.hide_render = False
+    o.hide_set(False)
 bpy.context.view_layer.update()
 try:
     os.makedirs(os.path.dirname(FBX), exist_ok=True)
-    bpy.ops.export_scene.fbx(filepath=FBX, object_types={'MESH'}, apply_scale_options='FBX_SCALE_UNITS',
-                             use_mesh_modifiers=True, mesh_smooth_type='FACE')
+    bpy.ops.export_scene.fbx(
+        filepath=FBX,
+        object_types={"MESH"},
+        apply_scale_options="FBX_SCALE_UNITS",
+        use_mesh_modifiers=True,
+        mesh_smooth_type="FACE",
+    )
 
     (fx0, fy0, _), (fx1, fy1, _) = box("SM_Room_Floor")
     (_, _, _), (_, _, ceil) = box("SM_FalseCeiling")
@@ -130,28 +197,41 @@ try:
             poly, z = footprint(names)
             # Wholly above the 1.2 m cut plane (shower heads): drawn dashed, not floor space.
             kind = "above" if z[0] > 1200 else "fixture"
-            items.append({"id": f"{cat}-{v}", "category": cat, "option": v, "kind": kind, "poly": poly, "z": z, "objects": names})
+            items.append(
+                {"id": f"{cat}-{v}", "category": cat, "option": v, "kind": kind, "poly": poly, "z": z, "objects": names}
+            )
     plan = {
         "source": "blender/room/room_shell.blend via blender/export_room.py",
         "generated": datetime.datetime.now().isoformat(timespec="seconds"),
         "room": {"w": mm(fx1 - fx0), "d": mm(fy1 - fy0), "wall": mm(wy1 - wy0), "ceiling": mm(ceil - 0.15)},
         "openings": [{"wall": "south", "from": mm(jl[1][0]), "to": mm(jr[0][0]), "label": "Door"}],
-        "doors": [door("SM_Door_Leaf", "SM_Door_Lever", "Door"),  # lever on the room side: opens into the room
-                  door("SM_Shower_Glass_Door", "SM_Shower_Frame_Pull", "Shower door")],  # pull outside: opens out
+        "doors": [
+            door("SM_Door_Leaf", "SM_Door_Lever", "Door"),  # lever on the room side: opens into the room
+            door("SM_Shower_Glass_Door", "SM_Shower_Frame_Pull", "Shower door"),
+        ],  # pull outside: opens out
         "items": items,
         # The walls as built (for the room door moving to another wall in 3D): mesh names, height, door head.
-        "walls": {"objects": WALL_OBJECTS, "height": mm(box("SM_Room_Wall_South")[1][2]),
-                  "doorHead": mm(box("SM_Door_Head")[1][2])},
+        "walls": {
+            "objects": WALL_OBJECTS,
+            "height": mm(box("SM_Room_Wall_South")[1][2]),
+            "doorHead": mm(box("SM_Door_Head")[1][2]),
+        },
     }
     # Everything else in the 3D room (walls, floor, ceiling, lights' fittings, props, the mirror), with its
     # box [x0, x1, y0, y1, z0, z1] in mm: for a room resized from an uploaded floor plan (plan.js resize).
     covered = {n for i in items for n in i["objects"]} | {n for ns in DOOR_OBJECTS.values() for n in ns}
-    plan["shell"] = [{"name": o.name, "box": [mm(lo[0]), mm(hi[0]), mm(lo[1]), mm(hi[1]), mm(lo[2]), mm(hi[2])]}
-                     for o in sorted(O, key=lambda o: o.name) if o.type == 'MESH' and o.name not in covered
-                     for lo, hi in [box(o.name)]]
+    plan["shell"] = [
+        {"name": o.name, "box": [mm(lo[0]), mm(hi[0]), mm(lo[1]), mm(hi[1]), mm(lo[2]), mm(hi[2])]}
+        for o in sorted(O, key=lambda o: o.name)
+        if o.type == "MESH" and o.name not in covered
+        for lo, hi in [box(o.name)]
+    ]
     with open(PLAN, "w", encoding="utf8", newline="\n") as f:
         json.dump(plan, f, separators=(",", ":"))
     print(f"EXPORT_OK fbx={FBX} plan={PLAN} items={len(items)}")
 finally:
     for o in objs:
-        hv, hr, hs = state[o.name]; o.hide_viewport = hv; o.hide_render = hr; o.hide_set(hs)
+        hv, hr, hs = state[o.name]
+        o.hide_viewport = hv
+        o.hide_render = hr
+        o.hide_set(hs)

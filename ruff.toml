@@ -4,7 +4,8 @@ required-version = "==0.17.6"
 line-length = 120
 # The oldest Python that runs these scripts: Blender's and Unreal's bundled Python, and tools/bin/python.
 target-version = "py311"
-extend-exclude = ["unreal/Samples", "tools/bin", "tools/models"]
+# xplor_predict.py is XPLOR's code, kept unchanged (see its first line).
+extend-exclude = ["unreal/Samples", "tools/bin", "tools/models", "tools/floorplan/xplor_predict.py"]
 
 [lint]
 # pycodestyle errors, pyflakes, import order, pyupgrade, bugbear
