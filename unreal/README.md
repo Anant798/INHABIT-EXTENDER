@@ -23,6 +23,7 @@ Message format: `../docs/architecture/command-protocol.md` and `../schema/`.
 | `CommandBusVariants` | `set`: switches the Variant Set named by the category to the variant named by the value |
 | `CommandBusMoves` | `moves`: places the objects moved on the floor plan, by actor tag |
 | `CommandBusView` | `camera`, `layout`'s camera entry and `head`: the TV camera's turn, spot and head movement (plain maths) |
+| `CommandBusFrameRate` | The room's frame cap, set at start: 30 frames a second, or `-InhabitFps=N` (10 to 120). Uncapped, the room ran at 99% GPU and late frames smeared the lighting |
 | `Tests/` | Automation tests for the parsing and the camera maths (see Test) |
 
 ## The level is built by a script
@@ -67,8 +68,8 @@ shadows (the long cove strips need area shadows), no baked lighting.
 
 ## Test
 
-**Unit tests, no level needed.** The listener's parsing and camera maths (15 automation tests,
-`Inhabit.CommandBus`: messages, moves, view, water timing), headless after a build:
+**Unit tests, no level needed.** The listener's parsing and camera maths (16 automation tests,
+`Inhabit.CommandBus`: messages, moves, view, water timing, frame cap), headless after a build:
 
 ```powershell
 & "C:\Program Files\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\Inhabit.uproject" -ExecCmds="Automation RunTests Inhabit.CommandBus;Quit" -nullrhi -unattended -nosplash

@@ -168,6 +168,10 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 | 2026-12-10 | Phase 3: the level's actor index moved out of `FCommandBusMover` into `CommandBusActors`, shared by the moves and the water; the water's frame timing is a pure `FCommandBusFlipbook` with tests | His code had one `FindActor` in the client; today's client is split into files |
 | 2026-12-10 | Phase 3: a missing water frame is logged once, not every frame (his logged it on every tick) | Same behaviour otherwise; a log flood helps nobody |
 | 2026-12-10 | Phase 3: `bake_water.py` ported with Ruff's style; the tap's frame function became a top-level `tap_frame(..., stream)` (Ruff B023). Same random numbers in the same order | Behaviour unchanged; a test bake made all 462 frames |
+| 2026-12-10 | (owner) Phase 4: **AV1 where the card can encode it.** Both start scripts ask Unreal for AV1, as his did; a card without AV1 (this PC's Quadro P6000) makes Unreal fall back to VP8 by itself (`Falling back to VP8 software video encoding`), so no detection code is needed. `start-demo.ps1` gets `-Codec AV1\|H264\|VP8` (default AV1); `-Dx11` is now only needed with `-Codec H264` on Pascal | Tested here: AV1 asked for, VP8 used, picture fine on Direct3D 12 and memory flat while watched (it leaked ~1.5 GB a minute with H.264) |
+| 2026-12-10 | Phase 4: the TV's stall check counts the video's **decoded frames** (`getVideoPlaybackQuality().totalVideoFrames`), not its `currentTime` as his did. Same rule otherwise: checked every 10 s, reloaded after 3 still checks (30 s) | Tested here: with the room killed, a live WebRTC video's `currentTime` keeps running, so his check never fired and the TV stayed on "Disconnected. Click to restart."; with frames it recovered by itself |
+| 2026-12-10 | Phase 4: the 30 fps cap is set in the C++ client's `BeginPlay` (so it also applies to `start-demo.ps1`'s editor `-game`), read by a pure `FCommandBusFrameRate::FromCommandLine` with a test; `-InhabitFps=N`, 10 to 120 | His code; `t.MaxFPS` on the command line is overridden by the game's user settings |
+| 2026-12-10 | Phase 4: the watchdog stays in `package/start-inhabit.ps1` only (not `start-demo.ps1`), unchanged | As his build |
 
 ## Phases and progress
 
@@ -176,8 +180,8 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 | 0 | Get his work | — | Done (zip without `.git`) |
 | 1 | Docs: mockups, overview | `main` | Done (2026-12-09) |
 | 2 | Voice input | `feat/voice-input` | Done (2026-12-09, PR #18) |
-| 3 | Water, tap, flush | `feat/water` | Done (2026-12-10, PR #19) |
-| 4 | Link drop, 30 fps | `fix/stream-link-drop` | Not started |
+| 3 | Water, tap, flush | `feat/water` | Done (2026-12-10, PR #19 merged) |
+| 4 | Link drop, 30 fps | `fix/stream-link-drop` | Done (2026-12-10, PR pending) |
 | 5 | Shower angle | `feat/shower-angle` | Not started |
 | 6 | Commodes D and E | `feat/commodes-d-e` | Not started |
 | 7 | Lighting schedule | `feat/lighting-schedule` | Not started |
@@ -204,7 +208,7 @@ the owner then checked real speech on a real phone and found it all good. Not ch
 Whisper and large-v3-turbo (not installed on this PC).
 Next: phase 3, `feat/water`.
 
-Phase 3 done (2026-12-10, `feat/water`, PR #19, not merged): messages `water`, `tap`, `flush`
+Phase 3 done (2026-12-10, `feat/water`, PR #19 merged): messages `water`, `tap`, `flush`
 (`schema/fixtures/`, server feature `fixtures/`, `water` and `tap` in `state`, off at end-session, not undone).
 Unreal: `CommandBusWater` (his flipbook player, 30 fps, follows the chosen head, tap and basin and their plan moves),
 `CommandBusActors`, parsing and tests. Level step `inhabit_level/water.py` and `water_values.py`; `clear()` keeps
@@ -220,3 +224,18 @@ end-session turns both off. **Not checked:** the sounds (nothing to listen with 
 (not visible in the screenshots), the TV and phone buttons in a real browser (only page tests), the packaged
 game (`make-package.ps1`) and the Pixel Streaming picture.
 Next: phase 4, `fix/stream-link-drop`.
+
+Phase 4 done (2026-12-10, `fix/stream-link-drop`): both start scripts ask Unreal for AV1 (`start-demo.ps1 -Codec
+AV1|H264|VP8`, default AV1); `package/start-inhabit.ps1` has his watchdog (room closed, or no streamer link for
+20 s: restart, `logs\watchdog.log`); the TV reloads the player after 30 s with no new frame
+(`features/stream`: `watchStall`); the C++ client caps the room at 30 fps (`CommandBusFrameRate`, `-InhabitFps=N`).
+Docs: `README.md`, `unreal/README.md`, `overview.md`. Tests: 240 server (unchanged), 94 page (was 90), 70 Python
+(unchanged), 16 C++ (was 15). **Checked live** (`start-demo.ps1 -NoTv`, a headless Edge on `/tv` read over DevTools):
+on this Quadro P6000 AV1 falls back to VP8 by itself and the picture is fine on Direct3D 12; the TV gets 30.0 fps;
+killing the signalling server doesn't stop the picture (Unreal rejoins in 2 s); killing and restarting Unreal: his
+`currentTime` check never fired (the TV stayed on "Disconnected"), the frame check reloaded it and the picture was
+back in ~75 s with no click; **20-minute soak** through the tunnel link: Unreal 5,632 to 5,644 MB, 4.2 to 4.7 CPU
+cores, GPU 61 to 83 %, ~30 fps throughout, no streamer disconnect. **Not checked:** the watchdog (no packaged build
+on this PC; the log line it matches was checked in the signalling server's log), the packaged game, AV1 on an
+RTX 40 card, a real network cable pulled between the TV and the PC.
+Next: phase 5, `feat/shower-angle`.

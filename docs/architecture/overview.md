@@ -47,7 +47,11 @@ One Windows PC with an NVIDIA RTX card runs everything:
   WebRTC using public STUN servers (`tools/stream-peer-options.json`).
 - **Client package:** `tools/make-package.ps1` builds a zip with the cooked Unreal game, the compiled
   control server, node, ffmpeg and the voice tools; `package/setup.ps1` installs it and
-  `package/start-inhabit.ps1` starts it on the client's PC.
+  `package/start-inhabit.ps1` starts it on the client's PC and restarts the room if it closes or loses its
+  picture link for 20 s.
+- **Stream health:** Unreal encodes AV1 (H.264, the default, leaks memory while watched; cards without AV1
+  fall back to VP8) and runs at 30 frames a second; the TV page reloads the player when the picture stands
+  still for 30 s.
 
 ## 3. Principles
 
