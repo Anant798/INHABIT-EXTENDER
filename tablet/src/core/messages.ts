@@ -13,6 +13,7 @@ import type { VoiceMessage } from "@schema/voice/voice";
 import type { WaterMessage } from "@schema/fixtures/water";
 import type { TapMessage } from "@schema/fixtures/tap";
 import type { FlushMessage } from "@schema/fixtures/flush";
+import type { AngleMessage } from "@schema/fixtures/angle";
 
 export type { Choices, Layout, RoomSize } from "@schema/snapshot/state";
 export type { Catalogue, CatalogueOption } from "@schema/catalogue/catalogue";
@@ -33,6 +34,7 @@ export type ServerMessage =
   | WaterMessage
   | TapMessage
   | FlushMessage
+  | AngleMessage
   | SessionEndedMessage;
 
 /** What the pages send. */
@@ -46,6 +48,7 @@ export type ClientMessage =
   | WaterMessage
   | TapMessage
   | FlushMessage
+  | { type: "angle"; pitch: number; yaw: number }
   | EndSessionMessage;
 
 const TYPES: ReadonlySet<string> = new Set<ServerMessage["type"]>([
@@ -60,6 +63,7 @@ const TYPES: ReadonlySet<string> = new Set<ServerMessage["type"]>([
   "water",
   "tap",
   "flush",
+  "angle",
   "session-ended",
 ]);
 

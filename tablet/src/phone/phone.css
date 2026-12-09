@@ -257,6 +257,41 @@ main {
   margin-top: 8px;
   flex-wrap: wrap;
 }
+
+/* The shower head's angle, under its card. */
+.studio {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--stone);
+}
+.studio h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.studio h3 small {
+  font-weight: 400;
+  color: var(--ink-soft);
+  margin-left: 6px;
+}
+.studio label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.studio label output {
+  float: right;
+  color: var(--charcoal);
+  font-weight: 600;
+}
+.studio input[type="range"] {
+  width: 100%;
+  accent-color: var(--brass);
+  margin: 0;
+}
 .pill {
   flex: 1 1 auto;
   white-space: nowrap;

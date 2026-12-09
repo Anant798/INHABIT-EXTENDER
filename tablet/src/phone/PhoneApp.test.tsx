@@ -20,6 +20,7 @@ const STATE: ServerMessage = {
   headtrack: false,
   water: false,
   tap: false,
+  angle: { pitch: 0, yaw: 0 },
 };
 
 let voiceAnswer: () => Response;
@@ -275,6 +276,20 @@ describe("phone page", () => {
     expect(sent().slice(-1)).toEqual([{ type: "tap", on: false }]);
     receive({ type: "water", on: false });
     expect(screen.getByRole("button", { name: "Shower: off" }).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("the shower head's card aims the head: sliders sent a moment after they stop, following the server", async () => {
+    const { socket, receive, sent, time, view } = await renderPhone();
+    act(() => socket().open());
+    const card = within(view.container.querySelectorAll<HTMLElement>(".card")[4]);
+    const tilt = card.getByRole("slider", { name: "Shower head tilt, down to up" });
+    fireEvent.change(tilt, { target: { value: "15" } });
+    expect(sent()).toEqual([]);
+    act(() => time.run());
+    expect(sent()).toEqual([{ type: "angle", pitch: 15, yaw: 0 }]);
+    receive({ type: "angle", pitch: 15, yaw: -30 });
+    expect(card.getByText("-30° left")).toBeTruthy();
+    expect(view.container.querySelectorAll(".studio")).toHaveLength(1); // under the shower head only
   });
 
   it("the TV's view: the button asks the server and follows what it says", async () => {

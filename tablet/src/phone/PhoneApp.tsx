@@ -1,11 +1,11 @@
 // The phone page, put together from its features: the intro plays, then the voice bar stays at the top; below it the
-// view card (look around, the water, the floor plan, the TV's view, upload) and the catalogue. A fitting opens in 3D; the floor
-// plan opens full screen; when the session ends the microphone goes off.
+// view card (look around, the water, the floor plan, the TV's view, upload) and the catalogue (the shower head's card
+// also aims it). A fitting opens in 3D; the floor plan opens full screen; when the session ends the microphone goes off.
 import { useEffect, useRef, useState } from "react";
 import { useConnection } from "../core/context";
 import type { Catalogue, CatalogueOption } from "../core/messages";
 import { CatalogueCards, type Fitting } from "../features/catalogue";
-import { FixturePills, useFixtures } from "../features/fixtures";
+import { FixturePills, ShowerAngle, useFixtures } from "../features/fixtures";
 import { Intro, type Orientation } from "../features/intro";
 import { DialLookControls, useDialLook, type Clock } from "../features/look";
 import { PlanSheet, ScreenViewButton } from "../features/plan";
@@ -73,7 +73,11 @@ export function PhoneApp({ catalogue: catalogueRequest, clock, voice, loadModel 
           </div>
         </section>
         {catalogue && (
-          <CatalogueCards catalogue={catalogue} onOpen={(fitting, option) => setViewing({ fitting, option })} />
+          <CatalogueCards
+            catalogue={catalogue}
+            onOpen={(fitting, option) => setViewing({ fitting, option })}
+            extras={{ showerhead: <ShowerAngle timers={clock} /> }}
+          />
         )}
       </main>
       <footer>Feel the Design come to Life.</footer>

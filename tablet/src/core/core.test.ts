@@ -80,16 +80,18 @@ describe("reduce", () => {
       headtrack: true,
       water: true,
       tap: false,
+      angle: { pitch: -10, yaw: 20 },
     });
     expect(s.choices).toEqual({ tap: "B", lighting: "Daylight" });
     expect(s).toMatchObject({ view: "plan", viewSeq: 1, camera: { yaw: 10, pitch: -5 }, headtrack: { on: true } });
     expect(s.layout).toEqual({ tap: { dx: 50, dy: 0 } });
     expect(s.room).toEqual({ w: 2000, d: 2000, h: 2700 });
     expect([s.water, s.tap]).toEqual([true, false]);
+    expect(s.angle).toEqual({ pitch: -10, yaw: 20 });
   });
 
-  it("state from a server without the water: the shower and the tap off", () => {
-    const running = reduce({ ...INITIAL_STATE, water: true, tap: true }, {
+  it("state from a server without the water or the angle: the shower and the tap off, the head straight", () => {
+    const running = reduce({ ...INITIAL_STATE, water: true, tap: true, angle: { pitch: 5, yaw: 5 } }, {
       type: "state",
       state: {},
       camera: { yaw: 0, pitch: 0 },
@@ -99,6 +101,7 @@ describe("reduce", () => {
       headtrack: false,
     } as never);
     expect([running.water, running.tap]).toEqual([false, false]);
+    expect(running.angle).toEqual({ pitch: 0, yaw: 0 });
   });
 
   it("each message changes its own part", () => {
@@ -122,6 +125,10 @@ describe("reduce", () => {
     s = reduce(s, { type: "flush" });
     s = reduce(s, { type: "flush" });
     expect(s.flushSeq).toBe(2);
+    s = reduce(s, { type: "angle", pitch: 12.3, yaw: -30 });
+    expect(s.angle).toEqual({ pitch: 12.3, yaw: -30 });
+    s = reduce(s, { type: "angle", yaw: 4 } as never);
+    expect(s.angle).toEqual({ pitch: 12.3, yaw: 4 });
     s = reduce(s, { type: "session-ended" });
     expect(s.endedSeq).toBe(1);
   });
