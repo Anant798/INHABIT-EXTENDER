@@ -67,12 +67,17 @@ void UCommandBusClient::Apply(const FCommandBusMessage& Message)
 		break;
 	case ECommandBusMessageType::Moves:
 		Mover.Apply(GetWorld(), Actors, Message.Moves);
+		ShowerHead.Aim(GetWorld(), Actors); // a moved head keeps its angle
 		break;
 	case ECommandBusMessageType::Water:
 		Water.SetShower(Message.bOn);
 		break;
 	case ECommandBusMessageType::Tap:
 		Water.SetTap(Message.bOn);
+		break;
+	case ECommandBusMessageType::Angle:
+		ShowerHead.Set(Message.Angle);
+		ShowerHead.Aim(GetWorld(), Actors);
 		break;
 	case ECommandBusMessageType::State:
 	{
@@ -88,6 +93,14 @@ void UCommandBusClient::Apply(const FCommandBusMessage& Message)
 		if (State.Moves.IsSet())
 		{
 			Mover.Apply(GetWorld(), Actors, State.Moves.GetValue());
+		}
+		if (State.Angle.IsSet())
+		{
+			ShowerHead.Set(State.Angle.GetValue());
+		}
+		if (State.Moves.IsSet() || State.Angle.IsSet())
+		{
+			ShowerHead.Aim(GetWorld(), Actors);
 		}
 		if (State.Water.IsSet())
 		{

@@ -8,14 +8,14 @@ const sources = (layout: ReturnType<SnapshotSources["layout"]>): SnapshotSources
   view: () => ({ camera: { yaw: 45.3, pitch: -12 }, view: "plan" }),
   layout: () => layout,
   headtrack: () => ({ headtrack: true }),
-  fixtures: () => ({ water: true, tap: false }),
+  fixtures: () => ({ water: true, tap: false, angle: { pitch: 10, yaw: -5.5 } }),
 });
 
 test("snapshot: every feature's part in one message, keys in the order they always had, matching the schema", () => {
   const msg = new SnapshotService(sources({ layout: {}, room: null })).current();
   assert.equal(
     JSON.stringify(msg),
-    '{"type":"state","state":{"tap":"B"},"camera":{"yaw":45.3,"pitch":-12},"view":"plan","layout":{},"room":null,"headtrack":true,"water":true,"tap":false}',
+    '{"type":"state","state":{"tap":"B"},"camera":{"yaw":45.3,"pitch":-12},"view":"plan","layout":{},"room":null,"headtrack":true,"water":true,"tap":false,"angle":{"pitch":10,"yaw":-5.5}}',
   );
   validate("snapshot/state.schema.json", msg, "the state message");
 });
@@ -34,6 +34,7 @@ test("snapshot: moves last, and only when the layout gives them", () => {
     "headtrack",
     "water",
     "tap",
+    "angle",
     "moves",
   ]);
   assert.deepEqual(msg.moves, moves);
@@ -48,6 +49,7 @@ test("snapshot: the schema refuses what no screen expects (unknown items, a half
     { ...ok, extra: 1 },
     { ...ok, view: "2d" },
     { ...ok, water: "on" },
+    { ...ok, angle: { pitch: 1 } },
   ]) {
     assert.throws(() => validate("snapshot/state.schema.json", bad, "the state message"), /doesn't match its schema/);
   }

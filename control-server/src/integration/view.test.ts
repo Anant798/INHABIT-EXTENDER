@@ -4,10 +4,14 @@ import assert from "node:assert/strict";
 import { createServer } from "../app";
 import { openClient } from "./client";
 
-test("camera look-around: turns all the way round (wraps), tilt limited, either axis alone, sent to everyone, in a new client's state", async () => {
+test("camera look-around: turns all the way round (wraps), tilt limited, either axis alone, sent to everyone, in a new client's state", async (t) => {
   const server = createServer().listen(0);
   const port = (server.address() as { port: number }).port;
   const a = await openClient(port);
+  t.after(() => {
+    a.ws.close();
+    server.close();
+  });
   await a.next();
   a.ws.send(JSON.stringify({ type: "camera", yaw: -400 }));
   assert.deepEqual(await a.next(), { type: "camera", yaw: -40, pitch: 0 }); // -400 = 40 left after a full turn
@@ -24,6 +28,7 @@ test("camera look-around: turns all the way round (wraps), tilt limited, either 
   a.ws.send(JSON.stringify({ type: "camera", yaw: 10, pitch: "up" }));
   assert.equal(((await a.next()) as { type: string }).type, "error");
   const b = await openClient(port);
+  t.after(() => b.ws.close());
   assert.deepEqual(await b.next(), {
     type: "state",
     state: {},
@@ -34,10 +39,8 @@ test("camera look-around: turns all the way round (wraps), tilt limited, either 
     headtrack: false,
     water: false,
     tap: false,
+    angle: { pitch: 0, yaw: 0 },
   });
-  a.ws.close();
-  b.ws.close();
-  server.close();
 });
 
 test("2D floor plan / 3D view: sent to every screen, kept for new ones, bad modes rejected", async (t) => {

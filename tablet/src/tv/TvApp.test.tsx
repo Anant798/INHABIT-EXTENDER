@@ -19,6 +19,7 @@ const STATE: ServerMessage = {
   headtrack: false,
   water: false,
   tap: false,
+  angle: { pitch: 0, yaw: 0 },
 };
 
 function renderTv(startCamera?: StartCamera, waterSounds?: MakeWaterSounds) {

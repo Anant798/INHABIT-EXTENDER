@@ -172,6 +172,10 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 | 2026-12-10 | Phase 4: the TV's stall check counts the video's **decoded frames** (`getVideoPlaybackQuality().totalVideoFrames`), not its `currentTime` as his did. Same rule otherwise: checked every 10 s, reloaded after 3 still checks (30 s) | Tested here: with the room killed, a live WebRTC video's `currentTime` keeps running, so his check never fired and the TV stayed on "Disconnected. Click to restart."; with frames it recovered by itself |
 | 2026-12-10 | Phase 4: the 30 fps cap is set in the C++ client's `BeginPlay` (so it also applies to `start-demo.ps1`'s editor `-game`), read by a pure `FCommandBusFrameRate::FromCommandLine` with a test; `-InhabitFps=N`, 10 to 120 | His code; `t.MaxFPS` on the command line is overridden by the game's user settings |
 | 2026-12-10 | Phase 4: the watchdog stays in `package/start-inhabit.ps1` only (not `start-demo.ps1`), unchanged | As his build |
+| 2026-12-10 | Phase 5: `angle` belongs to the `fixtures/` feature (schema `schema/fixtures/angle.schema.json`, pure rule `fixtures/angle.ts`). It is a **required** field of `state` (his server sent it only when not straight); end-session sends it before water and tap, as his did | One shape, as `water` and `tap`; old readers ignore it, the pages treat a state without it as straight |
+| 2026-12-10 | Phase 5: the out-of-range rule is his: any number is accepted and kept to ±30, rounded to 0.1; a missing or non-number angle is refused (`bad_command`) | Same behaviour as his `parseAngle` |
+| 2026-12-10 | Phase 5: Unreal: `CommandBusShowerHead` (his `Pose()`, his pivots and rotation order) with the maths as a pure `CommandBusAimedHead()` under test; `FCommandBusActors` keeps where a move put each actor (his `Placed`), and the heads are aimed again after every `moves` | Today's client is split into files; the angle and a plan move must compose, as his did |
+| 2026-12-10 | Phase 5: the phone's sliders sit under the shower head's card through a new `extras` slot of `CatalogueCards`, so the catalogue doesn't import the fixtures feature; the 40 ms send delay and his labels are unchanged, his `ANGLE_SIGN` (+1) is dropped | Features import each other only through their front door, and one way |
 
 ## Phases and progress
 
@@ -181,8 +185,8 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 | 1 | Docs: mockups, overview | `main` | Done (2026-12-09) |
 | 2 | Voice input | `feat/voice-input` | Done (2026-12-09, PR #18) |
 | 3 | Water, tap, flush | `feat/water` | Done (2026-12-10, PR #19 merged) |
-| 4 | Link drop, 30 fps | `fix/stream-link-drop` | Done (2026-12-10, PR #20) |
-| 5 | Shower angle | `feat/shower-angle` | Not started |
+| 4 | Link drop, 30 fps | `fix/stream-link-drop` | Done (2026-12-10, PR #20 merged) |
+| 5 | Shower angle | `feat/shower-angle` | Done (2026-12-10, PR #21) |
 | 6 | Commodes D and E | `feat/commodes-d-e` | Not started |
 | 7 | Lighting schedule | `feat/lighting-schedule` | Not started |
 | 8 | Tile studio | `feat/tile-studio` | Not started |
@@ -225,7 +229,7 @@ end-session turns both off. **Not checked:** the sounds (nothing to listen with 
 game (`make-package.ps1`) and the Pixel Streaming picture.
 Next: phase 4, `fix/stream-link-drop`.
 
-Phase 4 done (2026-12-10, `fix/stream-link-drop`, PR #20, not merged): both start scripts ask Unreal for AV1 (`start-demo.ps1 -Codec
+Phase 4 done (2026-12-10, `fix/stream-link-drop`, PR #20 merged): both start scripts ask Unreal for AV1 (`start-demo.ps1 -Codec
 AV1|H264|VP8`, default AV1); `package/start-inhabit.ps1` has his watchdog (room closed, or no streamer link for
 20 s: restart, `logs\watchdog.log`); the TV reloads the player after 30 s with no new frame
 (`features/stream`: `watchStall`); the C++ client caps the room at 30 fps (`CommandBusFrameRate`, `-InhabitFps=N`).
@@ -239,3 +243,17 @@ cores, GPU 61 to 83 %, ~30 fps throughout, no streamer disconnect. **Not checked
 on this PC; the log line it matches was checked in the signalling server's log), the packaged game, AV1 on an
 RTX 40 card, a real network cable pulled between the TV and the PC.
 Next: phase 5, `feat/shower-angle`.
+
+Phase 5 done (2026-12-10, `feat/shower-angle`, PR #21, not merged): message `angle` (`{"type":"angle","pitch","yaw"}`, each kept to ±30 and
+rounded to 0.1, either alone; `schema/fixtures/angle.schema.json`, `fixtures/angle.ts`, in `state`, straight at
+end-session, not undone). Unreal: `CommandBusShowerHead` turns each head about its arm tip (his pivots), on top of any
+move (`FCommandBusActors::Place`/`PlacedPose`); the water follows because it copies the head's transform. Phone:
+Tilt / Swivel sliders and "Straight again" under the shower head's card (`features/fixtures/shower-angle.tsx`).
+Docs: `command-protocol.md`, `overview.md`, `unreal/README.md`. Tests: 246 server (was 240), 100 page (was 94),
+70 Python (unchanged), 19 C++ (was 16). **Checked live** (room run windowed, driven over the WebSocket, screenshots):
+heads A, B and C tilt and swivel about their arm tips and the water follows; the angle survives a room resize that
+moves the head (55 cm east, 46 cm north); end-session straightens it. **Seen live, his behaviour, kept:** near +30°
+tilt (and +30° / -30° on B and C) the baked spray passes through the side glass and lands on the vanity; `yaw` +
+swings the spray west, the right of someone under the head facing into the room but the **left** on the TV picture.
+**Not checked:** the sliders on a real phone (page tests only), the packaged game, the floor splash up close.
+Next: phase 6, `feat/commodes-d-e`.

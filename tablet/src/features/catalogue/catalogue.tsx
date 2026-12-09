@@ -54,13 +54,16 @@ function Card({ title, note, children }: { title: string; note?: string; childre
   );
 }
 
-/** Every card; `onOpen` shows a fitting in 3D (the row has already put it in the room). */
+/** Every card; `onOpen` shows a fitting in 3D (the row has already put it in the room); `extras` go at the end of a
+ *  fitting's card (the shower head's angle). */
 export function CatalogueCards({
   catalogue,
   onOpen,
+  extras = {},
 }: {
   catalogue: Catalogue;
   onOpen: (fitting: Fitting, option: CatalogueOption) => void;
+  extras?: Partial<Record<Fitting["key"], ReactNode>>;
 }) {
   const connection = useConnection();
   const selected = useSelected(catalogue);
@@ -97,6 +100,7 @@ export function CatalogueCards({
             })}
           </div>
           <ChipRow catalogue={catalogue} category={f.finish} />
+          {extras[f.key]}
         </Card>
       ))}
       {CHIP_SECTIONS.map((c) => (

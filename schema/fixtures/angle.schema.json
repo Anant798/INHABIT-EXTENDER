@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fixtures/angle.schema.json",
+  "title": "AngleMessage",
+  "description": "Both ways. The shower head's angle, in degrees from how it was placed; either angle may come alone (one slider moved). From the server, to every client (after every angle message and after end-session, straight): both angles, each kept to -30..30 and rounded to 0.1. Unreal turns the head about the end of its arm, and the water turns with it. Not a design choice, so not undone. Extra fields from a client are ignored.",
+  "type": "object",
+  "properties": {
+    "type": { "const": "angle" },
+    "pitch": { "type": "number", "description": "Tilt, degrees, up +. The server keeps it to -30 .. 30." },
+    "yaw": {
+      "type": "number",
+      "description": "Swivel about the vertical, degrees, the room's right as seen from the shower +. The server keeps it to -30 .. 30."
+    }
+  },
+  "required": ["type"],
+  "anyOf": [
+    { "properties": { "pitch": true }, "required": ["pitch"] },
+    { "properties": { "yaw": true }, "required": ["yaw"] }
+  ]
+}

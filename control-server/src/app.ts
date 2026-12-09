@@ -84,8 +84,8 @@ export function createServer(options: ServerOptions = {}): http.Server {
   app.use(floorplanRouter(floorplan, floorplanLog));
 
   // Listeners run in this order, and so do their messages: on end-session voice forgets its questions (it sends
-  // nothing), then headtrack, water and tap, camera and view, then layout, room and moves; session-ended comes last
-  // (room/).
+  // nothing), then headtrack, the shower head's angle, water and tap, camera and view, then layout, room and moves;
+  // session-ended comes last (room/).
   roomEvents.on("session-ended", voice.onSessionEnded);
   roomEvents.on("session-ended", headtrack.onSessionEnded);
   roomEvents.on("session-ended", fixtures.onSessionEnded);
