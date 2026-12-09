@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { END_SILENCE_MS, MAX_SPEECH_MS, PRE_ROLL_MS, SpeechDetector, START_MS, toWav, WAV_RATE, type Heard } from ".";
+import {
+  BOOST_PEAK,
+  END_SILENCE_MS,
+  MAX_BOOST,
+  MAX_SPEECH_MS,
+  PRE_ROLL_MS,
+  SpeechDetector,
+  START_MS,
+  boost,
+  toWav,
+  WAV_RATE,
+  type Heard,
+} from ".";
 
 const RATE = 16000;
 const FRAME = 1600; // 100 ms
@@ -38,6 +50,18 @@ describe("SpeechDetector", () => {
     const muted = new SpeechDetector();
     expect(run(muted, 3000, 0.2, true)).toEqual([]);
   });
+
+  it("a sentence ends after 600 ms of quiet; hearing says whether speech is going on", () => {
+    expect(END_SILENCE_MS).toBe(600);
+    const d = new SpeechDetector();
+    run(d, 1000, 0.001);
+    expect(d.hearing).toBe(false);
+    run(d, 500, 0.2);
+    expect(d.hearing).toBe(true);
+    expect(run(d, 500, 0)).toEqual([]);
+    expect(run(d, 100, 0).map((h) => h.kind)).toEqual(["speech"]);
+    expect(d.hearing).toBe(false);
+  });
 });
 
 describe("toWav", () => {
@@ -51,5 +75,19 @@ describe("toWav", () => {
     expect(v.getUint32(4, true)).toBe(36 + 640);
     const samples = new Int16Array(wav, 44);
     expect([samples[0], samples[159], samples[160], samples[319]]).toEqual([16383, 16383, -32768, -32768]);
+  });
+
+  it("a quiet voice is lifted to BOOST_PEAK of full scale; a whisper at most MAX_BOOST times; loud stays", () => {
+    const quiet = toWav([new Float32Array(160).fill(0.1)], WAV_RATE);
+    expect(new Int16Array(quiet, 44)[0]).toBe(Math.trunc(BOOST_PEAK * 32767));
+    const faint = Int16Array.from([100, -50]);
+    boost(faint);
+    expect([...faint]).toEqual([100 * MAX_BOOST, -50 * MAX_BOOST]);
+    const loud = Int16Array.from([20000, -10000]); // gain under 1.2: left alone
+    boost(loud);
+    expect([...loud]).toEqual([20000, -10000]);
+    const silent = new Int16Array(4);
+    boost(silent);
+    expect([...silent]).toEqual([0, 0, 0, 0]);
   });
 });

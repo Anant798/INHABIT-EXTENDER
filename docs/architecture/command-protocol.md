@@ -108,6 +108,14 @@ used). Up to 10 MB.
 |---|---|
 | `X-Session` (or `"session"` in a JSON body) | Which phone is talking, so a clarifying question waits for that phone's answer (60 s). Default `showroom` |
 | `X-Listen: ambient` | Always-on microphone: act only if the sentence was addressed to the system |
+| `X-Listen: direct` | The visitor tapped the mic: the sentence is for the system, answered like a typed one (the phone sends it for 10 s after the tap). Optional: no header means the same |
+
+With `X-Listen: ambient`, a sentence counts as addressed when it starts with "Inhabit", answers the
+question the system just asked that phone, or is a short request naming something in the catalogue
+("show me the brass tap", "grey tiles"). For 12 s after the system answered that phone, any sentence of
+up to 8 words that names something in the catalogue counts too ("brass instead"); chat ("my sister has a
+black basin") never does. Speech-to-text drops what Whisper makes up from silence ("you", "Thank you."),
+so such a recording is heard as nothing.
 
 Answer (`200`):
 

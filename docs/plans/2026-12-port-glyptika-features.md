@@ -157,6 +157,10 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 | 2026-12-09 | (owner) Phase 6: commodes D and E are **shown to visitors** although they are concept shapes with no SKU | As his build did |
 | 2026-12-09 | (owner) Phase 7: the lumens and lux table is **labelled as design values** on the phone | They are not a real fixture schedule |
 | 2026-12-09 | (owner) Phase 8: the uploaded tile picture is kept **in memory only**, so it's gone on restart and at end of session | Simplest, and nothing a visitor uploads stays on disk |
+| 2026-12-09 | Phase 2: the greedy Whisper flags (`-bs 1 -bo 1 -nf -sns`) are fixed in `voice/speech/speech.ts`; only the "no speech" threshold is a setting (`WHISPER_NO_SPEECH_THOLD`, 0 to 1, default 0.5, in `core/config.ts` and `.env.example`). The start-up warm-up keeps the old flags, as his did | The flags are the decoding method; the threshold is the one value worth tuning per room |
+| 2026-12-09 | Phase 2: phantom results and noise marks are removed by a pure `cleanTranscript()` in `voice/speech/transcript.ts` (his `PHANTOM` pattern unchanged) | A rule with its own tests, apart from the process calls |
+| 2026-12-09 | Phase 2: `X-Listen` is a header, so it has no field in `voice/request.schema.json` (that schema is the JSON body); it is described there and in `command-protocol.md`. On the server `direct` is answered like no header, which is what his server did (only `ambient` was checked) | Headers aren't part of the body contract; same behaviour as his build |
+| 2026-12-09 | Phase 2: "engaged" counts from the last answered sentence of that phone session (typed or spoken), as his `dialogues` time did. On the phone, whether a stretch is direct is decided when it is sent, as his was (a stretch queued behind a slow answer may go out after the 10 s and so as ambient) | Same behaviour as his build |
 | 2026-12-09 | Phase 1: `how-inhabit-works.html` keeps his layout and text; only facts that changed were corrected (React pages, feature folders, file names, line counts, test counts, Whisper fallback, added a message-contract row and the server and page libraries). The PDF is printed from the HTML with Edge headless (`msedge --headless --no-pdf-header-footer --print-to-pdf=...`) | The code is the source of truth; the PDF must match the HTML |
 
 ## Phases and progress
@@ -165,7 +169,7 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 |---|---|---|---|
 | 0 | Get his work | — | Done (zip without `.git`) |
 | 1 | Docs: mockups, overview | `main` | Done (2026-12-09) |
-| 2 | Voice input | `feat/voice-input` | Not started |
+| 2 | Voice input | `feat/voice-input` | Built, PR open; real-phone check not done (2026-12-09) |
 | 3 | Water, tap, flush | `feat/water` | Not started |
 | 4 | Link drop, 30 fps | `fix/stream-link-drop` | Not started |
 | 5 | Shower angle | `feat/shower-angle` | Not started |
@@ -182,4 +186,13 @@ Phase 1 done (2026-12-09, straight to `main`): `docs/mockups/` copied unchanged 
 `docs/how-inhabit-works.html` and `.pdf` copied and corrected to today's code (3 pages); both listed in `docs/README.md`.
 Counts used in the overview: 227 server tests, 76 page tests, 66 Python tests, 12 C++ tests. The presets in
 `docs/mockups/presets.json` were not checked against the catalogue: phase 9 does that when it serves them.
-Next: phase 2, `feat/voice-input`.
+
+Phase 2 built (2026-12-09, `feat/voice-input`, PR for the owner): server `voice/speech/transcript.ts` (phantom
+filter) and greedy Whisper flags with `WHISPER_NO_SPEECH_THOLD`; `addressed(text, pending, engaged)` and
+`ENGAGED_MS` (12 s) in the voice service; `X-Listen: direct` documented (schema descriptions, `command-protocol.md`,
+`overview.md`). Phone: 600 ms end of sentence, quiet voices boosted (`boost()` in `wav.ts`), tapping the listening mic
+sends the next 10 s as `direct` (`Microphone.tap()`, label "Go ahead, I'm listening"). Tests: 232 server (was 227),
+81 page (was 76); Python and C++ untouched. **Not checked:** real speech on a real phone, and the new Whisper flags on
+this PC (no Whisper run here). Before marking it done: on the phone, say a request, a follow-up within 12 s without
+"Inhabit" ("brass instead"), chat (ignored), and tap the mic then say a chat-like sentence (answered).
+Next: phase 3, `feat/water` (after the owner merges phase 2).

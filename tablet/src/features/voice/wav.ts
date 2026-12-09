@@ -1,8 +1,20 @@
 // Mono 16 kHz 16-bit WAV: what Whisper reads, and ~32 KB a second over the tunnel. Pure.
 
 export const WAV_RATE = 16000;
+/** Far-away voices come out quiet: their peak is lifted to this share of full scale so Whisper hears them clearly. */
+export const BOOST_PEAK = 0.7;
+/** Never louder than this many times. */
+export const MAX_BOOST = 12;
 
-/** The frames (at `rate` samples a second) averaged down to 16 kHz, as a WAV file's bytes. */
+/** Lifts quiet samples (in place) so the peak reaches BOOST_PEAK, at most MAX_BOOST times; under 1.2x isn't worth it. */
+export function boost(out: Int16Array): void {
+  let peak = 1;
+  for (const v of out) peak = Math.max(peak, Math.abs(v));
+  const gain = Math.min(MAX_BOOST, (BOOST_PEAK * 32767) / peak);
+  if (gain > 1.2) for (let k = 0; k < out.length; k++) out[k] = Math.max(-32768, Math.min(32767, out[k] * gain));
+}
+
+/** The frames (at `rate` samples a second) averaged down to 16 kHz and boosted, as a WAV file's bytes. */
 export function toWav(frames: Float32Array[], rate: number): ArrayBuffer {
   const total = frames.reduce((n, c) => n + c.length, 0);
   const ratio = rate / WAV_RATE;
@@ -25,6 +37,7 @@ export function toWav(frames: Float32Array[], rate: number): ArrayBuffer {
       }
     }
   }
+  boost(out);
   const buf = new ArrayBuffer(44 + out.length * 2);
   const v = new DataView(buf);
   const str = (off: number, s: string) => {

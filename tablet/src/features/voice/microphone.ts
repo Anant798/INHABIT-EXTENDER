@@ -8,6 +8,8 @@ export type MicState = "off" | "listening" | "hearing" | "thinking";
 
 /** The ScriptProcessor's buffer: ~46 ms at 44.1 kHz. */
 const FRAME_SAMPLES = 2048;
+/** After a tap on the mic, what is said this long goes straight to the system (X-Listen: direct). */
+export const DIRECT_MS = 10_000;
 
 /** The parts of the browser the microphone uses, so tests can give their own. */
 export interface MicDeps {
@@ -40,12 +42,14 @@ export class Microphone {
   private readonly detector = new SpeechDetector();
   private busy = false;
   private queued: Blob | null = null;
+  private directUntil = 0;
 
   constructor(
     private readonly deps: MicDeps,
     private readonly show: (state: MicState, text: string) => void,
-    /** Sends a stretch of speech; settles when the answer has been dealt with. */
-    private readonly send: (wav: Blob) => Promise<void>,
+    /** Sends a stretch of speech (`direct`: said within DIRECT_MS of a tap on the mic); settles when the answer has
+     * been dealt with. */
+    private readonly send: (wav: Blob, direct: boolean) => Promise<void>,
   ) {}
 
   /** Asks for the mic (the first time), or wakes it up. The mic button calls it too. */
@@ -89,6 +93,18 @@ export class Microphone {
       this.show("listening", "Listening");
       void this.keepAwake();
     } else this.show("off", "Tap to start listening"); // iPhone: audio needs one tap first
+  }
+
+  /** A tap on the mic: starts or wakes it; while it listens, "the next thing I say is for you": what is said in the
+   * next DIRECT_MS skips the server's is-it-for-me check. */
+  async tap(): Promise<void> {
+    if (!this.listening || this.ctx?.state !== "running") return this.start();
+    this.directUntil = this.deps.now() + DIRECT_MS;
+    this.show("listening", "Go ahead, I'm listening");
+    setTimeout(() => {
+      if (this.deps.now() >= this.directUntil && !this.busy && !this.detector.hearing)
+        this.show("listening", "Listening");
+    }, DIRECT_MS + 100);
   }
 
   /** A tap anywhere: wakes the audio if the browser had suspended it. */
@@ -144,7 +160,7 @@ export class Microphone {
     this.busy = true;
     this.show("thinking", "Listening · thinking…");
     try {
-      await this.send(wav);
+      await this.send(wav, this.deps.now() < this.directUntil);
     } finally {
       this.busy = false;
       this.show("listening", "Listening");

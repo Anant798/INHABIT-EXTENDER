@@ -90,6 +90,16 @@ test("POST /voice: ambient speech not meant for the system is ignored, and shown
   assert.deepEqual(sent, []);
 });
 
+test("POST /voice: X-Listen: direct (the visitor tapped the mic) is answered like a typed request", async (t) => {
+  const { post, sent } = await setup(t);
+  const r = await post(JSON.stringify({ text: "I like the black one" }), { ...json, "X-Listen": "direct" });
+  assert.equal(r.status, 200);
+  assert.equal("ignored" in r.body, false);
+  assert.equal(typeof r.body.reply, "string");
+  validate("voice/reply.schema.json", r.body, "the reply");
+  assert.equal(sent.length, 1); // the caption on every screen
+});
+
 test("POST /voice: text past 500 characters is cut; no audio without text-to-speech", async (t) => {
   const { post } = await setup(t, { speech: { ttsAvailable: () => false } });
   const r = await post(JSON.stringify({ text: "x".repeat(600) }), json);

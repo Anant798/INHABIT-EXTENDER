@@ -18,6 +18,8 @@ export interface Config {
   /** Overrides for the voice tools; unset = voice.ts picks the best installed one. */
   whisperBin?: string;
   whisperModel?: string;
+  /** Whisper's "no speech" threshold (0 to 1): lower says "nothing was said" sooner, so room noise stays empty. */
+  whisperNoSpeechThreshold: number;
   piperBin: string;
   piperVoice: string;
   ffmpegBin: string;
@@ -45,6 +47,16 @@ export function loadConfig(env: Env = process.env): Config {
     }
     return n;
   };
+  const fraction = (name: string, fallback: number): number => {
+    const raw = str(name);
+    if (raw === undefined) return fallback;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0 || n > 1) {
+      problems.push(`${name} must be a number from 0 to 1 (got "${raw}")`);
+      return fallback;
+    }
+    return n;
+  };
   const logLevel = (): LogLevel => {
     const raw = str("LOG_LEVEL");
     // Silent under `node --test` (it sets NODE_TEST_CONTEXT in each test process), so test output stays readable.
@@ -62,6 +74,7 @@ export function loadConfig(env: Env = process.env): Config {
     python: str("INHABIT_PYTHON") ?? path.join(toolsDir, "bin", "python", "python.exe"),
     whisperBin: str("WHISPER_BIN"),
     whisperModel: str("WHISPER_MODEL"),
+    whisperNoSpeechThreshold: fraction("WHISPER_NO_SPEECH_THOLD", 0.5),
     piperBin: str("PIPER_BIN") ?? path.join(toolsDir, "bin", "piper", "piper", "piper.exe"),
     piperVoice: str("PIPER_VOICE") ?? path.join(toolsDir, "models", "en_US-lessac-medium.onnx"),
     ffmpegBin: str("FFMPEG_BIN") ?? "ffmpeg",

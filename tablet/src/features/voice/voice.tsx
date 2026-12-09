@@ -35,10 +35,10 @@ export function VoiceBar({ micDeps, createAudio, session: fixedSession }: VoiceO
     };
     let player: ReplyPlayer | null = null;
     /** `ambient`: heard by the mic by itself; its errors aren't shown (it may not have been meant for the system). */
-    const ask = async (body: string | Blob, type: string, ambient: boolean) => {
+    const ask = async (body: string | Blob, type: string, ambient: boolean, direct = false) => {
       if (!ambient) setReply("…");
       try {
-        const answer = await postVoice(body, type, session, ambient);
+        const answer = await postVoice(body, type, session, ambient, direct);
         if (!answer.ok) {
           if (!ambient) setReply("Voice error: " + (answer.error || answer.status));
           return;
@@ -53,7 +53,7 @@ export function VoiceBar({ micDeps, createAudio, session: fixedSession }: VoiceO
     const microphone = new Microphone(
       micDeps ?? browserMicDeps(),
       (state, text) => setMic({ state, text }),
-      (wav) => ask(wav, "audio/wav", true),
+      (wav, direct) => ask(wav, "audio/wav", true, direct),
     );
     player = new ReplyPlayer(microphone, createAudio);
     return { microphone, player, ask, showCaption };
@@ -97,7 +97,7 @@ export function VoiceBar({ micDeps, createAudio, session: fixedSession }: VoiceO
           className={mic.state}
           aria-live="polite"
           title={mic.text ?? undefined}
-          onClick={() => void voice.microphone.start()}
+          onClick={() => void voice.microphone.tap()}
         >
           {mic.text ?? "Turn on microphone"}
         </button>

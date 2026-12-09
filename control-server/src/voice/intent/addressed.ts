@@ -79,7 +79,10 @@ export function mentionsSomething(norm: string, ws: string[]): boolean {
   return Object.values(OPTION_WORDS).some((byValue) => Object.values(byValue).some((list) => hasPhrase(norm, list)));
 }
 
-export function addressed(text: string, pending: Pending): boolean {
+/** Is this sentence for the system? `engaged`: the system answered this phone a few seconds ago, so it is
+ *  mid-conversation with it: any short sentence that names something in the catalogue counts, no "show me" opener
+ *  needed. */
+export function addressed(text: string, pending: Pending, engaged = false): boolean {
   const ws = words(text);
   const norm = ws.join(" ");
   if (!norm) return false;
@@ -89,6 +92,7 @@ export function addressed(text: string, pending: Pending): boolean {
   if (pending && ws.length <= 6 && (mentions || hasPhrase(norm, YES) || hasPhrase(norm, NO))) return true;
   if (ws.length <= 4 && hasPhrase(norm, UNDO)) return true;
   if (!mentions || ws.length > MAX_REQUEST_WORDS || hasPhrase(norm, CHAT)) return false;
+  if (engaged && ws.length <= 8) return true; // "and the basin black", "brass instead"
   if (hasPhrase(ws.slice(0, 4).join(" "), REQUEST_START)) return true; // "okay, show me the brass tap"
   return ws.length <= 4; // bare "brass tap", "grey tiles please"
 }

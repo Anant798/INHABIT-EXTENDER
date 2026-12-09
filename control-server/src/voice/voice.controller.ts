@@ -18,7 +18,9 @@ export function voiceController(service: VoiceService, hub: Pick<WsHub, "broadca
     post: async (req: Request, res: Response): Promise<void> => {
       const body = req.body as Buffer | VoiceRequest;
       let session = String(req.headers["x-session"] || "showroom");
-      const ambient = req.headers["x-listen"] === "ambient"; // always-on mic: only requests to the system act
+      // Always-on mic: only requests to the system act. "direct" (the visitor tapped the mic): the sentence is for the
+      // system, so it is answered like a typed one.
+      const ambient = req.headers["x-listen"] === "ambient";
       let text: string;
       if (Buffer.isBuffer(body)) text = await service.transcribe(body);
       else {

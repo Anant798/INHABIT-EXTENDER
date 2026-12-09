@@ -226,6 +226,12 @@ test("always-on mic: requests are for the system, conversation is not", () => {
   assert.equal(addressed("the commode", { kind: "which", value: "B", candidates: ["tap", "commode"] }), true);
   assert.equal(addressed("yes", { kind: "confirm", action: { type: "undo" } }), true);
   assert.equal(addressed("yes", null), false);
+  // Mid-conversation (the system just answered): short follow-ups need no opener, chat still doesn't count.
+  assert.equal(addressed("and maybe the basin in black then", null), false);
+  assert.equal(addressed("and maybe the basin in black then", null, true), true);
+  assert.equal(addressed("brass instead", null, true), true);
+  assert.equal(addressed("my sister has a black basin at home", null, true), false);
+  assert.equal(addressed("what time do we leave", null, true), false);
 });
 
 test("the shower screen frame has its own finish, apart from the shower fittings", () => {
