@@ -23,7 +23,7 @@ All speech runs offline on the PC: whisper.cpp for speech-to-text, Piper for the
 | Folder | What | Status |
 | --- | --- | --- |
 | `control-server/` | TypeScript server: state, undo, catalogue, `/voice` with clarification | Working, 36 tests |
-| `tablet/` | Branded control page: product names, finish swatches, always-on mic, look-around slider; served by the control server at `/` | Working |
+| `tablet/` | The phone page (product names, finish swatches, always-on mic, look-around slider; served at `/`) and the TV page (React + Vite, built into `tablet/dist`, served at `/tv`) | Working |
 | `tools/` | `setup.ps1` downloads whisper.cpp, Piper and their models and builds the Pixel Streaming web server (git-ignored); `start-demo.ps1` starts everything | Working |
 | `unreal/` | UE 5.7 project: Bathroom level (built by `Scripts/build_level.py`), Variant Sets for all six categories, `CommandBus` listener | Working end to end: voice/tablet → server → Unreal → browser via Pixel Streaming |
 | `blender/` | 10 x 8 x 12 ft room, finished (stone tiles, fluted wall, cove lighting, vanity), all 8 Kohler fixtures | Ready for Unreal |
@@ -43,6 +43,7 @@ git clone https://github.com/glyptikapc1/Inhabit-Prototype.git
 cd Inhabit-Prototype
 powershell -ExecutionPolicy Bypass -File tools\setup.ps1      # speech models, Pixel Streaming server
 cd control-server; npm install; npm run build; cd ..
+cd tablet; npm install; npm run build; cd ..   # the TV page
 cd unreal; & "C:\Program Files\Epic Games\UE_5.7\Engine\Build\BatchFiles\Build.bat" InhabitEditor Win64 Development -Project="$PWD\Inhabit.uproject" -WaitMutex; cd ..
 powershell -ExecutionPolicy Bypass -File tools\start-demo.ps1
 ```
@@ -62,6 +63,11 @@ cd control-server
 npm install
 npm run check   # typecheck, lint, format check, tests with coverage
 npm run build
+cd ..\tablet
+npm install
+npm run check   # typecheck, lint, format check, page tests with coverage, build
+npm run build   # the TV page (tablet/dist); /tv says to build it until then
+cd ..\control-server
 npm start
 ```
 
@@ -149,7 +155,7 @@ the control server as compiled JavaScript, plus node, ffmpeg, the voice tools an
 
 1. Package the room (about 30 min the first time):
    `RunUAT.bat BuildCookRun -project=<repo>\unreal\Inhabit.uproject -noP4 -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -archive -archivedirectory=E:\Projects\Inhabit\Package\Unreal -nodebuginfo`
-2. `cd control-server; npm run build`
+2. `cd control-server; npm run build`, then `cd ..\tablet; npm run build`
 3. `powershell -ExecutionPolicy Bypass -File tools\make-package.ps1` writes `E:\Projects\Inhabit\Package\Inhabit-Setup.zip`.
 
 On the client's PC: unzip, double-click **Setup and start Inhabit**. `package\setup.ps1` checks Windows,

@@ -140,6 +140,14 @@
 | 2026-12-09 | `.gitattributes`: `* text=auto eol=lf`; `.bat`, `.cmd`, `.ps1` and `package/*.txt` keep CRLF in the working tree; images, models, video, PDF, docx, blend marked binary. The index was already all LF, so renormalising changed no file | Client PC scripts stay as they are today |
 | 2026-12-09 | `plan-core.js` is a plain script setting `window.InhabitPlanCore` (no ES module yet); `plan.js` reads it at load, so the pages load it first. The server and the plan tests load it with `loadPageScript()` (`layout/plan-files.ts`). The `_test` export and the unused `offOf` alias are gone | Same loading as before for the pages and the server; phase 11 decides whether it becomes a module |
 | 2026-12-09 | The server runs `plan-core.js` **in its own realm** (`vm.compileFunction` with its own `window`, no module scope) instead of a new vm context. Refines the 2026-12-08 sandbox decision: still no `require`, but the script shares the server's built-ins | In a new context every `Math`/`Set`/`Object` lookup is slow: `moves()` took 420–520 ms on the event loop, now ~60 ms. The file is the repo's own code, so the context was never a security boundary |
+| 2026-12-09 | Phase 11 (owner): the demo and the client package **need the TV page prebuilt** (`npm run build` in `tablet/`), as they need the server built; `start-demo.ps1` and `make-package.ps1` stop with a message without it. The package copies `tablet/assets`, `tablet/dist` and the phone page only | No build on the demo or client PC; no source or `node_modules` in the package |
+| 2026-12-09 | Phase 11 (owner): a strict **Content-Security-Policy on the TV page** now (`pages/csp.ts`); the phone page gets one with its rebuild (phase 12) | The React page runs no inline script; the phone page still does |
+| 2026-12-09 | `tablet/` is its own npm project (own `package.json`, lockfile, `npm run check`), not part of the server's. Vite builds `tv.html` into `tablet/dist`; its hashed JS/CSS go to `dist/app/`, served at `/app/*` (cached a year, flat folder, the assets' extension allow-list); `/tv` is never cached. `publicDir` off: `/assets/` stays the server's flat folder and the page loads `plan.css`, `plan-core.js`, `plan.js`, `upload.js` from it with `vite-ignore` | Rules §14 (hashed names, HTML never cached); the server's own build and tests stay independent of the page's |
+| 2026-12-09 | `plan-core.js`, `plan.js`, `upload.js` (and `intro.js` for the phone) **stay plain scripts**; the TV's `plan` and `upload` features wrap `window.InhabitPlan` / `window.InhabitUpload` through typed fronts (`plan-script.ts`). The intro is ported to React (`features/intro`) | Answers phase 11's open question: the server still loads `plan-core.js` as a global (`loadPageScript`), and the phone (phase 12) still shares them; porting the plan's drawing is a change of its own |
+| 2026-12-09 | Message types in the page come from the server's generated files (`@schema/*` → `control-server/src/generated/`, type-only imports), not a second generation step | One source of truth (rules §4.2); nothing of the server is bundled |
+| 2026-12-09 | Page state: a `RoomStore` fed by a pure `reduce()` over the server's messages (`useSyncExternalStore`); local changes (view while the server is down, a drag on the plan, "no camera allowed") are applied as the same messages. Counters (`viewSeq`, `headtrack.seq`, `endedSeq`) keep the old page's "on every message" behaviour (the plan re-reads its geometry on every view message; every headtrack off stops the camera; every session-ended shows the thank-you) | Same behaviour as the old handlers, testable without a DOM |
+| 2026-12-09 | The old page's `body.idle` / `body.planview` classes sit on the page's `.tv` wrapper (same rules otherwise, same cascade order); the server's tests use a stand-in TV build (`createServer({ tvBuild })`); `/tv` before the build answers 503 with a plain note and the server logs it at start-up (`pages` logger) | React owns its root, not `<body>`; the server must not need the page built to be tested |
+| 2026-12-09 | Kept as the old page did: a failed plan fetch is only logged in the browser console (`eslint-disable` with the reason), not shown on screen | Showing a message is a visible change: for the owner, with phase 12 |
 | 2026-12-09 | Ruff 0.17.6 pinned in `ruff.toml` (repo root), run with `uvx` (nothing installed in the project); 120 columns, `py311`, rules E, F, I, UP, B. Excluded: `unreal/Samples`, `tools/bin`, `tools/models`, and `tools/floorplan/xplor_predict.py` (XPLOR's code, kept unchanged). E741 off for `blender/` (`O = bpy.data.objects`); `spawn()`'s defaults keep a `noqa: B008`. mypy not added (Appendix B) | Format sweep checked by comparing each file's `ast.dump` before and after |
 
 ## Target structure
@@ -240,7 +248,7 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 | 8 | `refactor/pages-stream` | **`pages/`** and **`stream/`**; `server.ts` deleted; `test.ts` split by feature | Done, awaiting review: **212 tests, 212 pass** (192 before + 20 new), build clean, schema types current. The connect-time `state` became **`snapshot/`** |
 | 9 | `chore/tooling-foundations` | ESLint + Prettier (+ Ruff), one `npm run check`, coverage floors, request ids + request logging + security headers, `.gitattributes` for LF; each in its own commit | Done, awaiting review: **219 tests, 219 pass** (212 before + 7 new), `npm run check` clean (zero lint warnings), coverage 94.17 % lines / 90.88 % branches / 86.54 % functions (floors 93 / 90 / 85), Ruff clean. No CSP yet (owner: with the React pages) |
 | 10 | `refactor/plan-core` | Split `plan.js` into `plan-core.js` (maths) and the drawing / editing code; server loads only the core | Done, awaiting review: **221 tests, 221 pass** (219 before + 2 new), `npm run check` clean, coverage 94.93 % lines / 90.58 % branches / 88.56 % functions. `LayoutSession.moves()` 420–520 ms → ~60 ms |
-| 11 | `refactor/tablet-react-tv` | Vite + React + TS set-up in `tablet/`, served by Express; **TV page** rebuilt as features; Vitest + Testing Library | Not started |
+| 11 | `refactor/tablet-react-tv` | Vite + React + TS set-up in `tablet/`, served by Express; **TV page** rebuilt as features; Vitest + Testing Library | Done, awaiting review: server **226 tests, 226 pass** (221 before + 5 new), `npm run check` clean, coverage 94.96 / 90.58 / 88.41 %; tablet **36 tests, 36 pass**, `npm run check` clean, coverage 97.54 % lines / 90.35 % branches / 89.92 % functions (floors 96 / 88 / 87). CSP on the TV page |
 | 12 | `refactor/tablet-react-phone` | **Phone page** rebuilt as features (catalogue, 3D viewer, look dial, plan, voice) | Not started |
 | 13 | `refactor/python-tools` | Head tracker and floor-plan reader split + unit tests | Not started |
 | 14 | `refactor/unreal` | `build_level.py` package; `CommandBusClient` split, message structs matching `schema/` | Not started |
@@ -257,7 +265,6 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 
 ## Open questions (to settle when the phase starts)
 
-- **Phase 11:** build output and URLs: keep `/assets/...` for videos and models, let Vite hash only its own JS/CSS; how the pages load `plan-core.js` (ES module import vs the global the server's sandbox needs). The client package and `start-demo.ps1` gain a page build step.
 - **Phase 13:** Python test runner: stdlib `unittest` (nothing to install) or `pytest`. Recommendation: `unittest`, since the tools use an embedded Python from `tools/bin/`.
 - **Phase 14:** Can the owner build the Unreal project and rebuild the level after the change, to verify it?
 - **Database (later, not this refactor):** which database Prisma talks to (Postgres for row-level security, or SQLite on an offline site PC). Decide when the first table is needed.
@@ -515,4 +522,55 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
   it first and port it later.
 - `showerFit` has an unused `room` parameter (old; untouched). `tablet/` still has no lint set-up.
 
-**Next:** phase 11, `refactor/tablet-react-tv`, in a new chat.
+**Phase 10 merged** into `main` (PR #13).
+
+**Done:** Phase 11 (`refactor/tablet-react-tv`, from `main`), one commit per piece:
+- `build(tablet)`: `tablet/` is an npm project: Vite 8 + React 19 + TypeScript (strict), ESLint (type-checked +
+  React hooks rules), Prettier, Vitest + Testing Library (jsdom) with coverage floors, `npm run check`, `npm run dev`
+  (Vite on 5173, proxying the page's WebSocket and the server's routes to 8787).
+- `refactor(tablet)`: the TV page in React. `tablet/tv.html` is Vite's entry; `src/core/` (connection, room store,
+  API, message types, error boundary), `src/features/` (stream, look, intro, plan, upload, headtrack, session,
+  screen, each with an `index.ts`), `src/tv/` (`TvApp`, the keys, `tv.css`, `main.tsx`). The server's `pages/`
+  serves `/tv` from `tablet/dist` and `/app/*`; its tests use a stand-in build.
+- `feat(pages)`: the TV page's Content-Security-Policy (`pages/csp.ts`).
+- `build(tools)`: `start-demo.ps1` and `make-package.ps1` need `tablet/dist/tv.html`; the package copies only
+  `tablet/assets`, `tablet/dist` and `tablet/index.html`.
+- New tests: server `pages/csp.test.ts` (2), `pages/pages.routes.test.ts` (+3: no-cache and CSP, 503 before the
+  build, `/app/*`); tablet 36 (core 10, look 4, stream 1, intro 3, camera frames 2, error boundary 1, keys 4, the
+  TV page as a viewer sees it 12).
+- Docs: `CLAUDE.md` and `README.md` commands, overview §4 and §9.2, protocol (`/tv`, `/app/*`), rules Appendix B.
+
+**Phase 11 verified:**
+- Server `npm run check`: **226 tests, 226 pass**, coverage 94.96 / 90.58 / 88.41 %. Tablet `npm run check`:
+  typecheck, lint, format clean, **36 tests, 36 pass**, coverage 97.54 % lines / 90.35 % branches / 89.92 %
+  functions, build clean (`tv-*.js` 234 kB, 74 kB gzipped; `tv-*.css` 3.6 kB).
+- Old (`main`, from a worktree) and new builds side by side on spare ports, each driven by the same script in
+  headless Chrome 1920x1080 (intro, Skip, arrow keys, Home, a drag, idle fade, P, select the commode, nudge, R,
+  Ctrl+Z, Esc, a mouse drag on the plan, the upload card (P ignored while open), back to 3D, H with no camera, end
+  session asked, Esc, asked again, confirmed, the thank-you): the **same 28 steps and WebSocket messages** byte for
+  byte (camera angles, `view`, 4 `layout`s, `end-session`), the same console output (the stream's 502 with Unreal
+  off, two 404s, on both), no exceptions, **no CSP violation**. 10 screenshots: 8 pixel-identical; the other two differ only
+  in a fade caught at a different moment and the upload card's blinking text cursor. (The first run found the end
+  dialog's two buttons closer together: the HTML had a space between them; fixed.)
+- `/tv` headers (no-cache, CSP with the page's own ws/wss), `/app/*` (type, length, a year's cache), a 503 before
+  the build. `npm run dev`: Vite's page reached the server's WebSocket through the proxy and got its `state`.
+
+**Phase 11 not verified:**
+- The demo smoke test with Unreal, the real TV (Edge, the launcher's window), a real camera for head tracking, and
+  the intro's sound: the page and its CSP were only checked in headless Chrome without a stream or a camera.
+- `tools/make-package.ps1` end to end (needs the cooked Unreal build); `start-demo.ps1` not run.
+
+**Notes for phase 12 (React phone page):**
+- Add `index.html` as a second Vite input (`rollupOptions.input`) and serve `/` from `tablet/dist` like `/tv`
+  (then `PagesDirs.phone` goes, and `make-package.ps1` stops copying `tablet/index.html`); give it a CSP too (the
+  phone needs the microphone and the 3D viewer: check `model3d.js` for `eval`/`new Function` and blob workers).
+- Reuse `src/core/` (connection, store, API) and the `plan`, `upload`, `look`, `session`, `intro` features; the
+  phone needs `catalogue`, `viewer3d` (wraps the generated `model3d.js`), `voice`. `intro.js` and `upload.js`
+  can go once nothing loads them (ask before deleting).
+- `RoomStore` already merges `state` and applies `set`, `layout`, `room`; the phone also reads `moves`? (check the
+  old page) and `error` replies (`bad_command`, `nothing_to_undo`), which `parseServerMessage` ignores today.
+- A failed plan fetch is still console-only (Decisions); the phone page shows errors on screen today, so pick one
+  way for both with the owner.
+- `showerFit`'s unused `room` parameter and the HEAD routes (phase 8/10 notes) are still untouched.
+
+**Next:** phase 12, `refactor/tablet-react-phone`, in a new chat.

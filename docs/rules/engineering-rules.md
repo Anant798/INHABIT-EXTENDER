@@ -450,11 +450,11 @@ Rules above that Inhabit doesn't meet yet. Remove a line when it's fixed. Most a
 - What the Python tools print (head positions, the floor-plan reader's answer) has a schema in `schema/` but is
   passed on unchecked at run time, as before the refactor; only tests check stand-in output against it.
 - No `/ready` endpoint (only `/health`).
-- No Content-Security-Policy on the pages yet (they run inline scripts); a strict one comes with the React pages
-  (phases 11–12). The other security headers are set.
+- No Content-Security-Policy on the phone page yet (it runs inline scripts); it comes with its React rebuild
+  (phase 12). The TV page has one; the other security headers are set.
 - Ruff runs on the Python, but mypy doesn't yet.
 - No feature flags module.
 - Phones reach the room through the internet tunnel (§18 offline rule): local HTTPS would remove that.
 - The phone link has no login and no rate limits.
 - Uploads are checked by declared type, not by their first bytes.
-- No Python tests; no page tests.
+- No Python tests; the phone page has no page tests (the TV page has, with Vitest).
