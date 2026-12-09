@@ -138,6 +138,8 @@
 | 2026-12-09 | Controllers' handlers are arrow properties (were method shorthand), and the interface members passed around (`WsHub.broadcast`, `TrackerEvents`, `RoomCommands.choices`, `CatalogueView.name`) are declared as properties, so `unbound-method` stays on | They never used `this`; now the linter can tell |
 | 2026-12-09 | Coverage: Node's own `--experimental-test-coverage` (no c8), over `dist/` without tests, `integration/` and `generated/`; floors 93 % lines, 90 % branches, 85 % functions (totals were 94.00 / 90.57 / 86.32). `npm run test:coverage`; `npm run check` = typecheck + lint + format check + test:coverage. Thresholds need Node 22.8+ | No new package; raise the floors as coverage grows |
 | 2026-12-09 | `.gitattributes`: `* text=auto eol=lf`; `.bat`, `.cmd`, `.ps1` and `package/*.txt` keep CRLF in the working tree; images, models, video, PDF, docx, blend marked binary. The index was already all LF, so renormalising changed no file | Client PC scripts stay as they are today |
+| 2026-12-09 | `plan-core.js` is a plain script setting `window.InhabitPlanCore` (no ES module yet); `plan.js` reads it at load, so the pages load it first. The server and the plan tests load it with `loadPageScript()` (`layout/plan-files.ts`). The `_test` export and the unused `offOf` alias are gone | Same loading as before for the pages and the server; phase 11 decides whether it becomes a module |
+| 2026-12-09 | The server runs `plan-core.js` **in its own realm** (`vm.compileFunction` with its own `window`, no module scope) instead of a new vm context. Refines the 2026-12-08 sandbox decision: still no `require`, but the script shares the server's built-ins | In a new context every `Math`/`Set`/`Object` lookup is slow: `moves()` took 420–520 ms on the event loop, now ~60 ms. The file is the repo's own code, so the context was never a security boundary |
 | 2026-12-09 | Ruff 0.17.6 pinned in `ruff.toml` (repo root), run with `uvx` (nothing installed in the project); 120 columns, `py311`, rules E, F, I, UP, B. Excluded: `unreal/Samples`, `tools/bin`, `tools/models`, and `tools/floorplan/xplor_predict.py` (XPLOR's code, kept unchanged). E741 off for `blender/` (`O = bpy.data.objects`); `spawn()`'s defaults keep a `noqa: B008`. mypy not added (Appendix B) | Format sweep checked by comparing each file's `ast.dump` before and after |
 
 ## Target structure
@@ -237,7 +239,7 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 | 7 | `refactor/headtrack-floorplan` | **`headtrack/`** and **`floorplan/`** | Done, awaiting review: **191 tests, 191 pass** (170 before + 21 new), build clean, schema types current |
 | 8 | `refactor/pages-stream` | **`pages/`** and **`stream/`**; `server.ts` deleted; `test.ts` split by feature | Done, awaiting review: **212 tests, 212 pass** (192 before + 20 new), build clean, schema types current. The connect-time `state` became **`snapshot/`** |
 | 9 | `chore/tooling-foundations` | ESLint + Prettier (+ Ruff), one `npm run check`, coverage floors, request ids + request logging + security headers, `.gitattributes` for LF; each in its own commit | Done, awaiting review: **219 tests, 219 pass** (212 before + 7 new), `npm run check` clean (zero lint warnings), coverage 94.17 % lines / 90.88 % branches / 86.54 % functions (floors 93 / 90 / 85), Ruff clean. No CSP yet (owner: with the React pages) |
-| 10 | `refactor/plan-core` | Split `plan.js` into `plan-core.js` (maths) and the drawing / editing code; server loads only the core | Not started |
+| 10 | `refactor/plan-core` | Split `plan.js` into `plan-core.js` (maths) and the drawing / editing code; server loads only the core | Done, awaiting review: **221 tests, 221 pass** (219 before + 2 new), `npm run check` clean, coverage 94.93 % lines / 90.58 % branches / 88.56 % functions. `LayoutSession.moves()` 420–520 ms → ~60 ms |
 | 11 | `refactor/tablet-react-tv` | Vite + React + TS set-up in `tablet/`, served by Express; **TV page** rebuilt as features; Vitest + Testing Library | Not started |
 | 12 | `refactor/tablet-react-phone` | **Phone page** rebuilt as features (catalogue, 3D viewer, look dial, plan, voice) | Not started |
 | 13 | `refactor/python-tools` | Head tracker and floor-plan reader split + unit tests | Not started |
@@ -477,4 +479,40 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 - Measure `LayoutSession.moves()` (420–520 ms, phase 8 finding) before and after.
 - Every feature router still answers HEAD with `router.head(url, notFound)` (phase 8 note); untouched here.
 
-**Next:** phase 10, `refactor/plan-core`, in a new chat.
+**Done:** Phase 10 (`refactor/plan-core`, from `main`):
+- `tablet/assets/plan-core.js` (559 lines): the plan's maths, no DOM, as `window.InhabitPlanCore` (geometry, `prepare`,
+  `place`, `withOff`, `doorAt`, `resize`, `doorLayout`, `moves3d`, and the constants the drawing needs).
+- `tablet/assets/plan.js` (439 lines, was 984): drawing and dragging (`render`, `interact`, `look`), the same
+  `window.InhabitPlan` for the pages (`render`, `interact`, `moves3d`, `look`, `resize`, `doorLayout`). `index.html`
+  and `tv.html` load `/assets/plan-core.js` before it.
+- `layout/plan-files.ts`: `loadPageScript()` runs a page script with its own `window`, in the server's realm (see
+  Decisions); `planFiles()` loads only `plan-core.js`.
+- `src/plan.test.ts` moved to `layout/plan-core.test.ts` (assertions unchanged; it loads the core as the server does).
+- New tests: `layout/plan-files.test.ts` (2).
+- References updated: `moves` schema description (and its generated type), command protocol, overview §3, README,
+  `blender/export_room.py` comments.
+
+**Phase 10 verified:**
+- `npm run check`: typecheck, lint, format clean; **221 tests, 221 pass**; coverage 94.93 / 90.58 / 88.56 %.
+- Old `plan.js` (in the old sandbox) against the new `plan-core.js` (in the server's realm): 7 fixed cases (moves,
+  resized rooms, `doorLayout`, the resized plan) byte-identical, and 999 random comparisons of `moves3d`, `prepare`,
+  `place` and `doorLayout` (300 random layouts, models and room sizes): 0 differences.
+- Speed: `moves3d` alone, median 370–413 ms → 55 ms; `LayoutSession.moves()` from the build, median ~60 ms (first call
+  ~220 ms while cold), ~90 ms for a resized room.
+- Headless Chrome, old `plan.js` against the new pair: four renders (incl. a resized room, a moved door, the camera)
+  give the same SVG, side panel and stats (97,115 bytes each), and select, drag, nudge, rotate, undo, redo and reset
+  send the same layouts.
+- `dist/main.js` on a spare port: `/` and `/tv` load `plan-core.js` before `plan.js`; `/assets/plan-core.js` 200 as
+  JavaScript; a `layout` and a `room` over the WebSocket get their `moves` (105 placements); no warnings in the log.
+- Ruff clean on `blender/export_room.py` (comments only).
+
+**Phase 10 not verified:** the demo smoke test with Unreal, a real phone (incl. iPad Safari) and the TV.
+
+**Notes for phase 11 (React TV page):**
+- The pages use `InhabitPlan.render`/`interact`/`look`/`resize` and `plan-core.js` must load first. The server needs
+  `plan-core.js` to stay a plain script that sets `window.InhabitPlanCore` (or `loadPageScript` changes with it).
+- `plan.js` still builds the SVG and side panel by hand (`innerHTML` for the panel); the React plan feature can wrap
+  it first and port it later.
+- `showerFit` has an unused `room` parameter (old; untouched). `tablet/` still has no lint set-up.
+
+**Next:** phase 11, `refactor/tablet-react-tv`, in a new chat.
