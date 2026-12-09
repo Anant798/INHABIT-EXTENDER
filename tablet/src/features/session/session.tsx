@@ -1,7 +1,8 @@
-// End session: the button asks first; the server then resets everything and tells every screen, and each shows a
-// thank-you card for a few seconds.
+// End session: the button asks first; the server then resets everything and tells every screen: the TV shows a
+// thank-you card for a few seconds, the phone a card to start afresh.
 import { useEffect, useRef, useState, type Ref } from "react";
-import { useConnection, useRoomStore } from "../../core/context";
+import { useConnection } from "../../core/context";
+import { useSessionEnded } from "./session-ended";
 
 export const THANKS_MS = 4000;
 
@@ -52,34 +53,51 @@ export function ConfirmEnd({ open, onClose }: { open: boolean; onClose: (focusBu
   );
 }
 
-/** "Thank you" for a few seconds after every session-ended, from whichever screen ended it. */
+/** "Thank you" for a few seconds after every session-ended, from whichever screen ended it (the TV). */
 export function SessionEnded() {
-  const store = useRoomStore();
   const [shown, setShown] = useState(false);
+  const timers = useRef(new Set<number>());
+  useSessionEnded(() => {
+    setShown(true);
+    const t = window.setTimeout(() => {
+      timers.current.delete(t);
+      setShown(false);
+    }, THANKS_MS);
+    timers.current.add(t);
+  });
   useEffect(() => {
-    let seen = store.getState().endedSeq;
-    const timers = new Set<number>();
-    const unsubscribe = store.subscribe(() => {
-      const seq = store.getState().endedSeq;
-      if (seq === seen) return;
-      seen = seq;
-      setShown(true);
-      const t = window.setTimeout(() => {
-        timers.delete(t);
-        setShown(false);
-      }, THANKS_MS);
-      timers.add(t);
-    });
+    const pending = timers.current;
     return () => {
-      unsubscribe();
-      for (const t of timers) window.clearTimeout(t);
+      for (const t of pending) window.clearTimeout(t);
     };
-  }, [store]);
+  }, []);
   return (
     <div className="panel" id="ended" role="status" hidden={!shown}>
       <div className="card">
         <h2>Thank you</h2>
         <p>The room is ready for the next visitor.</p>
+      </div>
+    </div>
+  );
+}
+
+/** The phone's card once the session has ended: it stays (the microphone is off, voice switches it off) until the
+ * visitor starts afresh, which reloads the page. */
+export function SessionOver() {
+  const [shown, setShown] = useState(false);
+  const restart = useRef<HTMLButtonElement>(null);
+  useSessionEnded(() => setShown(true));
+  useEffect(() => {
+    if (shown) restart.current?.focus();
+  }, [shown]);
+  return (
+    <div id="ended" role="dialog" aria-modal="true" aria-labelledby="endedTitle" hidden={!shown}>
+      <div>
+        <h2 id="endedTitle">Session ended</h2>
+        <p>Thank you for visiting. The microphone is off.</p>
+        <button type="button" id="restart" ref={restart} onClick={() => location.reload()}>
+          Start a new session
+        </button>
       </div>
     </div>
   );

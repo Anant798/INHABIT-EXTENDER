@@ -1,4 +1,4 @@
-// The pages' entry points: the phone page (/ or /index.html), the TV page (/tv or /tv.html), the TV page's built
+// The pages' entry points: the phone page (/ or /index.html), the TV page (/tv or /tv.html), the pages' built
 // scripts and styles (/app/<file>) and the assets (/assets/<file>). GET only, as before Express (which would answer
 // HEAD from a GET route). No input to validate beyond the file's name, which the service checks.
 import type { Router } from "express";

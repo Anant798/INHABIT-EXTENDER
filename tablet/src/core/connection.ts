@@ -19,6 +19,7 @@ export function socketUrl(loc: Pick<Location, "protocol" | "host">, path = ""): 
 export class Connection {
   private socket: WebSocket | null = null;
   private readonly listeners = new Set<(msg: ServerMessage) => void>();
+  private readonly statusListeners = new Set<(open: boolean) => void>();
 
   constructor(private readonly deps: ConnectionDeps) {}
 
@@ -26,12 +27,16 @@ export class Connection {
   start(): void {
     const socket = this.deps.createSocket(this.deps.url);
     this.socket = socket;
+    socket.onopen = () => {
+      for (const listener of this.statusListeners) listener(true);
+    };
     socket.onmessage = (ev: MessageEvent) => {
       if (typeof ev.data !== "string") return;
       const msg = parseServerMessage(ev.data);
       if (msg) for (const listener of this.listeners) listener(msg);
     };
     socket.onclose = () => {
+      for (const listener of this.statusListeners) listener(false);
       this.deps.setTimeout(() => this.start(), RECONNECT_MS);
     };
   }
@@ -40,6 +45,13 @@ export class Connection {
   subscribe(listener: (msg: ServerMessage) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  /** Called with true each time the link opens and false each time it drops (the phone's status). Returns the
+   * unsubscribe. */
+  onStatus(listener: (open: boolean) => void): () => void {
+    this.statusListeners.add(listener);
+    return () => this.statusListeners.delete(listener);
   }
 
   isOpen(): boolean {

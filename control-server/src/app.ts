@@ -27,14 +27,14 @@ import { ViewSession, viewController, viewRoutes } from "./view";
 import { VoiceService, speech, voiceController, voiceRouter } from "./voice";
 
 // The phone and TV pages, and their assets: the plan's code and geometry (layout/) come from there too, so the
-// 2D plan and the 3D room agree. The TV page is built by Vite into tablet/dist (npm run build in tablet/).
+// 2D plan and the 3D room agree. The pages are built by Vite into tablet/dist (npm run build in tablet/).
 const TABLET = path.join(__dirname, "..", "..", "tablet");
 const ASSETS = path.join(TABLET, "assets");
 const TABLET_BUILD = path.join(TABLET, "dist");
 
 export interface ServerOptions {
-  /** Where the built TV page is; tests pass a stand-in so they don't need the tablet built. */
-  tvBuild?: string;
+  /** Where the built pages are; tests pass a stand-in so they don't need the tablet built. */
+  pagesBuild?: string;
 }
 
 export function createServer(options: ServerOptions = {}): http.Server {
@@ -98,8 +98,9 @@ export function createServer(options: ServerOptions = {}): http.Server {
   snapshotRoutes(snapshotController(snapshot, hub), hub);
 
   // The pages, and the room's picture (Pixel Streaming's player page and signalling) passed through.
-  const pages = new PagesService({ phone: TABLET, built: options.tvBuild ?? TABLET_BUILD, assets: ASSETS });
-  if (!pages.built()) componentLogger("pages").error({ dir: options.tvBuild ?? TABLET_BUILD }, NOT_BUILT);
+  const built = options.pagesBuild ?? TABLET_BUILD;
+  const pages = new PagesService({ built, assets: ASSETS });
+  if (!pages.built()) componentLogger("pages").error({ dir: built }, NOT_BUILT);
   app.use(pagesRouter(pagesController(pages)));
   app.use(streamRoutes(streamController(new StreamUpstream(config.streamPort)), hub));
   app.use(notFound);

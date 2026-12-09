@@ -1,0 +1,99 @@
+// The phone page, put together from its features: the intro plays, then the voice bar stays at the top; below it the
+// view card (look around, the floor plan, the TV's view, upload) and the catalogue. A fitting opens in 3D; the floor
+// plan opens full screen; when the session ends the microphone goes off.
+import { useEffect, useRef, useState } from "react";
+import { useConnection } from "../core/context";
+import type { Catalogue, CatalogueOption } from "../core/messages";
+import { CatalogueCards, type Fitting } from "../features/catalogue";
+import { Intro, type Orientation } from "../features/intro";
+import { DialLookControls, useDialLook, type Clock } from "../features/look";
+import { PlanSheet, ScreenViewButton } from "../features/plan";
+import { SessionOver } from "../features/session";
+import { ConnectionStatus } from "../features/status";
+import { UploadButton } from "../features/upload";
+import { FittingViewer, type InhabitModelScript } from "../features/viewer3d";
+import { VoiceBar, type VoiceOptions } from "../features/voice";
+
+export interface PhoneAppProps {
+  /** The catalogue's request (made by the page's entry before anything else); the room's link opens once it's in. */
+  catalogue: Promise<Catalogue>;
+  /** For tests: stand-ins for the browser's clock, microphone and audio, and the 3D viewer's script. */
+  clock?: Clock;
+  voice?: VoiceOptions;
+  loadModel?: () => Promise<InhabitModelScript>;
+}
+
+export function PhoneApp({ catalogue: catalogueRequest, clock, voice, loadModel }: PhoneAppProps) {
+  const connection = useConnection();
+  const dial = useDialLook(clock);
+  const [orientation] = useState<Orientation>(() =>
+    matchMedia("(orientation: portrait)").matches ? "portrait" : "landscape",
+  );
+  const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
+  const [unreachable, setUnreachable] = useState(false);
+  const [viewing, setViewing] = useState<{ fitting: Fitting; option: CatalogueOption } | null>(null);
+  const [planOpen, setPlanOpen] = useState(false);
+  const planHere = useRef<HTMLButtonElement>(null);
+
+  // The cards need the catalogue before the room's state can tick anything, so the link opens after it.
+  useEffect(() => {
+    catalogueRequest.then(
+      (c) => {
+        setCatalogue(c);
+        connection.start();
+      },
+      () => setUnreachable(true),
+    );
+  }, [catalogueRequest, connection]);
+
+  return (
+    <>
+      <Intro orientation={orientation} label="inhabit intro: see it change, confirm, feel the design come to life" />
+      <header>
+        <img src="/assets/logo.svg" alt="inhabit" />
+        <ConnectionStatus unreachable={unreachable} />
+      </header>
+      <VoiceBar {...voice} />
+      <main id="panels">
+        <section className="card" aria-labelledby="viewTitle">
+          <h2 id="viewTitle">View</h2>
+          <DialLookControls dial={dial} />
+          <div className="viewBtns">
+            <button type="button" className="pill" id="centre" onClick={dial.centre}>
+              Centre the view
+            </button>
+            <button type="button" className="pill" id="planHere" ref={planHere} onClick={() => setPlanOpen(true)}>
+              Floor plan here
+            </button>
+            <ScreenViewButton />
+            <UploadButton id="upload" className="pill" />
+          </div>
+        </section>
+        {catalogue && (
+          <CatalogueCards catalogue={catalogue} onOpen={(fitting, option) => setViewing({ fitting, option })} />
+        )}
+      </main>
+      <footer>Feel the Design come to Life.</footer>
+      {catalogue && viewing && (
+        <FittingViewer
+          key={`${viewing.fitting.key}-${viewing.option.value}`}
+          catalogue={catalogue}
+          fitting={viewing.fitting}
+          option={viewing.option}
+          load={loadModel}
+          onClose={() => setViewing(null)}
+        />
+      )}
+      <PlanSheet
+        open={planOpen}
+        catalogue={catalogue}
+        yaw={dial.look.yaw}
+        onClose={() => {
+          setPlanOpen(false);
+          planHere.current?.focus();
+        }}
+      />
+      <SessionOver />
+    </>
+  );
+}

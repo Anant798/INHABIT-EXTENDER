@@ -1,4 +1,4 @@
-// The intro video: the landscape cut on the TV (the phone has a vertical one). It tries to play with sound;
+// The intro video: the landscape cut on the TV, the vertical one on a phone held upright. It tries to play with sound;
 // browsers may block sound until the first tap or click: then it plays muted with a "Sound on" button, and any tap,
 // click or key turns the sound on. (The launcher's Edge window allows sound outright.) It fades out when it ends,
 // fails or is skipped; with reduced motion asked for, it never shows.
@@ -8,7 +8,10 @@ const VIDEOS = { landscape: "/assets/intro-landscape.mp4", portrait: "/assets/in
 /** The fade (.8 s in the CSS) is nearly over when the intro is taken away. */
 export const FADE_MS = 700;
 
-export function Intro({ orientation }: { orientation: keyof typeof VIDEOS }) {
+export type Orientation = keyof typeof VIDEOS;
+
+/** `label` is the video's accessible name (each page kept its own). */
+export function Intro({ orientation, label = "inhabit intro" }: { orientation: Orientation; label?: string }) {
   const [skipped] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [gone, setGone] = useState(false);
   const [removed, setRemoved] = useState(skipped);
@@ -64,7 +67,7 @@ export function Intro({ orientation }: { orientation: keyof typeof VIDEOS }) {
         if (video.current?.muted && (e.target as Element).id !== "skip") actions.current.unmute();
       }}
     >
-      <video ref={video} playsInline aria-label="inhabit intro" src={VIDEOS[orientation]} />
+      <video ref={video} playsInline aria-label={label} src={VIDEOS[orientation]} />
       <button
         id="sound"
         type="button"

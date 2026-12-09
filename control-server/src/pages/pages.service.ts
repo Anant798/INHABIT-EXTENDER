@@ -1,6 +1,5 @@
-// The files the pages are made of: the phone page, the TV page (built by Vite into tablet/dist), the TV page's
-// hashed scripts and styles (tablet/dist/app) and the flat assets folder (videos, models, the plan's code and
-// geometry). The folders are passed in (app.ts), so tests use folders of their own.
+// The files the pages are made of: the phone page and the TV page (built by Vite into tablet/dist), their hashed
+// scripts and styles (tablet/dist/app) and the flat assets folder (videos, models, the plan's code and geometry). The folders are passed in (app.ts), so tests use folders of their own.
 import * as fs from "fs";
 import * as path from "path";
 import type { Readable } from "stream";
@@ -9,9 +8,7 @@ import { assetType, type ByteRange } from "./assets";
 export type Page = "phone" | "tv";
 
 export interface PagesDirs {
-  /** The phone page (index.html), not built yet. */
-  phone: string;
-  /** Vite's output: tv.html and app/. */
+  /** Vite's output: index.html (the phone page), tv.html and app/. */
   built: string;
   /** The flat assets folder, served at /assets/. */
   assets: string;
@@ -29,20 +26,20 @@ export class PagesService {
 
   constructor(private readonly dirs: PagesDirs) {
     this.files = {
-      phone: path.join(dirs.phone, "index.html"),
+      phone: path.join(dirs.built, "index.html"),
       tv: path.join(dirs.built, "tv.html"), // the showroom screen: intro, then the room
     };
   }
 
-  /** The page's HTML, or null when it isn't there (the TV page before `npm run build` in tablet/). */
+  /** The page's HTML, or null when it isn't there (before `npm run build` in tablet/). */
   page(page: Page): Readable | null {
     if (!fs.existsSync(this.files[page])) return null;
     return fs.createReadStream(this.files[page]);
   }
 
-  /** Whether the TV page has been built (app.ts says so at start-up when it hasn't). */
+  /** Whether both pages have been built (app.ts says so at start-up when they haven't). */
   built(): boolean {
-    return fs.existsSync(this.files.tv);
+    return fs.existsSync(this.files.phone) && fs.existsSync(this.files.tv);
   }
 
   /** An asset by its file name, or null when it may not be served or doesn't exist. */
@@ -50,7 +47,7 @@ export class PagesService {
     return fileIn(this.dirs.assets, name);
   }
 
-  /** One of the built page's hashed scripts or styles, by its file name, or null. */
+  /** One of the built pages' hashed scripts or styles, by its file name, or null. */
   appFile(name: string): AssetFile | null {
     return fileIn(path.join(this.dirs.built, "app"), name);
   }

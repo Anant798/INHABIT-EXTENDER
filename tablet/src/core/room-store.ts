@@ -1,9 +1,11 @@
-// What the TV page knows about the room, kept from the server's messages (and a few local changes, made as the
+// What a page knows about the room, kept from the server's messages (and a few local changes, made as the
 // same messages): the choices, the plan's moves and room size, the view, the camera's angles, head tracking, and
 // a count of ended sessions. reduce() is pure; RoomStore holds the current state for React.
 import type { Choices, Layout, RoomSize, ServerMessage, ViewMode } from "./messages";
 
 export interface RoomState {
+  /** Whether the server's full state has arrived (until then the page knows no choices, not even the defaults). */
+  synced: boolean;
   /** Category -> chosen option; unset = the scene's default (first option). */
   choices: Choices;
   /** Positions moved on the 2D plan (the 3D room follows them). */
@@ -21,6 +23,7 @@ export interface RoomState {
 }
 
 export const INITIAL_STATE: RoomState = {
+  synced: false,
   choices: {},
   layout: {},
   room: null,
@@ -36,6 +39,7 @@ export function reduce(s: RoomState, msg: ServerMessage): RoomState {
     case "state":
       return {
         ...s,
+        synced: true,
         choices: { ...s.choices, ...msg.state }, // merged, as the old page did
         layout: msg.layout ?? {},
         room: msg.room ?? null,
@@ -58,6 +62,8 @@ export function reduce(s: RoomState, msg: ServerMessage): RoomState {
       return { ...s, headtrack: { on: !!msg.on, error: msg.error, seq: s.headtrack.seq + 1 } };
     case "session-ended":
       return { ...s, endedSeq: s.endedSeq + 1 };
+    case "voice":
+      return s; // a caption: the phone's voice feature shows it, nothing in the room changes
   }
 }
 

@@ -1,0 +1,630 @@
+/* The phone page's styles, moved from the old index.html unchanged (the element ids and classes are the same). The
+   plan's own styles are /assets/plan.css, shared with the TV. */
+/* Brand palette. --ink-soft replaces "Muted" #8C857B for small text: Muted is 3.3:1 on off-white,
+   under the 4.5:1 readable minimum, so it is used for lines only. */
+:root {
+  --charcoal: #2b2927;
+  --offwhite: #f7f4ef;
+  --stone: #e9e2d7;
+  --brass: #b08d57;
+  --muted: #8c857b;
+  --ink-soft: #6b655c;
+  --card: #fff;
+  --radius: 16px;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font-family: Inter, "Helvetica Neue", Arial, sans-serif;
+  background: var(--offwhite);
+  color: var(--charcoal);
+  -webkit-tap-highlight-color: transparent;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+button {
+  font: inherit;
+  color: inherit;
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--brass);
+  outline-offset: 2px;
+}
+
+/* Top: brand + connection, then the voice bar, kept in reach while scrolling. */
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px 8px;
+}
+header img {
+  height: 34px;
+}
+#status {
+  font-size: 12px;
+  color: var(--ink-soft);
+  letter-spacing: 0.04em;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--stone);
+}
+#status::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  margin-right: 7px;
+  vertical-align: 1px;
+}
+#status.connected::before {
+  background: #3f8a5a;
+}
+#voice {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: rgba(247, 244, 239, 0.96);
+  backdrop-filter: blur(8px);
+  padding: 10px 18px 12px;
+  border-bottom: 1px solid var(--stone);
+}
+.voice-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+#mic {
+  flex: 0 1 auto;
+  max-width: 62%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 16px;
+  font-size: 14px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--charcoal);
+  color: var(--offwhite);
+  cursor: pointer;
+  white-space: nowrap;
+}
+#mic::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex: none;
+}
+#mic.listening::before {
+  background: var(--brass);
+  animation: breathe 2.4s ease-in-out infinite;
+}
+#mic.hearing::before,
+#mic.thinking::before {
+  background: var(--brass);
+  transform: scale(1.4);
+}
+#mic.off {
+  background: #fff;
+  color: var(--charcoal);
+  box-shadow: inset 0 0 0 2px var(--charcoal);
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #mic.listening::before {
+    animation: none;
+  }
+}
+#typeForm {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+}
+#typed {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 16px;
+  border-radius: 999px;
+  border: 1px solid var(--stone);
+  background: #fff;
+  color: var(--charcoal);
+}
+#heard {
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-top: 8px;
+}
+#reply {
+  font-size: 16px;
+  margin-top: 2px;
+}
+#heard:empty,
+#reply:empty {
+  display: none;
+} /* no empty band until something has been said */
+#typed {
+  min-width: 120px;
+}
+
+/* Cards. */
+main {
+  padding: 6px 14px 8px;
+  display: grid;
+  gap: 12px;
+}
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 14px 14px 12px;
+  box-shadow: 0 1px 2px rgba(43, 41, 39, 0.06);
+}
+.card h2 {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: var(--ink-soft);
+  margin: 0 0 10px;
+}
+.card h2 small {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+  margin-left: 6px;
+}
+
+/* View card: look around, and the floor plan. */
+/* Turning: a round dial (drag round as far as you like); tilting: a straight vertical slider beside it. */
+.look {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+}
+.dialBox {
+  text-align: center;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+#dial {
+  width: 220px;
+  height: 214px;
+  touch-action: none;
+  cursor: grab;
+  display: block;
+}
+#dial:active {
+  cursor: grabbing;
+}
+#dial:focus-visible {
+  outline: 3px solid var(--brass);
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+#dial text {
+  font:
+    11px Inter,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  fill: var(--ink-soft);
+}
+#dial #dialDeg {
+  font-size: 15px;
+  font-weight: 600;
+  fill: var(--charcoal);
+}
+.tiltCol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+#tilt {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  height: 150px;
+  width: 28px;
+  accent-color: var(--brass);
+}
+#tiltOut {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--charcoal);
+  margin-top: 2px;
+}
+.viewBtns {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.pill {
+  flex: 1 1 auto;
+  white-space: nowrap;
+  min-height: 44px;
+  padding: 10px 14px;
+  font-size: 14px;
+  border-radius: 999px;
+  border: 1px solid var(--charcoal);
+  background: #fff;
+  color: var(--charcoal);
+  cursor: pointer;
+}
+.pill.dark,
+#planView[aria-pressed="true"] {
+  background: var(--charcoal);
+  color: var(--offwhite);
+}
+#centre {
+  flex: none;
+}
+
+/* Fittings: compact rows, picture + name; the one in the room is ticked. */
+.rows {
+  display: grid;
+  gap: 6px;
+}
+button.row {
+  display: grid;
+  grid-template-columns: 52px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px 8px 8px;
+  min-height: 64px;
+  border-radius: 12px;
+  border: 1px solid var(--stone);
+  background: #fff;
+  cursor: pointer;
+}
+button.row img {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #f3efe8;
+}
+button.row .t {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+button.row .name {
+  font-size: 15px;
+  font-weight: 600;
+}
+button.row .name .real {
+  font-weight: 400;
+  color: var(--ink-soft);
+} /* the real name, after the number */
+button.row .model {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+button.row .go {
+  font-size: 12px;
+  color: var(--ink-soft);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+button.row .go::after {
+  content: "›";
+  font-size: 22px;
+  line-height: 1;
+  color: var(--muted);
+}
+button.row.selected {
+  border-color: var(--charcoal);
+  box-shadow: inset 0 0 0 1px var(--charcoal);
+}
+button.row.selected .go::before {
+  content: "✓ In the room";
+  color: #3f6f4f;
+  font-weight: 600;
+}
+
+/* Chips: finishes, tiles, lighting. */
+.chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.chips + .chips,
+.rows + .chips {
+  margin-top: 10px;
+}
+button.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 12px 6px 6px;
+  font-size: 13px;
+  border-radius: 999px;
+  border: 1px solid var(--stone);
+  background: #fff;
+  cursor: pointer;
+}
+button.chip.selected {
+  border-color: var(--charcoal);
+  box-shadow: inset 0 0 0 1px var(--charcoal);
+  font-weight: 600;
+}
+.dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  flex: none;
+  background-size: cover;
+}
+
+footer {
+  padding: 22px 18px 30px;
+  font:
+    italic 18px Georgia,
+    "Times New Roman",
+    serif;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+/* 3D view of one fitting: drag to turn it, pick its finish, put it in the room. */
+#viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: var(--offwhite);
+}
+#viewer[hidden] {
+  display: none;
+}
+#viewer .bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--charcoal);
+  color: var(--offwhite);
+}
+#viewer .bar strong {
+  font-size: 16px;
+}
+#viewer .bar button {
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--offwhite);
+  background: transparent;
+  color: var(--offwhite);
+  cursor: pointer;
+}
+#spin {
+  position: relative;
+  flex: 1;
+  min-height: 260px;
+  margin: 12px;
+  border-radius: var(--radius);
+  background: #f3efe8 center / auto 100% no-repeat;
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+}
+#spin:active {
+  cursor: grabbing;
+}
+#spin .hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ink-soft);
+  pointer-events: none;
+}
+#spin .hint::before {
+  content: "⟲  ";
+}
+#spin canvas {
+  border-radius: var(--radius);
+}
+#spin.loading::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 4px solid #e6dccb;
+  border-top-color: #b08d57;
+  animation: spin3d 0.9s linear infinite;
+}
+@keyframes spin3d {
+  to {
+    transform: rotate(360deg);
+  }
+}
+#spin .hint {
+  z-index: 1;
+}
+#viewer .info {
+  padding: 0 16px 6px;
+}
+#viewer .info .model {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+#viewer .chips {
+  padding: 8px 16px 0;
+}
+#viewer .actions {
+  display: flex;
+  gap: 8px;
+  padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+}
+
+/* The floor plan on this phone: full screen, scrolls, pinch to zoom; follows every change live. */
+#planSheet {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: #fff;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+}
+#planSheet[hidden] {
+  display: none;
+}
+#planSheet .bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--charcoal);
+  color: var(--offwhite);
+}
+#planSheet .barBtns {
+  display: flex;
+  gap: 6px;
+}
+#planSheet .bar button {
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--offwhite);
+  background: transparent;
+  color: var(--offwhite);
+  cursor: pointer;
+}
+#planSheet svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#planSheet aside {
+  padding: 8px 16px 28px;
+  background: #f7f4ef;
+  font-size: 14px;
+}
+
+#ended {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--charcoal);
+  color: var(--offwhite);
+  text-align: center;
+  padding: 24px;
+}
+#ended[hidden] {
+  display: none;
+}
+#ended h2 {
+  font:
+    italic 30px Georgia,
+    "Times New Roman",
+    serif;
+  margin: 0 0 12px;
+}
+#ended p {
+  margin: 0 0 28px;
+  color: #d8d2c8;
+}
+#ended button {
+  padding: 16px 26px;
+  font-size: 16px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--brass);
+  color: var(--charcoal);
+  cursor: pointer;
+}
+#intro {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--charcoal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.6s;
+}
+#intro video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+#intro.gone {
+  opacity: 0;
+  pointer-events: none;
+}
+#sound {
+  position: absolute;
+  left: 24px;
+  bottom: 24px;
+  padding: 10px 18px;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+  background: var(--brass);
+  color: var(--charcoal);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+#skip {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  padding: 10px 18px;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+  background: transparent;
+  color: var(--offwhite);
+  border: 1px solid var(--muted);
+  border-radius: 999px;
+  cursor: pointer;
+}
+@media (min-width: 760px) {
+  main {
+    grid-template-columns: 1fr 1fr;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+  #voice,
+  header {
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+}

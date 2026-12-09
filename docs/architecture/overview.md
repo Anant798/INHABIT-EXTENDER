@@ -69,7 +69,7 @@ One Windows PC with an NVIDIA RTX card runs everything:
 |---|---|---|
 | `control-server/` | The hub: state, undo, catalogue, voice, plan moves, uploads, stream pass-through. Express 5 + `ws` on one port, a modular monolith (§9.2) | `src/app.ts` (builds the server), `src/core/` (config, logger, errors, HTTP helpers, request ids and request logging, security headers, Ajv validation, WebSocket hub, event bus), feature folders `src/catalogue/` (with `catalogue.json`), `src/health/`, `src/room/` (choices, undo, pairing, end-session), `src/view/` (camera, 2D/3D view), `src/layout/` (plan moves, room size, 3D moves) `src/voice/` (`POST /voice`, dialogue memory; `speech/`: ffmpeg, Whisper, Piper; `intent/`: the voice rules), `src/headtrack/` (the head tracker process, camera frames, head positions), `src/floorplan/` (`POST /floorplan`, the plan reader), `src/snapshot/` (the `state` message a screen gets on connect), `src/pages/` (`/`, `/tv` from `tablet/dist`, `/app/*`, `/assets/*`; the TV page's Content-Security-Policy) and `src/stream/` (`/stream/*`, `/stream-ws`); `src/integration/` tests the whole server over the wire |
 | `schema/` | The message contract: JSON Schemas, one file per message, one folder per feature; TS types generated into `control-server/src/generated/` | `README.md`, `catalogue/`, `health/`, `room/`, `view/`, `layout/`, `voice/`, `common/` |
-| `tablet/` | The two web pages, served by the control server | `index.html` (phone, plain HTML and scripts), `tv.html` + `src/` (TV: React + TypeScript, built by Vite into `dist/`; `src/core/` connection, room state, API; `src/features/` stream, look, intro, plan, upload, headtrack, session, screen; `src/tv/` the page), `assets/plan-core.js` (2D plan maths, no DOM; also runs inside the server), `assets/plan.js` (2D plan drawing and dragging, on top of the core), `assets/model3d.js` (3D viewer, generated from `tools/viewer3d/`) |
+| `tablet/` | The two web pages, served by the control server | `index.html` (phone) and `tv.html` (TV), with `src/` (React + TypeScript, built by Vite into `dist/`; `src/core/` connection, room state, API; `src/features/` catalogue, viewer3d, voice, look, plan, upload, intro, session, status, stream, headtrack, screen; `src/phone/` and `src/tv/` the pages), `assets/plan-core.js` (2D plan maths, no DOM; also runs inside the server), `assets/plan.js` (2D plan drawing and dragging, on top of the core), `assets/model3d.js` (3D viewer, generated from `tools/viewer3d/`) |
 | `unreal/` | UE 5.7 project | `Source/CommandBusClient/` (C++ WebSocket client), `Scripts/build_level.py` (builds the level; `Content/` is never edited by hand) |
 | `tools/` | Setup, start/stop, packaging, Python helpers | `setup.ps1`, `start-demo.ps1`, `headtrack/head_track.py`, `floorplan/read_plan.py`, `viewer3d/` |
 | `blender/` | Master room and export scripts | `export_room.py` (→ `plan.json`), `export_models.py` (→ the phone's 3D models) |
@@ -175,7 +175,7 @@ control-server/src/
   headtrack/        head tracker process, camera frames in, head positions out
   floorplan/        POST /floorplan: runs the floor-plan reader
   snapshot/         the state message a screen gets on connect, from each feature's part
-  pages/            /, /tv, /assets/*
+  pages/            /, /tv (built pages), /app/*, /assets/*; the pages' Content-Security-Policy
   stream/           /stream/*, /stream-ws (Pixel Streaming pass-through)
   health/           GET /health
   integration/      tests of the whole server over HTTP and WebSocket, one file per feature
@@ -191,10 +191,11 @@ app.ts hands snapshot each feature's state() (room, view, layout, headtrack), so
 ```
 
 The pages follow the same idea: `tablet/src/features/<feature>/` (the TV page's: stream, look, intro, plan,
-upload, headtrack, session, screen; the phone adds catalogue, viewer3d and voice), `tablet/src/core/` (connection,
-room state store, API, message types from `schema/`; only `core/` talks to the network), and one entry per page
-(`tablet/src/tv/`). The plan's drawing (`assets/plan.js`) and the upload card (`assets/upload.js`) are still the
-plain scripts the phone shares; the TV's features wrap them.
+upload, headtrack, session, screen; the phone's: catalogue, viewer3d, voice, look, plan, upload, intro, session,
+status), `tablet/src/core/` (connection, room state store, API, message types from `schema/`; only `core/` talks to
+the network), and one entry per page (`tablet/src/phone/`, `tablet/src/tv/`). The plan's drawing (`assets/plan.js`), the upload card (`assets/upload.js`)
+and the 3D viewer (`assets/model3d.js`, generated) are still plain scripts both pages load; the `plan`, `upload` and
+`viewer3d` features wrap them.
 
 ## 10. Planned (after the refactor, each with its own plan)
 

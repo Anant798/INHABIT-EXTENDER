@@ -23,7 +23,7 @@ All speech runs offline on the PC: whisper.cpp for speech-to-text, Piper for the
 | Folder | What | Status |
 | --- | --- | --- |
 | `control-server/` | TypeScript server: state, undo, catalogue, `/voice` with clarification | Working, 36 tests |
-| `tablet/` | The phone page (product names, finish swatches, always-on mic, look-around slider; served at `/`) and the TV page (React + Vite, built into `tablet/dist`, served at `/tv`) | Working |
+| `tablet/` | The phone page (product names, finish swatches, always-on mic, look-around dial; served at `/`) and the TV page (served at `/tv`), both React + Vite, built into `tablet/dist` | Working |
 | `tools/` | `setup.ps1` downloads whisper.cpp, Piper and their models and builds the Pixel Streaming web server (git-ignored); `start-demo.ps1` starts everything | Working |
 | `unreal/` | UE 5.7 project: Bathroom level (built by `Scripts/build_level.py`), Variant Sets for all six categories, `CommandBus` listener | Working end to end: voice/tablet → server → Unreal → browser via Pixel Streaming |
 | `blender/` | 10 x 8 x 12 ft room, finished (stone tiles, fluted wall, cove lighting, vanity), all 8 Kohler fixtures | Ready for Unreal |
@@ -66,7 +66,7 @@ npm run build
 cd ..\tablet
 npm install
 npm run check   # typecheck, lint, format check, page tests with coverage, build
-npm run build   # the TV page (tablet/dist); /tv says to build it until then
+npm run build   # both pages (tablet/dist); / and /tv say to build them until then
 cd ..\control-server
 npm start
 ```

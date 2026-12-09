@@ -19,7 +19,7 @@ $root = Split-Path $PSScriptRoot
 $bin = Join-Path $PSScriptRoot 'bin'
 $ue = if ($env:UE_ROOT) { $env:UE_ROOT } else { 'C:\Program Files\Epic Games\UE_5.7' }
 $web = Join-Path $bin 'ps-web\SignallingWebServer'
-foreach ($need in @("$root\control-server\dist\main.js", "$root\tablet\dist\tv.html", "$web\dist\index.js", "$root\unreal\Content\Maps\Bathroom.umap", "$bin\cloudflared.exe")) {
+foreach ($need in @("$root\control-server\dist\main.js", "$root\tablet\dist\index.html", "$root\tablet\dist\tv.html", "$web\dist\index.js", "$root\unreal\Content\Maps\Bathroom.umap", "$bin\cloudflared.exe")) {
     if (-not (Test-Path $need)) { throw "missing $need (see README.md, Run it)" }
 }
 

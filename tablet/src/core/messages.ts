@@ -1,4 +1,4 @@
-// The messages the TV page exchanges with the control server, typed from schema/ (the generated types in
+// The messages the pages exchange with the control server, typed from schema/ (the generated types in
 // control-server/src/generated/; never written twice, rules §4.2). Docs: docs/architecture/command-protocol.md.
 import type { StateMessage } from "@schema/snapshot/state";
 import type { CameraMessage } from "@schema/view/camera";
@@ -9,12 +9,15 @@ import type { SessionEndedMessage } from "@schema/room/session-ended";
 import type { LayoutMessage } from "@schema/layout/layout";
 import type { RoomMessage } from "@schema/layout/room";
 import type { HeadtrackMessage } from "@schema/headtrack/headtrack";
+import type { VoiceMessage } from "@schema/voice/voice";
 
 export type { Choices, Layout, RoomSize } from "@schema/snapshot/state";
-export type { Catalogue } from "@schema/catalogue/catalogue";
+export type { Catalogue, CatalogueOption } from "@schema/catalogue/catalogue";
+export type { VoiceReply } from "@schema/voice/reply";
+export type { VoiceError } from "@schema/voice/error";
 export type ViewMode = ViewMessage["mode"];
 
-/** What the TV page reads from the server; anything else that arrives is ignored. */
+/** What the pages read from the server; anything else that arrives is ignored. */
 export type ServerMessage =
   | StateMessage
   | CameraMessage
@@ -23,10 +26,12 @@ export type ServerMessage =
   | LayoutMessage
   | RoomMessage
   | HeadtrackMessage
+  | VoiceMessage
   | SessionEndedMessage;
 
-/** What the TV page sends. */
+/** What the pages send. */
 export type ClientMessage =
+  | SetMessage
   | { type: "camera"; yaw: number; pitch: number }
   | ViewMessage
   | LayoutMessage
@@ -42,6 +47,7 @@ const TYPES: ReadonlySet<string> = new Set<ServerMessage["type"]>([
   "layout",
   "room",
   "headtrack",
+  "voice",
   "session-ended",
 ]);
 

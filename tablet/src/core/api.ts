@@ -1,5 +1,5 @@
-// The page's HTTP calls to the control server (same host).
-import type { Catalogue } from "./messages";
+// The pages' HTTP calls to the control server (same host). Only core/ talks to the network.
+import type { Catalogue, VoiceError, VoiceReply } from "./messages";
 
 /** The floor plan's geometry (blender/export_room.py), read fresh each time: a re-exported room shows straight
  * away. Its shape is plan.js's business, so it stays unknown here. */
@@ -11,4 +11,24 @@ export async function fetchPlan(now: number): Promise<unknown> {
 export async function fetchCatalogue(): Promise<Catalogue> {
   const r = await fetch("/catalogue");
   return (await r.json()) as Catalogue;
+}
+
+/** What POST /voice answered: its reply, or its error with the status. Rejects when the server can't be reached
+ * or the answer isn't JSON. */
+export type VoiceAnswer = { ok: true; reply: VoiceReply } | { ok: false; status: number; error?: VoiceError["error"] };
+
+/** A sentence (JSON `{text, session}`) or a stretch of speech (a WAV) for the voice rules. `session` says which phone
+ * is talking (its open question); `ambient` marks speech the mic heard by itself, which the server may ignore. */
+export async function postVoice(
+  body: string | Blob,
+  type: string,
+  session: string,
+  ambient: boolean,
+): Promise<VoiceAnswer> {
+  const headers: Record<string, string> = { "Content-Type": type, "X-Session": session };
+  if (ambient) headers["X-Listen"] = "ambient";
+  const res = await fetch("/voice", { method: "POST", headers, body });
+  const data: unknown = await res.json();
+  if (res.ok) return { ok: true, reply: data as VoiceReply };
+  return { ok: false, status: res.status, error: (data as Partial<VoiceError> | null)?.error };
 }
