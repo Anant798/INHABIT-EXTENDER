@@ -8,12 +8,31 @@ Pixel Streaming 2. Builds from the command line without opening the editor:
 & "C:\Program Files\Epic Games\UE_5.7\Engine\Build\BatchFiles\Build.bat" InhabitEditor Win64 Development -Project="$PWD\Inhabit.uproject" -WaitMutex
 ```
 
-Message format: `../docs/architecture/command-protocol.md`.
+Message format: `../docs/architecture/command-protocol.md` and `../schema/`.
+
+## The listener (`Source/CommandBusClient/`)
+
+| File | What |
+| --- | --- |
+| `CommandBusClient` | `UCommandBusClient` (the component) and `ACommandBusActor` (the actor the level script places): wires the rest together, eases the TV camera each frame |
+| `CommandBusConnection` | The WebSocket to the control server, a retry every 2 s, and the `GET /state` backup on start |
+| `CommandBusMessages` | Parsing: one C++ struct per message Unreal acts on (`set`, `camera`, `head`, `layout`, `moves`, `state`), mirroring `schema/` |
+| `CommandBusVariants` | `set`: switches the Variant Set named by the category to the variant named by the value |
+| `CommandBusMoves` | `moves`: places the objects moved on the floor plan, by actor tag |
+| `CommandBusView` | `camera`, `layout`'s camera entry and `head`: the TV camera's turn, spot and head movement (plain maths) |
+| `Tests/` | Automation tests for the parsing and the camera maths (see Test) |
 
 ## The level is built by a script
 
 `Scripts/build_level.py` makes `/Game/Maps/Bathroom` (the startup map) from the Blender export.
-Nothing in `Content/` is edited by hand: change the .blend or the script, then rebuild.
+Nothing in `Content/` is edited by hand: change the .blend or the script, then rebuild. It also writes
+`../tablet/assets/lights.json` (where each light is, for the floor-plan code).
+
+The steps are in `Scripts/inhabit_level/`, run in order by `build.py`: `materials.py` (textures, the two
+masters, an instance per material), `meshes.py` (the FBX's meshes and the hidden wall blocks), `lights.py`,
+`scene.py` (TV camera, exposure, mirror, listener) and `variants.py`. The numbers and names they use are in
+`material_values.py`, `light_values.py`, `variant_values.py` and `units.py`, which don't need the editor and
+have unit tests (see Test).
 
 ```powershell
 & "C:\Program Files\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor.exe" "$PWD\Inhabit.uproject" -ExecutePythonScript="$PWD\Scripts\build_level.py"
@@ -41,7 +60,18 @@ shadows (the long cove strips need area shadows), no baked lighting.
 
 ## Test
 
-Start the control server (`cd ../control-server; npm start`), then launch the game:
+**Unit tests, no level needed.** The listener's parsing and camera maths (12 automation tests,
+`Inhabit.CommandBus`), headless after a build:
+
+```powershell
+& "C:\Program Files\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\Inhabit.uproject" -ExecCmds="Automation RunTests Inhabit.CommandBus;Quit" -nullrhi -unattended -nosplash
+```
+
+Exit code 0 when all pass; each result is a `Test Completed. Result={...}` line. The level script's
+tables (Variant Sets against `catalogue.json`, `lights.json` against the light positions, the textures)
+are tested with the Python tools: `uv run tools/run_python_tests.py` from the repo root.
+
+**By hand.** Start the control server (`cd ../control-server; npm start`), then launch the game:
 
 ```powershell
 & "C:\Program Files\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor.exe" "$PWD\Inhabit.uproject" -game -windowed -ResX=1600 -ResY=900

@@ -163,6 +163,14 @@
 | 2026-12-09 | Floor-plan reader: `plan_scale.py` (`numbers_in`, `scale_note`, `fit_numbers`), `plan_shape.py` (`components`, `room_box`, `snap`, `find_door`), `plan_load.py` (`load`); `read_plan.py` keeps the model call, `preview()` and the JSON line. Tests use drawn plans (`test_helpers.py`) and a stand-in `xplor_predict` (no torch) | The plan's split (loading, door finding, number fitting, model call); the stand-in lets `read()` be tested end to end |
 | 2026-12-09 | The client package leaves `test_*.py` out of `tools/floorplan` and `tools/headtrack` | As with the server's tests ("tests stay at home"); the package runs the same code |
 | 2026-12-09 | Behaviour checked by running old and new side by side: the head tracker in a harness (stand-in YuNet with scripted faces, a clock moved per frame, 5,000 JPEG frames, three seeds, a camera size change); the reader as a script with a stand-in segmenter on the three sample PDFs, two PDFs without a scale note, a PNG, a non-image and a missing file | The real models and the tools' Python aren't on this PC |
+| 2026-12-09 | Level script: `build_level.py` stays the entry point (same command) and puts its folder on `sys.path`; the steps are in `Scripts/inhabit_level/`: `materials.py`, `meshes.py` (FBX import, mesh actors, the hidden wall blocks and shower panel), `lights.py`, `scene.py` (TV camera, exposure, mirror, listener), `variants.py`, run in order by `build.py`. The plan's `walls.py` went into `meshes.py` (the blocks) and `variant_values.py` (their tiles): too small alone. Tables and maths without `unreal`: `material_values.py`, `light_values.py`, `variant_values.py`, `units.py`, `settings.py` | Data and maths testable outside the editor; the engine steps read top to bottom in `build.run()` |
+| 2026-12-09 | The level script checked with a recording stand-in for the `unreal` module (every call, attribute write and value it is given, objects numbered in creation order; mesh names from `Content/Inhabit/Meshes`; scratch, not committed): old and new give the same 4,196-line log and the same `lights.json`; changing one light's watts shows in the diff | The real rebuild needs Blender's export, not on this PC. The stand-in is coupled to the script's every call, so it isn't kept as a test |
+| 2026-12-09 | Level script tests: the Variant Sets equal `catalogue.json`'s items and options exactly; `lights.json` equals the light positions; every texture named exists; the derived material rows. Run by `tools/run_python_tests.py` with the tools' tests | A name that differs from the catalogue is an option that silently does nothing in Unreal |
+| 2026-12-09 | `srgb()` deleted from the level script: nothing called it (in the old script either) | Owner's choice (phase 14 review) |
+| 2026-12-09 | C++ client: `CommandBusConnection` (WebSocket, 2 s retry, `GET /state`), `CommandBusMessages` (plain C++ structs, one per message Unreal acts on, mirroring `schema/`; `ParseCommandBusMessage()`), `CommandBusVariants` (`SwitchCommandBusVariant()`), `CommandBusMoves` (`FCommandBusMover`, `CommandBusPlacement()`), `CommandBusView` (`FCommandBusView`: camera, layout camera, head; easing and pose, no engine objects). `UCommandBusClient` keeps its name and `UPROPERTY`s, so the level loads unchanged | Plain structs, not `USTRUCT`s: nothing reflects over them. Parsing stays as forgiving as before (missing or wrong-typed fields keep defaults); the server validates before sending |
+| 2026-12-09 | Unchanged on purpose: log lines (still `LogTemp`, same text), the order a `state` is applied in (camera, layout, moves, choices). Changed: the socket, timer and HTTP callbacks are weak lambdas on the component (were raw captures of it) | A dedicated log category would change what the smoke tests grep for. The weak lambdas only matter at teardown |
+| 2026-12-09 | C++ tests: Unreal automation tests (`IMPLEMENT_SIMPLE_AUTOMATION_TEST`, `Inhabit.CommandBus.*`, in `Tests/`, compiled only `WITH_DEV_AUTOMATION_TESTS`), run headless with `UnrealEditor-Cmd -nullrhi`; `PrivateIncludePaths` gets the module folder for `Tests/` | The engine's own framework, no new dependency. They pin Unreal's Json behaviour the parser relies on: a number where a string should be is read as its text (`3` -> `"3"`) |
+| 2026-12-09 | Behaviour checked live, old against new: control server + Unreal (`-game -RenderOffscreen`, no streaming or tunnel), a script playing a phone (4 sets, camera, a layout moving the commode and the camera, a model change, undo, camera 179 then -179, end-session); Unreal's 22 `[CommandBus]` lines identical, every set applied, moves 163 placed, 0 not found | The camera's movement isn't in the log; the view's maths is covered by the automation tests |
 
 ## Target structure
 
@@ -265,7 +273,7 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 | 11 | `refactor/tablet-react-tv` | Vite + React + TS set-up in `tablet/`, served by Express; **TV page** rebuilt as features; Vitest + Testing Library | Done, awaiting review: server **226 tests, 226 pass** (221 before + 5 new), `npm run check` clean, coverage 94.96 / 90.58 / 88.41 %; tablet **36 tests, 36 pass**, `npm run check` clean, coverage 97.54 % lines / 90.35 % branches / 89.92 % functions (floors 96 / 88 / 87). CSP on the TV page |
 | 12 | `refactor/tablet-react-phone` | **Phone page** rebuilt as features (catalogue, 3D viewer, look dial, plan, voice) | Done, awaiting review: server **227 tests, 227 pass** (226 before + 1 new), `npm run check` clean, coverage 95.04 / 90.65 / 88.41 %; tablet **76 tests, 76 pass** (36 before + 40 new), `npm run check` clean, coverage 98.37 % lines / 91.03 % branches / 93.1 % functions (floors raised to 97 / 90 / 92). CSP on both pages |
 | 13 | `refactor/python-tools` | Head tracker and floor-plan reader split + unit tests | Done, awaiting review: **43 Python tests, 43 pass** (head tracker 16, floor-plan reader 27); Ruff clean; old and new outputs byte-identical (see Decisions). Server and tablet untouched |
-| 14 | `refactor/unreal` | `build_level.py` package; `CommandBusClient` split, message structs matching `schema/` | Not started |
+| 14 | `refactor/unreal` | `build_level.py` package; `CommandBusClient` split, message structs matching `schema/` | Done, awaiting review: **12 Unreal automation tests, 12 pass** (new); Python **66 tests, 66 pass** (43 before + 23 new); editor and game targets compile with no warnings; Ruff clean. Old and new level scripts make the same 4,196 engine calls; old and new clients log the same 22 `[CommandBus]` lines in a live run. Level rebuilt from a fresh Blender export with the old and the new script: identical to the committed level (2,734-line dump); old and new clients' screenshots match within render noise |
 
 ## Verification per phase
 
@@ -275,11 +283,12 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 | 9 | Also: `npm run check` passes with zero warnings; coverage floors recorded |
 | 11–12 | Page tests (Vitest) pass; smoke test on phone (incl. iPad Safari) and TV: catalogue, 3D viewer, look dial, plan, voice, head tracking, end session; pages look as before (side-by-side screenshots) |
 | 13 | New Python unit tests; head tracking and plan upload still work in the demo |
-| 14 | **Owner check needed:** C++ compiles in Unreal and the level rebuilds identically; can't be verified from the command line here |
+| 14 | C++ compiles (editor and game targets) and its automation tests pass headless; the level script's tables have Python tests and its engine calls are compared old against new with a stand-in `unreal` module; the level is rebuilt with both scripts from a fresh export and dumped (assets, actors, variant sets, every variant switched); the client is run live, old and new, with the log and screenshots compared |
 
 ## Open questions (to settle when the phase starts)
 
-- **Phase 14:** Can the owner build the Unreal project and rebuild the level after the change, to verify it?
+- **Phase 14 (answered):** UE 5.7 is on this PC (`D:\EpicGames\UE_5.7`, `UE_ROOT`) and, since 2026-12-09, Blender 5.3.1
+  (`D:\Blender`, the portable zip), so the C++ and the level rebuild were both verified here.
 - **Database (later, not this refactor):** which database Prisma talks to (Postgres for row-level security, or SQLite on an offline site PC). Decide when the first table is needed.
 
 ## Handoff
@@ -674,4 +683,62 @@ the pages accept images. Whether to read numbers from images (OCR) or accept onl
   `plan_shape.py` are the natural first targets.
 - Still untouched from earlier notes: `showerFit`'s unused `room` parameter, the HEAD routes helper.
 
-**Next:** phase 14, `refactor/unreal`, in a new chat.
+**Phase 13 merged** into `main` (PR #16).
+
+**Done:** Phase 14 (`refactor/unreal`, from `main`):
+- `unreal/Scripts/`: `build_level.py` (17 lines, was 712; same command) runs `inhabit_level/build.py`. Engine steps:
+  `materials.py`, `meshes.py`, `lights.py`, `scene.py`, `variants.py`. No `unreal` import: `material_values.py`,
+  `light_values.py`, `variant_values.py`, `units.py`, `settings.py`. Tests: `test_material_values.py` (7),
+  `test_light_values.py` (9), `test_variant_values.py` (7), found by `tools/run_python_tests.py`.
+- `unreal/Source/CommandBusClient/`: `CommandBusClient.cpp` (115 lines, was 330: wiring and the camera tick),
+  `CommandBusConnection`, `CommandBusMessages`, `CommandBusVariants`, `CommandBusMoves`, `CommandBusView`;
+  `Tests/CommandBusMessagesTest.cpp` (8), `Tests/CommandBusViewTest.cpp` (4). `Build.cs`: the module folder on the
+  private include path.
+- Docs: `unreal/README.md` (the listener's files, the level package, Test), `CLAUDE.md`, `README.md` (Python
+  tests), overview §4 and §9.1, `command-protocol.md` (the structs), rules §9 (the Unreal rows).
+
+**Phase 14 verified:**
+- `Build.bat InhabitEditor` and `Build.bat Inhabit` (the game, no editor code) Win64 Development: succeeded, no
+  warnings. The old code built the same way first, as a baseline.
+- `UnrealEditor-Cmd ... -ExecCmds="Automation RunTests Inhabit.CommandBus;Quit" -nullrhi`: **12 tests, 12 pass**,
+  exit 0. The first run had 3 failures (my wrong guesses about the Json reader, see Decisions), and it exited
+  non-zero then, so a failing test fails the command.
+- `uv run tools/run_python_tests.py`: **66 tests, 66 pass**. `uvx ruff@0.17.6 check .` and `format --check .` clean.
+- Level script, old and new against a recording stand-in for `unreal` (see Decisions): the same 4,196 calls, the
+  same `lights.json` (also equal to the committed one).
+- Live, old client and new (see Decisions): the same 22 `[CommandBus]` lines.
+
+**Phase 14 verified after review (2026-12-09, Blender 5.3.1 installed in `D:\Blender`):**
+- Export: `export_room.py` on `room_shell.blend` wrote the FBX and a `plan.json` equal to the committed one but
+  for its `generated` time (restored).
+- Rebuild with the old script (from `main`) and with the new one, from that FBX: both `INHABIT_BUILD_OK meshes=126
+  lights=23`. A read-only dump (scratch script run with `UnrealEditor-Cmd -run=pythonscript`: 204 assets with
+  texture settings, material parents and parameters, mesh slots and bounds; 168 actors with transforms, tags,
+  meshes, materials, visibility, light, camera, post-process and reflection settings; the 11 Variant Sets'
+  bindings and captured properties; then every variant switched on and what it changed): **old, new and the
+  committed level identical**, 2,734 lines each. `lights.json` unchanged. The rebuilt `.uasset` files differ in
+  bytes only, so the committed `Content/` was restored rather than recommitted.
+- The camera in the picture: the game in a window (`-game -windowed`, no streaming), a script playing a phone
+  (look right and down, move the view's spot on the plan, look left and up, Emerald tiles + Evening light +
+  basin C + brass, end session), a capture of Unreal's own window after each step. Every step looks right, and
+  end session returns to the start view. Old client against new: mean pixel difference 0.41-0.83 per step,
+  against 0.82 between two captures of the same view (Lumen's noise) and 63.8 between two different views.
+
+**Phase 14 not verified:**
+- Head tracking in the picture (no camera script), Pixel Streaming, and a real phone and TV: the owner's demo
+  smoke test before merging.
+- `tools/make-package.ps1` end to end (unchanged; needs the cooked build).
+
+**Decisions needed (owner):**
+- ~~`light_values.srgb()` is unused: delete it?~~ Deleted (owner, 2026-12-09).
+- The level script's stand-in `unreal` module could become a committed test (catches a typo in an engine step
+  without a 2-minute editor run), but it would need updating with every change to the script. Recommendation: no.
+
+**Notes for after the refactor:**
+- A `LogCommandBus` log category instead of `LogTemp`, when the smoke tests no longer grep the old lines.
+- mypy on the Python's pure code is still a known gap (rules Appendix B); the `*_values.py` modules, `head_math.py`,
+  `plan_scale.py` and `plan_shape.py` are the natural first targets.
+- Still untouched from earlier notes: `showerFit`'s unused `room` parameter, the HEAD routes helper.
+
+**Next:** the refactor's phases are all done once phase 14 is merged. Planned features (overview §10) each get
+their own plan.
