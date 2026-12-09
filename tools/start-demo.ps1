@@ -4,7 +4,8 @@
 # Stop it all with tools\stop-demo.ps1.
 #   powershell -ExecutionPolicy Bypass -File tools\start-demo.ps1 [-NoTv] [-Dx11]
 # Room (TV): http://localhost:8787/tv   Tablet on this PC: http://localhost:8787   Phone: the printed https link.
-# Needs: tools\setup.ps1 run once, control-server built (npm run build), the level built (unreal\README.md).
+# Needs: tools\setup.ps1 run once, control-server and tablet built (npm run build in each), the level built
+# (unreal\README.md).
 param(
     [switch]$NoTv,  # don't open the full-screen room display on this PC
     # Render with Direct3D 11 instead of the project's Direct3D 12. Only for a Pascal card (Quadro P6000,
@@ -18,7 +19,7 @@ $root = Split-Path $PSScriptRoot
 $bin = Join-Path $PSScriptRoot 'bin'
 $ue = if ($env:UE_ROOT) { $env:UE_ROOT } else { 'C:\Program Files\Epic Games\UE_5.7' }
 $web = Join-Path $bin 'ps-web\SignallingWebServer'
-foreach ($need in @("$root\control-server\dist\main.js", "$web\dist\index.js", "$root\unreal\Content\Maps\Bathroom.umap", "$bin\cloudflared.exe")) {
+foreach ($need in @("$root\control-server\dist\main.js", "$root\tablet\dist\tv.html", "$web\dist\index.js", "$root\unreal\Content\Maps\Bathroom.umap", "$bin\cloudflared.exe")) {
     if (-not (Test-Path $need)) { throw "missing $need (see README.md, Run it)" }
 }
 
