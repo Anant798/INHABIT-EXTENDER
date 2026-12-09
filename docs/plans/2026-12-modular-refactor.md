@@ -415,8 +415,11 @@ URLs stay the same (`/`, `/tv`, `/assets/...`).
 - Old and new builds side by side (see Decisions): 101 lines, identical except the pages answering a query.
 - The ts-node path serves `/`, `/tv`, `/assets/logo.svg`, `/health`, and `/stream/` answers 502 with nothing streaming.
 
-**Phase 8 not verified:**
-- Real Pixel Streaming through `/stream/` and `/stream-ws` (a stand-in server was used), and the demo smoke test with Unreal, a phone and the TV.
+**Phase 8 demo smoke test (2026-12-09, `refactor/pages-stream` at cef7b25):** `tools/start-demo.ps1 -Dx11` (the PC has a Quadro P6000) with Unreal streaming. `/`, `/tv`, an asset, `/catalogue`, `/state`, `/health` and `/stream/` answered the same locally and through the tunnel; a `Range` request gave 206; `/stream-ws` reached the real signalling server (its `config` message came back). A script then played a phone over the WebSocket and `POST /voice`: tap B, "brass tap" as text, a Piper-spoken "change the lighting to daylight" through ffmpeg and Whisper, "make it black" (asked which) answered "the tap", ambient chat ignored, voice undo, phone undo, a plan move of the commode, a late screen's `state` (with 105 moves), end-session (eleven `set`s, `headtrack`, `camera`, `view`, `layout`, `room`, `moves`, `session-ended`; `/state` `{}` after). Every reply and broadcast was as expected, and Unreal's log shows each change applied (moves: 163 objects placed, 0 not found, twice). Unreal used 2.3 GB at the end.
+
+**Phase 8 not verified:** a real phone and looking at the picture on the TV.
+
+**Finding (not from this phase):** `LayoutSession.moves()` takes **420–520 ms** (measured alone in Node: 105 placements through `plan.js` in its sandbox). It runs on the event loop for every `layout` and `room` message, every model change while something is moved, end-session, and every screen that connects while something is moved, so the server answers nothing else for that long. The code is unchanged since phase 4. Phase 10 (`plan-core`) is the natural place to measure where the time goes and fix it.
 
 **Notes for phase 9 (tooling foundations):**
 - Every feature's router answers HEAD with `router.head(url, notFound)` before its GET (catalogue, room, pages, stream); a helper in `core/http` could do it, but it's a refactor of its own.
