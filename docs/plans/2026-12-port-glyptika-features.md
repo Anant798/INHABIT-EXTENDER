@@ -186,6 +186,13 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 | 2026-12-10 | Phase 7: the schedule is a pure `lighting_schedule()` (with `srgb_hex()`, his `srgb()` without `unreal.Color`) in `light_values.py`, his constants and light groups unchanged; `lights.write_lighting_schedule()` writes it in the build, after `lights.json`. Its output is his `lighting.json` byte for byte | A pure calculation with tests, apart from the editor |
 | 2026-12-10 | Phase 7: `lighting.json` stays a static asset with a schema (`schema/catalogue/lighting.schema.json`, type `LightingSchedule`); the phone asks for it at start next to the catalogue (`fetchLighting()`). If it can't be had the chips still show the colour and there is no table, and no message, as his page (`.catch(() => {})`) | It is extra detail on a card that works without it |
 | 2026-12-10 | Phase 7: the rebuild's only new output is `lighting.json`, so only it is committed; the rest of `Content/` the rebuild rewrote was restored (no level change: lights, colours and materials are untouched) | A rewritten asset with nothing changed is not a change |
+| 2026-12-10 | Phase 8: the custom tile is its own server feature, `tile/` (schemas `schema/tile/tile.schema.json`, both ways, and `upload.schema.json`), not part of `room/`: it listens to the room's `changed` (a `walltile` chosen or undone turns it off, told only if it was on, as his `clearTile`) and `session-ended`. `tile` is a **required** field of `state` (his sent it only when on); end-session sends it after `angle`, `water`, `tap` (his: between `angle` and `water`) | One shape, as `water`, `tap` and `angle`; old readers ignore it. The order of the end-session messages is the listeners' order in `app.ts` |
+| 2026-12-10 | Phase 8: his `parseTile` limits are in the schema (`w`, `h` 20–2400, `grout` 0–30, `roughness` and `luster` 0–1, `brightness` 0.2–2, `groutColor` `#rrggbb`), the defaults in a pure `tileLook()`, refused `bad_command`; on with no picture is refused by the service. One difference: `on:false` with an out-of-range number is now refused too (his ignored the numbers when off) | One schema shape for the message; the phone never sends numbers with off |
+| 2026-12-10 | Phase 8: **end-session also forgets the picture** (`GET /tile-image` 404 again; his kept it until a restart), as the owner decided on 2026-12-09; versions keep counting within a server run. The phone's studio starts afresh on `session-ended` | Owner decision: nothing a visitor uploads stays |
+| 2026-12-10 | Phase 8: `POST /tile-image` is a new route, so its errors are `{message, code, details}` (rules §5) with his sentences as `message` (his were `{"error": ...}`); the 413 is cut off mid-upload like the other uploads' (`readBody`), so its reply may not arrive. The bytes check (PNG signature, JPEG `FF D8`, 100 bytes at least) is his, a pure `isPicture()` | The rules' shape for new routes; the phone shows `message` |
+| 2026-12-10 | Phase 8: Unreal `CommandBusWallTile` (his `ApplyTile` / `ApplyTileLook`), the maths in pure `CommandBusTileLook()`, `CommandBusTileUrl()` and `CommandBusTileWalls()` under test. Two differences: off also **lets the picture go** (his kept it: after a server restart versions start at 1 again and his cache would show the old picture under the new one's version), and the `state`'s tile is applied **after** its choices (a catalogue tile from the choices would cover a picture already fetched) | Same look and behaviour otherwise; both fix a wrong picture on the walls |
+| 2026-12-10 | Phase 8: `materials.py`: his `M_Inhabit` graph node for node (positions too); his helpers became module functions taking the material (`unary`, `binary`, `const`, `channel`, `step`; his `step` lambda is Ruff E731). `TileW` / `TileH` default 120 and `GroutWidth` 0, so every built-in tile is as before | His code, in Ruff's style |
+| 2026-12-10 | Phase 8: phone `features/tile/` (`TileStudio`, `picture.ts`: `fitWithin()`, `startHeight()`, `shrinkInBrowser`), under the wall tiles' card through `CatalogueCards`' `extras` (now for chip cards too); the catalogue unticks the wall tiles while the custom tile is on (his `setTile`). The upload goes through `core/api.ts` (`postTileImage`). His labels, limits, 120 ms send delay and texts unchanged; the grout slider has an `aria-label` ("Grout width"), and his `.studio .viewBtns { margin-top: 0 }` is in (it also tightens the shower angle's button, as on his page) | Features import each other only through their front door; only `core/` talks to the network |
 
 ## Phases and progress
 
@@ -198,8 +205,8 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 | 4 | Link drop, 30 fps | `fix/stream-link-drop` | Done (2026-12-10, PR #20 merged) |
 | 5 | Shower angle | `feat/shower-angle` | Done (2026-12-10, PR #21 merged) |
 | 6 | Commodes D and E | `feat/commodes-d-e` | Done (2026-12-10, PR #22 merged) |
-| 7 | Lighting schedule | `feat/lighting-schedule` | Done (2026-12-10, PR #23) |
-| 8 | Tile studio | `feat/tile-studio` | Not started |
+| 7 | Lighting schedule | `feat/lighting-schedule` | Done (2026-12-10, PR #23 merged) |
+| 8 | Tile studio | `feat/tile-studio` | Done (2026-12-10, PR pending) |
 | 9 | Mockups card | `feat/mockups-card` | Not started |
 
 ## Handoff
@@ -286,7 +293,7 @@ lid apart from the base, repainted live, A one colour. **Not checked:** the lid 
 desktop browser only), real speech of the new words, the packaged game.
 Next: phase 7, `feat/lighting-schedule`.
 
-Phase 7 done (2026-12-10, `feat/lighting-schedule`, PR #23, not merged): the catalogue's four lighting moods carry his `hex`
+Phase 7 done (2026-12-10, `feat/lighting-schedule`, PR #23 merged): the catalogue's four lighting moods carry his `hex`
 (and his `swatch`, the same colour); `schema/catalogue/catalogue.schema.json` has an optional `hex`. Level script:
 pure `lighting_schedule()` / `srgb_hex()` in `light_values.py` (his 8 lm per unit, 0.5 utilisation, 7.43 m2 floor,
 his nine light groups), written by `lights.write_lighting_schedule()` to `tablet/assets/lighting.json`, with
@@ -301,3 +308,24 @@ colour and lux, the table shows Warm's 9 rows (4,535 lm, 305 lx) and follows a t
 **Not checked:** the table on a real phone (narrow screens: the table is 5 columns), the colours in the room (not
 changed by this phase), the packaged game. On this PC the editor is at `D:\EpicGames\UE_5.7`, not the README's path.
 Next: phase 8, `feat/tile-studio`.
+
+Phase 8 done (2026-12-10, `feat/tile-studio`): a custom wall tile from a picture. Server feature `tile/`:
+`POST /tile-image` (PNG or JPEG by type and first bytes, 10 MB, `{"v":n}`; errors `{message, code, details}`),
+`GET /tile-image` (no-store, 404 without), message `tile` (`schema/tile/`; his limits and defaults; on with no picture
+refused), `tile` in `state`; a `walltile` chosen or undone turns it off; end-session turns it off and forgets the
+picture (in memory only). Level: `M_Inhabit` has his `AutoAxis`, `TileW`, `TileH`, `GroutWidth`, `GroutColor`
+(`materials.py`); rebuilt (`INHABIT_BUILD_OK meshes=130 water=462 lights=23`, exit 0; `lights.json` and
+`lighting.json` unchanged; all 673 `Content/` files rewritten, committed as in phase 6). Unreal: `CommandBusWallTile`
+(fetch from the server once per version, one dynamic material on the 17 wall pieces; off gives the `walltile` variant
+back and lets the picture go), parsing and tests. Phone: `features/tile/` Tile studio under the wall tiles' card (picture
+shrunk to 1024 px, size, grout, finish; catalogue tiles unticked while it is on). Docs: `command-protocol.md`,
+`overview.md`, `unreal/README.md`, `README.md`, `schema/README.md`. Tests: 267 server (was 250), 120 page (was 109),
+78 Python (unchanged), 23 C++ (was 19). **Checked live** (built server, room run windowed, driven over HTTP and the
+WebSocket, screenshots): the built-in Beige tile looks as before; a 2:1 test picture at 300 × 150 mm with 3 mm white
+grout covers every wall and the niche, upright, floor untouched; a change to 600 × 600, 10 mm dark grout, brightness
+0.6 applies without fetching the picture again; choosing Grey puts Grey back; on again fetches it again; the room
+restarted with the tile on shows it over the state's Grey; undoing the wall tile turns it off; end-session turns it off,
+`GET /tile-image` is 404 and a new `tile` on is refused. **Not checked:** the Tile studio on a real phone (page tests
+only; the file picker, the shrinking canvas and the colour picker are browser code), the door's wall blocks after a
+room resize with the tile on (not in the camera's view), the packaged game.
+Next: phase 9, `feat/mockups-card`.
