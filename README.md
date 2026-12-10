@@ -161,7 +161,8 @@ and `... segmentation-models-pytorch==0.5.0 opencv-python-headless scikit-image 
 The head tracker's maths (`tools/headtrack/head_math.py`) and the floor-plan reader's pure parts
 (`tools/floorplan/plan_scale.py`, `plan_shape.py`, and `read_plan.py` with a stand-in for XPLOR's model) have
 unit tests (stdlib `unittest`, files `test_*.py` next to the code). So do the level script's tables
-(`unreal/Scripts/inhabit_level/`: the Variant Sets against `catalogue.json`, `lights.json`, the textures). From
+(`unreal/Scripts/inhabit_level/`: the Variant Sets against `catalogue.json`, `lights.json`, `lighting.json`, the
+textures). From
 the repo root:
 
 ```powershell

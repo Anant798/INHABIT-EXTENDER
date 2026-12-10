@@ -98,7 +98,10 @@ The server keeps one room for everyone:
   `Evening`), and **each piece's finish is its own category** (`tapfinish`, `commodefinish`, ...). An item
   not yet chosen shows its first catalogue option.
 - **Catalogue:** `control-server/src/catalogue/catalogue.json` defines every category, option, name, model
-  number and swatch. It is shared with the pages through `GET /catalogue`. A new product = a JSON edit.
+  number and swatch (the lighting moods also their lights' exact colour, `hex`). It is shared with the pages through
+  `GET /catalogue`. A new product = a JSON edit. The level build also writes `tablet/assets/lighting.json`, the
+  lighting schedule the phone shows under the lighting chips (lumens and lux per light and mood, labelled as design
+  values); the moods' `hex` there and in the catalogue must agree (a Python and a server test check it).
 - **Pairing rule:** the Vox rectangle basin needs a wall-mounted tap; choosing one brings the other along,
   and one undo reverts both.
 - **Undo:** a history of up to 100 actions (one action may change two items). Camera, view, layout and room

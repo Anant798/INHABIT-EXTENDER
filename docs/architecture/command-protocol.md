@@ -26,14 +26,14 @@ All on the control server's port (default `8787`, set by `PORT`).
 |---|---|
 | WebSocket `ws://<host>:8787` | Every client (Unreal, phone, TV) connects here. The server is the only source of truth for what is selected |
 | `GET /state` | The current choices only: `{"tap":"B","walltile":"Grey",...}` (items never chosen are absent) |
-| `GET /catalogue` | `catalogue.json` as written: per category, its options with names, models, labels, swatches and images |
+| `GET /catalogue` | `catalogue.json` as written: per category, its options with names, models, labels, swatches and images; the lighting moods also carry `hex`, the exact sRGB colour the room's lights are set to (`#FFE5C5`) |
 | `GET /health` | The server process is up: `{"status":"ok","version":"0.2.0","uptime":61}` (uptime in seconds). Also answers `HEAD`. For watchdogs and start scripts; says nothing about Unreal or the voice tools |
 | `POST /voice` | Speech or text in, reply out ([Voice](#voice)) |
 | `POST /floorplan` | A floor plan in, the room's size and door out ([Floor plan upload](#floor-plan-upload)) |
 | `GET /`, `/index.html` | Phone page, built by Vite (`tablet/dist/index.html`); never cached, with its own Content-Security-Policy (everything from this server; spoken replies as `data:` audio, the 3D models' textures as `blob:`). `503` with a plain-text note until it is built |
 | `GET /tv`, `/tv.html` | TV page, built by Vite (`tablet/dist/tv.html`); never cached, with a Content-Security-Policy (everything from this server). `503` with a plain-text note until it is built |
 | `GET /app/<file>` | The pages' hashed scripts and styles from `tablet/dist/app/` (flat, known extensions only); cached for a year |
-| `GET /assets/<file>` | Page files from `tablet/assets/` (one flat folder, known extensions only; supports `Range` for video) |
+| `GET /assets/<file>` | Page files from `tablet/assets/` (one flat folder, known extensions only; supports `Range` for video). Among them `lighting.json`, the lighting schedule the phone shows under the lighting chips (written by the level build; `schema/catalogue/lighting.schema.json`): per mood its `hex`, lumens in all, lux across the room and, per kind of light, how many and lumens each and in all. Design values, not a real fixture schedule |
 | `GET /stream/...`, WebSocket `/stream-ws` | Pass-through to Pixel Streaming's player page and signalling server on this PC (`STREAM_PORT`, default `8080`) |
 
 Anything else answers `404` with an empty body. Paths match exactly (`/Catalogue` and `/catalogue/` are
