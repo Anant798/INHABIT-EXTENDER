@@ -1,4 +1,4 @@
-// The smallest whole-system check: the built phone page in Edge, on a server of its own, with a stand-in Unreal.
+// The smallest whole-system check: the built phone page in Chrome, on a server of its own, with a stand-in Unreal.
 import { expect, test } from "../fixtures/index.js";
 
 test("the phone page loads its cards, and a tapped chip reaches Unreal and comes back ticked", async ({
