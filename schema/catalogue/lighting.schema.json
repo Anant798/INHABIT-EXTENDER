@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "catalogue/lighting.schema.json",
+  "title": "LightingSchedule",
+  "description": "The lighting schedule: tablet/assets/lighting.json, written by the level build (unreal/Scripts/inhabit_level/light_values.py, lighting_schedule) and served as a static asset. The phone shows it under the lighting chips. Per mood, the colour every light is set to and, for every kind of light, how many, lumens each and in all. Design values, not a real fixture schedule (note says how they are worked out).",
+  "type": "object",
+  "properties": {
+    "note": { "type": "string", "minLength": 1, "description": "How the values are worked out, shown under the table." },
+    "moods": {
+      "type": "object",
+      "description": "One entry per lighting option of the catalogue, by its value (Warm, Daylight, Evening, Night).",
+      "minProperties": 1,
+      "additionalProperties": { "$ref": "#/$defs/mood" }
+    }
+  },
+  "required": ["note", "moods"],
+  "additionalProperties": false,
+  "$defs": {
+    "mood": {
+      "title": "LightingMood",
+      "type": "object",
+      "properties": {
+        "hex": { "type": "string", "pattern": "^#[0-9A-F]{6}$", "description": "The lights' colour in this mood, sRGB hex." },
+        "lumens": { "type": "integer", "minimum": 0, "description": "Every light in all, lumens." },
+        "lux": { "type": "integer", "minimum": 0, "description": "About how bright the room is, lux (lumens x utilisation / floor area)." },
+        "lights": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/row" } }
+      },
+      "required": ["hex", "lumens", "lux", "lights"],
+      "additionalProperties": false
+    },
+    "row": {
+      "title": "LightingRow",
+      "description": "One kind of light. A light dimmed to 0 lm in this mood is off but still listed.",
+      "type": "object",
+      "properties": {
+        "light": { "type": "string", "minLength": 1, "description": "What it is, e.g. \"Downlights\"." },
+        "qty": { "type": "integer", "minimum": 1 },
+        "lumens_each": { "type": "integer", "minimum": 0 },
+        "lumens_total": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["light", "qty", "lumens_each", "lumens_total"],
+      "additionalProperties": false
+    }
+  }
+}

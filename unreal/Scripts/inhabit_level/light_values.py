@@ -80,3 +80,52 @@ def led_material(state):
     """The LED strips' material in a state, and the downlights' diffusers' (off when the downlights are)."""
     led = "M_LED_Day" if state == "Daylight" else "M_LED_Warm"
     return led, led if STATES[state]["down"] > 0 else "M_LED_Off"
+
+
+# The lighting schedule shown on the phone (tablet/assets/lighting.json): per mood, the exact light colour and, for
+# every kind of light, how many, lumens each and in all. Lumens are design values, not a real fixture schedule: the
+# scene's own units (the watts in STATES) at DESIGN_LM_PER_UNIT lumens each, so the bathroom reads in real units (the
+# render's exposure is fixed, so its raw lumen figures are not a real room's). Room lux = lumens x UTILISATION /
+# FLOOR_M2.
+DESIGN_LM_PER_UNIT = 8
+UTILISATION = 0.5  # the share of the lumens that reaches the floor
+FLOOR_M2 = 3.048 * 2.438  # the room's floor, 10 ft x 8 ft (RECTS: the coves run its full length and width)
+LIGHT_GROUPS = [  # (label, the lights of that kind), in the order the phone lists them
+    ("Ceiling cove, long sides", ["L_Cove_North", "L_Cove_South"]),
+    ("Ceiling cove, short sides", ["L_Cove_West", "L_Cove_East"]),
+    ("Shower niche", ["L_Niche_Shower"]),
+    ("WC niche", ["L_Niche_West"]),
+    ("Under-vanity strip", ["L_Vanity_Under"]),
+    ("Slat wall wash", ["L_Slat_Wash"]),
+    ("Mirror halo (ring of points)", [name for name, _ in mirror_ring()]),
+    ("Downlights", list(SPOTS)),
+    ("Daylight panel", ["L_Daylight_Fill"]),
+]
+
+
+def srgb_hex(c):
+    """A linear light colour (r, g, b, 0..1, as Blender gives it) as the sRGB hex code a person reads, "#FFE5C5"."""
+
+    def channel(v):
+        s = 1.055 * v ** (1 / 2.4) - 0.055 if v > 0.0031308 else 12.92 * v
+        return round(s * 255)
+
+    return "#" + "".join(f"{channel(v):02X}" for v in c)
+
+
+def lighting_schedule():
+    """The content of tablet/assets/lighting.json: {"note", "moods": {mood: {hex, lumens, lux, lights: [rows]}}}."""
+    moods = {}
+    for state, s in STATES.items():
+        rows = []
+        for label, names in LIGHT_GROUPS:
+            each = round(watts(names[0], s) * DESIGN_LM_PER_UNIT)
+            rows.append({"light": label, "qty": len(names), "lumens_each": each, "lumens_total": each * len(names)})
+        total = sum(r["lumens_total"] for r in rows)
+        lux = round(total * UTILISATION / FLOOR_M2)
+        moods[state] = {"hex": srgb_hex(s["color"]), "lumens": total, "lux": lux, "lights": rows}
+    note = (
+        f"Design values: {DESIGN_LM_PER_UNIT} lm per scene unit; "
+        f"room lux = lumens x {UTILISATION} / {FLOOR_M2:.2f} m2 floor."
+    )
+    return {"note": note, "moods": moods}
