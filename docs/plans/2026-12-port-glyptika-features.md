@@ -206,7 +206,7 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 | 5 | Shower angle | `feat/shower-angle` | Done (2026-12-10, PR #21 merged) |
 | 6 | Commodes D and E | `feat/commodes-d-e` | Done (2026-12-10, PR #22 merged) |
 | 7 | Lighting schedule | `feat/lighting-schedule` | Done (2026-12-10, PR #23 merged) |
-| 8 | Tile studio | `feat/tile-studio` | Done (2026-12-10, PR pending) |
+| 8 | Tile studio | `feat/tile-studio` | Done (2026-12-10, PR #24) |
 | 9 | Mockups card | `feat/mockups-card` | Not started |
 
 ## Handoff
@@ -309,7 +309,7 @@ colour and lux, the table shows Warm's 9 rows (4,535 lm, 305 lx) and follows a t
 changed by this phase), the packaged game. On this PC the editor is at `D:\EpicGames\UE_5.7`, not the README's path.
 Next: phase 8, `feat/tile-studio`.
 
-Phase 8 done (2026-12-10, `feat/tile-studio`): a custom wall tile from a picture. Server feature `tile/`:
+Phase 8 done (2026-12-10, `feat/tile-studio`, PR #24, not merged): a custom wall tile from a picture. Server feature `tile/`:
 `POST /tile-image` (PNG or JPEG by type and first bytes, 10 MB, `{"v":n}`; errors `{message, code, details}`),
 `GET /tile-image` (no-store, 404 without), message `tile` (`schema/tile/`; his limits and defaults; on with no picture
 refused), `tile` in `state`; a `walltile` chosen or undone turns it off; end-session turns it off and forgets the
