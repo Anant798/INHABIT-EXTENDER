@@ -229,7 +229,8 @@ and the 3D viewer (`assets/model3d.js`, generated) are still plain scripts both 
   (coturn) so video works on strict networks.
 - **Many sites:** local rendering at each client site, managed centrally (agent, monitoring, updates,
   licensing): [`deployment-proposal.md`](deployment-proposal.md). Nothing from it is built unless asked,
-  but every change must stay compatible with it (engineering rules §18).
+  but every change must stay compatible with it (engineering rules §18). What scaling needs, item by item, with its
+  status: [`BUILD_FOR_SCALE.md`](BUILD_FOR_SCALE.md).
 
 ## 12. Gotchas
 

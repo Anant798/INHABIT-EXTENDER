@@ -447,7 +447,7 @@ set-up refuses to run against the main database; every test starts from empty ta
 Rules above that Inhabit doesn't meet yet. Remove a line when it's fixed. Most are scheduled in
 [`../plans/2026-12-modular-refactor.md`](../plans/2026-12-modular-refactor.md).
 
-- No CI (GitHub Actions); checks run locally. Don't set CI up unless asked.
+- No CI (GitHub Actions); checks run locally. Planned for later (`../architecture/BUILD_FOR_SCALE.md` §6); don't set it up unless asked.
 - What the Python tools print (head positions, the floor-plan reader's answer) has a schema in `schema/` but is
   passed on unchecked at run time, as before the refactor; only tests check stand-in output against it.
 - No `/ready` endpoint (only `/health`).
