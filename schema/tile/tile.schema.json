@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "tile/tile.schema.json",
+  "title": "TileMessage",
+  "description": "Both ways. A custom wall tile from the phone's Tile studio: a picture of one tile (uploaded first with POST /tile-image) repeated across every wall at its real size, with grout and a finish. From a client: on true with any of the numbers (a number not given takes its default: 600 x 600 mm, no grout, #999999, roughness 0.3, luster 0, brightness 1), refused (bad_command) while no picture is uploaded; or on false for the catalogue tile again. From the server, to every client (after every tile message; on false after a catalogue wall tile is chosen or undone while the custom tile is on, and after end-session, which also forgets the picture): on false, or on true with every number and v, the picture's version. image is always /tile-image, where Unreal fetches the picture (with ?v=). Not a design choice, so not undone. Extra fields from a client are ignored.",
+  "type": "object",
+  "properties": {
+    "type": { "const": "tile" },
+    "on": {
+      "type": "boolean",
+      "description": "true: the custom tile on every wall; false: the chosen catalogue tile."
+    },
+    "v": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "From the server, when on: the picture's version (each upload is a new one, so Unreal fetches it again)."
+    },
+    "w": {
+      "type": "number",
+      "minimum": 20,
+      "maximum": 2400,
+      "description": "One tile's width, mm."
+    },
+    "h": {
+      "type": "number",
+      "minimum": 20,
+      "maximum": 2400,
+      "description": "One tile's height, mm."
+    },
+    "grout": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 30,
+      "description": "Grout width, mm; 0: none."
+    },
+    "groutColor": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "description": "Grout colour, #rrggbb (sRGB)."
+    },
+    "roughness": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "0 glossy to 1 matte."
+    },
+    "luster": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Metallic sheen, 0 to 1."
+    },
+    "brightness": {
+      "type": "number",
+      "minimum": 0.2,
+      "maximum": 2,
+      "description": "Multiplies the picture's colour."
+    },
+    "image": {
+      "type": "string",
+      "description": "From the server: where the picture is, /tile-image."
+    }
+  },
+  "required": ["type", "on"]
+}
