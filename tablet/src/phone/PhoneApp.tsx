@@ -3,7 +3,7 @@
 // also aims it). A fitting opens in 3D; the floor plan opens full screen; when the session ends the microphone goes off.
 import { useEffect, useRef, useState } from "react";
 import { useConnection } from "../core/context";
-import type { Catalogue, CatalogueOption } from "../core/messages";
+import type { Catalogue, CatalogueOption, LightingSchedule } from "../core/messages";
 import { CatalogueCards, type Fitting } from "../features/catalogue";
 import { FixturePills, ShowerAngle, useFixtures } from "../features/fixtures";
 import { Intro, type Orientation } from "../features/intro";
@@ -18,13 +18,21 @@ import { VoiceBar, type VoiceOptions } from "../features/voice";
 export interface PhoneAppProps {
   /** The catalogue's request (made by the page's entry before anything else); the room's link opens once it's in. */
   catalogue: Promise<Catalogue>;
+  /** The lighting schedule's request (the table under the lighting chips); without it, or if it fails, no table. */
+  lighting?: Promise<LightingSchedule>;
   /** For tests: stand-ins for the browser's clock, microphone and audio, and the 3D viewer's script. */
   clock?: Clock;
   voice?: VoiceOptions;
   loadModel?: () => Promise<InhabitModelScript>;
 }
 
-export function PhoneApp({ catalogue: catalogueRequest, clock, voice, loadModel }: PhoneAppProps) {
+export function PhoneApp({
+  catalogue: catalogueRequest,
+  lighting: lightingRequest,
+  clock,
+  voice,
+  loadModel,
+}: PhoneAppProps) {
   const connection = useConnection();
   const dial = useDialLook(clock);
   const fixtures = useFixtures();
@@ -33,6 +41,7 @@ export function PhoneApp({ catalogue: catalogueRequest, clock, voice, loadModel 
   );
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
   const [unreachable, setUnreachable] = useState(false);
+  const [lighting, setLighting] = useState<LightingSchedule | null>(null);
   const [viewing, setViewing] = useState<{ fitting: Fitting; option: CatalogueOption } | null>(null);
   const [planOpen, setPlanOpen] = useState(false);
   const planHere = useRef<HTMLButtonElement>(null);
@@ -47,6 +56,11 @@ export function PhoneApp({ catalogue: catalogueRequest, clock, voice, loadModel 
       () => setUnreachable(true),
     );
   }, [catalogueRequest, connection]);
+
+  // Extra detail on the lighting card: if it can't be had, the moods' chips still work (as before), so no message.
+  useEffect(() => {
+    lightingRequest?.then(setLighting, () => setLighting(null));
+  }, [lightingRequest]);
 
   return (
     <>
@@ -77,6 +91,7 @@ export function PhoneApp({ catalogue: catalogueRequest, clock, voice, loadModel 
             catalogue={catalogue}
             onOpen={(fitting, option) => setViewing({ fitting, option })}
             extras={{ showerhead: <ShowerAngle timers={clock} /> }}
+            lighting={lighting}
           />
         )}
       </main>

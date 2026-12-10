@@ -3,9 +3,17 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CoreProvider } from "../core/context";
-import type { Catalogue, ServerMessage } from "../core/messages";
+import type { Catalogue, LightingSchedule, ServerMessage } from "../core/messages";
 import type { Clock } from "../features/look";
-import { catalogueFixture, fakeConnection, fakeMic, fakeModelScript, PLAN_JSON, stubPlanScript } from "../test/fakes";
+import {
+  catalogueFixture,
+  fakeConnection,
+  fakeMic,
+  fakeModelScript,
+  lightingFixture,
+  PLAN_JSON,
+  stubPlanScript,
+} from "../test/fakes";
 import { RoomStore } from "../core/room-store";
 import { PhoneApp } from "./PhoneApp";
 
@@ -56,7 +64,10 @@ function testClock() {
   };
 }
 
-async function renderPhone({ catalogue = Promise.resolve<Catalogue>(CAT) } = {}) {
+async function renderPhone({
+  catalogue = Promise.resolve<Catalogue>(CAT),
+  lighting,
+}: { catalogue?: Promise<Catalogue>; lighting?: Promise<LightingSchedule> } = {}) {
   const fake = fakeConnection();
   const store = new RoomStore();
   fake.connection.subscribe(store.apply);
@@ -68,18 +79,19 @@ async function renderPhone({ catalogue = Promise.resolve<Catalogue>(CAT) } = {})
     <CoreProvider connection={fake.connection} store={store}>
       <PhoneApp
         catalogue={catalogue}
+        lighting={lighting}
         clock={time.clock}
         voice={{ micDeps: mic.deps, session: "tablet-test", createAudio: () => audio as unknown as HTMLAudioElement }}
         loadModel={model.load}
       />
     </CoreProvider>,
   );
-  await act(() =>
-    catalogue.then(
+  const settled = (p: Promise<unknown>) =>
+    p.then(
       () => {},
       () => {},
-    ),
-  );
+    );
+  await act(() => Promise.all([settled(catalogue), settled(lighting ?? Promise.resolve())]));
   const socket = () => fake.socket();
   const receive = (msg: ServerMessage) => act(() => socket().receive(msg));
   const sent = () => socket().sent;
@@ -155,14 +167,48 @@ describe("phone page", () => {
       ["row selected", "true"],
     ]);
     const lighting = within(view.container.querySelectorAll<HTMLElement>(".card")[6]);
-    expect(lighting.getByRole("button", { name: "Daylight" }).getAttribute("aria-pressed")).toBe("true");
-    expect(lighting.getByRole("button", { name: "Evening" }).title).toBe("Warm evening");
-    fireEvent.click(lighting.getByRole("button", { name: "Evening" }));
+    expect(lighting.getByRole("button", { name: /^Daylight/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(lighting.getByRole("button", { name: /^Evening/ }).title).toBe("Warm evening");
+    fireEvent.click(lighting.getByRole("button", { name: /^Evening/ }));
     expect(sent()).toEqual([{ type: "set", category: "lighting", value: "Evening" }]);
     receive({ type: "set", category: "lighting", value: "Evening" });
-    expect(lighting.getByRole("button", { name: "Evening" }).className).toBe("chip selected");
+    expect(lighting.getByRole("button", { name: /^Evening/ }).className).toBe("chip two-line selected");
     const tile = view.container.querySelector<HTMLElement>(".card:nth-of-type(6) .dot")!;
     expect(tile.style.background).toContain("/assets/tile-Grey.jpg");
+  });
+
+  it("lighting: each mood's colour and lux under its chip, and the table of the mood in the room", async () => {
+    const { socket, receive, view } = await renderPhone({ lighting: Promise.resolve(lightingFixture()) });
+    act(() => socket().open());
+    receive(STATE);
+    const card = view.container.querySelectorAll<HTMLElement>(".card")[6];
+    const lighting = within(card);
+    expect(lighting.getByRole("button", { name: /^Daylight/ }).textContent).toBe("Daylight#FFFCF8 · 271 lx");
+    expect(lighting.getByRole("button", { name: /^Evening/ }).textContent).toBe("Evening#FFDDB8 · 209 lx");
+    const dot = card.querySelector<HTMLElement>(".dot")!;
+    expect(dot.style.background).toBe("rgb(255, 252, 248)"); // #FFFCF8, the light's own colour
+    const table = () => card.querySelector(".sched")!;
+    expect(table().querySelector(".head")!.textContent).toBe(
+      "#FFFCF8Daylight: 4,033 lm in all, about 271 lux across the room",
+    );
+    expect([...table().querySelectorAll("tbody tr")].map((tr) => tr.textContent)).toEqual([
+      "Downlights61921,152#FFFCF8",
+      "Daylight panel1400400#FFFCF8",
+    ]);
+    expect(table().querySelector(".foot")!.textContent).toMatch(
+      /^Design values: .* A downlight dimmed to 0 lm is off\.$/,
+    );
+    receive({ type: "set", category: "lighting", value: "Evening" }); // by voice, or another phone
+    expect(table().querySelector(".head")!.textContent).toMatch(/^#FFDDB8Evening: 3,113 lm/);
+  });
+
+  it("lighting: without the schedule the chips show the colour alone and there's no table", async () => {
+    const { socket, receive, view } = await renderPhone({ lighting: Promise.reject(new Error("404")) });
+    act(() => socket().open());
+    receive(STATE);
+    const card = view.container.querySelectorAll<HTMLElement>(".card")[6];
+    expect(within(card).getByRole("button", { name: /^Daylight/ }).textContent).toBe("Daylight#FFFCF8");
+    expect(card.querySelector(".sched")).toBeNull();
   });
 
   it("a fitting row puts it in the room and opens it in 3D, in the room's finish; finishes and Close", async () => {

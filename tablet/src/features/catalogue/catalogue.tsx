@@ -1,11 +1,13 @@
 // The catalogue on the phone: a card per fitting (its models as rows, then its finishes, and the commode's lid
-// colours) and a card each for the
-// wall tiles, the lighting and the shower frame. A tap sends {"type":"set"}; what's in the room is ticked once the
-// server's state has arrived (every screen sees the same).
+// colours) and a card each for the wall tiles, the lighting (each mood's colour and brightness, and a table of its
+// lights) and the shower frame. A tap sends {"type":"set"}; what's in the room is ticked once the server's state has
+// arrived (every screen sees the same).
 import type { ReactNode } from "react";
 import { useConnection, useRoom } from "../../core/context";
-import type { Catalogue, CatalogueOption } from "../../core/messages";
+import type { Catalogue, CatalogueOption, LightingSchedule } from "../../core/messages";
 import { CHIP_SECTIONS, FITTINGS, chipTitle, chosen, dotBackground, lidNote, numbered, type Fitting } from "./fittings";
+import { moodLine } from "./lighting";
+import { LightingTable } from "./lighting-schedule";
 
 export function Dot({ background }: { background: string | undefined }) {
   return <span className="dot" style={{ background }} />;
@@ -18,7 +20,16 @@ function useSelected(catalogue: Catalogue) {
     synced ? chosen(catalogue, choices, category) === value : undefined;
 }
 
-function ChipRow({ catalogue, category }: { catalogue: Catalogue; category: keyof Catalogue }) {
+/** A row of chips; `sub` gives a chip a second, smaller line (the lighting moods' colour and brightness). */
+function ChipRow({
+  catalogue,
+  category,
+  sub,
+}: {
+  catalogue: Catalogue;
+  category: keyof Catalogue;
+  sub?: (o: CatalogueOption) => string;
+}) {
   const connection = useConnection();
   const selected = useSelected(catalogue);
   return (
@@ -29,13 +40,20 @@ function ChipRow({ catalogue, category }: { catalogue: Catalogue; category: keyo
           <button
             key={o.value}
             type="button"
-            className={on ? "chip selected" : "chip"}
+            className={["chip", sub && "two-line", on && "selected"].filter(Boolean).join(" ")}
             aria-pressed={on}
             title={chipTitle(o)}
             onClick={() => connection.send({ type: "set", category, value: o.value })}
           >
             <Dot background={dotBackground(category, o)} />
-            {o.name}
+            {sub ? (
+              <span>
+                {o.name}
+                <span className="sub">{sub(o)}</span>
+              </span>
+            ) : (
+              o.name
+            )}
           </button>
         );
       })}
@@ -67,16 +85,30 @@ function Card({ title, note, children }: { title: string; note?: string; childre
   );
 }
 
+/** The lighting moods, each with its colour and brightness, and the table of the mood in the room (once `schedule`,
+ *  tablet/assets/lighting.json, is in). */
+function LightingChips({ catalogue, schedule }: { catalogue: Catalogue; schedule: LightingSchedule | null }) {
+  const { choices } = useRoom();
+  return (
+    <>
+      <ChipRow catalogue={catalogue} category="lighting" sub={(o) => moodLine(o, schedule)} />
+      {schedule && <LightingTable schedule={schedule} mood={chosen(catalogue, choices, "lighting")} />}
+    </>
+  );
+}
+
 /** Every card; `onOpen` shows a fitting in 3D (the row has already put it in the room); `extras` go at the end of a
- *  fitting's card (the shower head's angle). */
+ *  fitting's card (the shower head's angle); `lighting` is the lighting schedule, null until (or unless) it's in. */
 export function CatalogueCards({
   catalogue,
   onOpen,
   extras = {},
+  lighting = null,
 }: {
   catalogue: Catalogue;
   onOpen: (fitting: Fitting, option: CatalogueOption) => void;
   extras?: Partial<Record<Fitting["key"], ReactNode>>;
+  lighting?: LightingSchedule | null;
 }) {
   const connection = useConnection();
   const selected = useSelected(catalogue);
@@ -119,7 +151,11 @@ export function CatalogueCards({
       ))}
       {CHIP_SECTIONS.map((c) => (
         <Card key={c.key} title={c.label}>
-          <ChipRow catalogue={catalogue} category={c.key} />
+          {c.key === "lighting" ? (
+            <LightingChips catalogue={catalogue} schedule={lighting} />
+          ) : (
+            <ChipRow catalogue={catalogue} category={c.key} />
+          )}
         </Card>
       ))}
     </>

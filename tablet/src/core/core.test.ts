@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fetchLighting } from "./api";
 import { parseServerMessage } from "./messages";
 import { socketUrl, RECONNECT_MS } from "./connection";
 import { INITIAL_STATE, reduce, RoomStore } from "./room-store";
-import { fakeConnection } from "../test/fakes";
+import { fakeConnection, lightingFixture } from "../test/fakes";
 
 describe("parseServerMessage", () => {
   it("reads the messages the page knows", () => {
@@ -141,5 +142,24 @@ describe("reduce", () => {
     off();
     store.apply({ type: "session-ended" });
     expect([calls, store.getState().endedSeq]).toEqual([1, 2]);
+  });
+});
+
+describe("fetchLighting", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("reads the level build's lighting.json from the assets", async () => {
+    const fetch = vi.fn(() => Promise.resolve(new Response(JSON.stringify(lightingFixture()))));
+    vi.stubGlobal("fetch", fetch);
+    expect(await fetchLighting()).toEqual(lightingFixture());
+    expect(fetch).toHaveBeenCalledWith("/assets/lighting.json");
+  });
+
+  it("rejects when the file isn't there (no level build yet)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response("", { status: 404 }))),
+    );
+    await expect(fetchLighting()).rejects.toThrow("lighting.json: 404");
   });
 });

@@ -17,6 +17,7 @@ import type { AngleMessage } from "@schema/fixtures/angle";
 
 export type { Choices, Layout, RoomSize } from "@schema/snapshot/state";
 export type { Catalogue, CatalogueOption } from "@schema/catalogue/catalogue";
+export type { LightingSchedule } from "@schema/catalogue/lighting";
 export type { VoiceReply } from "@schema/voice/reply";
 export type { VoiceError } from "@schema/voice/error";
 export type ViewMode = ViewMessage["mode"];
