@@ -211,7 +211,7 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 | 6 | Commodes D and E | `feat/commodes-d-e` | Done (2026-12-10, PR #22 merged) |
 | 7 | Lighting schedule | `feat/lighting-schedule` | Done (2026-12-10, PR #23 merged) |
 | 8 | Tile studio | `feat/tile-studio` | Done (2026-12-10, PR #24 merged) |
-| 9 | Mockups card | `feat/mockups-card` | Done (2026-12-10, PR #25) |
+| 9 | Mockups card | `feat/mockups-card` | Done (2026-12-10, PR #25 merged) |
 
 ## Handoff
 
@@ -334,7 +334,7 @@ only; the file picker, the shrinking canvas and the colour picker are browser co
 room resize with the tile on (not in the camera's view), the packaged game.
 Next: phase 9, `feat/mockups-card`.
 
-Phase 9 done (2026-12-10, `feat/mockups-card`, PR #25, not merged): his four designs (Calacatta Ivory, Noir & Gold, Emerald Retreat,
+Phase 9 done (2026-12-10, `feat/mockups-card`, PR #25 merged): his four designs (Calacatta Ivory, Noir & Gold, Emerald Retreat,
 Grey Spa) in `control-server/src/catalogue/mockups.json` (= his `presets.json` choices, same order), schema
 `schema/catalogue/mockups.schema.json`, checked against the catalogue at start-up (all four are valid), served at
 `GET /mockups`; packaged by `make-package.ps1`. Phone: the Mockups card first in the catalogue, Mockup 1 to 4, each
