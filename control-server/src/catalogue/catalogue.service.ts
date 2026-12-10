@@ -5,7 +5,9 @@ import * as fs from "fs";
 import * as path from "path";
 import { validate } from "../core/validate";
 import type { Catalogue } from "../generated/catalogue/catalogue";
+import type { Mockups } from "../generated/catalogue/mockups";
 import { optionsOf, repeatedValues, type Category } from "./categories";
+import { unknownChoices } from "./mockups";
 
 // Read from the source folder, not compiled in, so the content can be updated without a rebuild.
 // From control-server/dist/catalogue (compiled) or control-server/src/catalogue (ts-node).
@@ -21,6 +23,20 @@ export function parseCatalogue(raw: unknown): Catalogue {
 }
 
 export const CATALOGUE: Catalogue = parseCatalogue(JSON.parse(fs.readFileSync(CATALOGUE_FILE, "utf8")));
+
+// The ready-made designs the phone's Mockups card applies (GET /mockups), next to catalogue.json. The renders of
+// each are in docs/mockups/.
+export const MOCKUPS_FILE = path.join(path.dirname(CATALOGUE_FILE), "mockups.json");
+
+// Checks the file against its schema and that every choice is an option of `catalogue`; returns the same object.
+export function parseMockups(raw: unknown, catalogue: Catalogue): Mockups {
+  const mockups = validate<Mockups>("catalogue/mockups.schema.json", raw, "mockups.json");
+  const unknown = unknownChoices(mockups, catalogue);
+  if (unknown.length) throw new Error(`mockups.json: ${unknown.join("; ")}`);
+  return mockups;
+}
+
+export const MOCKUPS: Mockups = parseMockups(JSON.parse(fs.readFileSync(MOCKUPS_FILE, "utf8")), CATALOGUE);
 
 // The option values of each item, in catalogue order. Taps: deck A, C; wall B, D (the server's pairing rule).
 export const OPTIONS: Record<Category, string[]> = optionsOf(CATALOGUE);

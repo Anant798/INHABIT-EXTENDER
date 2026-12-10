@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "catalogue/mockups.schema.json",
+  "title": "Mockups",
+  "description": "The ready-made designs: the GET /mockups reply, from control-server/src/catalogue/mockups.json (checked at start-up against the catalogue). The phone shows them as the Mockups card, buttons Mockup 1 to 4 in this order; a tap sends one set message per item, in the order of its choices. The renders of each design are in docs/mockups/.",
+  "type": "array",
+  "minItems": 1,
+  "items": { "$ref": "#/$defs/mockup" },
+  "$defs": {
+    "mockup": {
+      "title": "Mockup",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "The design's name (Calacatta Ivory)." },
+        "choices": {
+          "type": "object",
+          "$ref": "../room/choices.schema.json",
+          "minProperties": 1,
+          "description": "The option value of each item the design sets, in the order they are sent. Items it leaves out stay as they are."
+        }
+      },
+      "required": ["name", "choices"],
+      "additionalProperties": false
+    }
+  }
+}

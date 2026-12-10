@@ -14,7 +14,7 @@ import { requestLog } from "./core/requests";
 import { securityHeaders } from "./core/security";
 import { createEventBus } from "./core/events";
 import { createWsHub } from "./core/ws-hub";
-import { CATALOGUE, OPTIONS, catalogueRouter, optionName } from "./catalogue";
+import { CATALOGUE, MOCKUPS, OPTIONS, catalogueRouter, optionName } from "./catalogue";
 import { FixturesSession, fixturesController, fixturesRoutes } from "./fixtures";
 import { FloorplanService, floorplanController, floorplanRouter, planReader } from "./floorplan";
 import { HeadTracker, headtrackController, headtrackRoutes, launchTracker } from "./headtrack";
@@ -54,7 +54,7 @@ export function createServer(options: ServerOptions = {}): http.Server {
   app.use(securityHeaders()); // not on /stream/: Pixel Streaming's replies pass through as they are
 
   app.use(healthRouter(createHealthService({ version: appVersion(), now: Date.now })));
-  app.use(catalogueRouter(CATALOGUE));
+  app.use(catalogueRouter(CATALOGUE, MOCKUPS));
 
   const roomEvents = createEventBus<RoomEvents>();
   const room = roomController(new RoomSession({ options: OPTIONS, name: optionName }), hub, roomEvents);

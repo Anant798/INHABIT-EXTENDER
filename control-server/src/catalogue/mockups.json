@@ -1,0 +1,66 @@
+[
+  {
+    "name": "Calacatta Ivory",
+    "choices": {
+      "lighting": "Warm",
+      "tapfinish": "Brass",
+      "tap": "B",
+      "washbasinfinish": "White",
+      "screenfinish": "Brass",
+      "commode": "A",
+      "showerheadfinish": "Brass",
+      "showerhead": "C",
+      "walltile": "Calacatta",
+      "washbasin": "A",
+      "commodefinish": "White"
+    }
+  },
+  {
+    "name": "Noir & Gold",
+    "choices": {
+      "lighting": "Warm",
+      "tapfinish": "Brass",
+      "tap": "D",
+      "washbasinfinish": "Black",
+      "screenfinish": "Brass",
+      "commode": "C",
+      "showerheadfinish": "Brass",
+      "showerhead": "B",
+      "walltile": "BlackGold",
+      "washbasin": "C",
+      "commodefinish": "Black"
+    }
+  },
+  {
+    "name": "Emerald Retreat",
+    "choices": {
+      "lighting": "Warm",
+      "tapfinish": "Bronze",
+      "tap": "A",
+      "washbasinfinish": "Biscuit",
+      "screenfinish": "Bronze",
+      "commode": "B",
+      "showerheadfinish": "Bronze",
+      "showerhead": "C",
+      "walltile": "Emerald",
+      "washbasin": "B",
+      "commodefinish": "Biscuit"
+    }
+  },
+  {
+    "name": "Grey Spa",
+    "choices": {
+      "lighting": "Daylight",
+      "tapfinish": "Chrome",
+      "tap": "C",
+      "washbasinfinish": "White",
+      "screenfinish": "Chrome",
+      "commode": "B",
+      "showerheadfinish": "Chrome",
+      "showerhead": "A",
+      "walltile": "Grey",
+      "washbasin": "A",
+      "commodefinish": "White"
+    }
+  }
+]
