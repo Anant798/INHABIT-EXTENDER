@@ -193,6 +193,10 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 | 2026-12-10 | Phase 8: Unreal `CommandBusWallTile` (his `ApplyTile` / `ApplyTileLook`), the maths in pure `CommandBusTileLook()`, `CommandBusTileUrl()` and `CommandBusTileWalls()` under test. Two differences: off also **lets the picture go** (his kept it: after a server restart versions start at 1 again and his cache would show the old picture under the new one's version), and the `state`'s tile is applied **after** its choices (a catalogue tile from the choices would cover a picture already fetched) | Same look and behaviour otherwise; both fix a wrong picture on the walls |
 | 2026-12-10 | Phase 8: `materials.py`: his `M_Inhabit` graph node for node (positions too); his helpers became module functions taking the material (`unary`, `binary`, `const`, `channel`, `step`; his `step` lambda is Ruff E731). `TileW` / `TileH` default 120 and `GroutWidth` 0, so every built-in tile is as before | His code, in Ruff's style |
 | 2026-12-10 | Phase 8: phone `features/tile/` (`TileStudio`, `picture.ts`: `fitWithin()`, `startHeight()`, `shrinkInBrowser`), under the wall tiles' card through `CatalogueCards`' `extras` (now for chip cards too); the catalogue unticks the wall tiles while the custom tile is on (his `setTile`). The upload goes through `core/api.ts` (`postTileImage`). His labels, limits, 120 ms send delay and texts unchanged; the grout slider has an `aria-label` ("Grout width"), and his `.studio .viewBtns { margin-top: 0 }` is in (it also tightens the shower angle's button, as on his page) | Features import each other only through their front door; only `core/` talks to the network |
+| 2026-12-10 | Phase 9: his four presets are `control-server/src/catalogue/mockups.json`, a list of `{name, choices}` in his order (Mockup 1 to 4); each `choices` is his object unchanged, items in his order (the order the sets go out). Schema `schema/catalogue/mockups.schema.json` (`choices` is `room/choices.schema.json`, at least one item); at start-up `parseMockups()` also checks every choice is a catalogue option (pure `unknownChoices()`), and a bad file stops the server, as `catalogue.json` does. `docs/mockups/presets.json` stays as his record of the renders | The catalogue feature owns its content; the names (from his keys) tell the designs apart in the file |
+| 2026-12-10 | Phase 9: served at a new `GET /mockups` (the catalogue's router; GET only, exact path, as `/catalogue`), not inside `GET /catalogue` | Additive: `/catalogue`'s shape (one key per item) stays as the pages, the level script and Unreal read it |
+| 2026-12-10 | Phase 9: the phone as his: a "Mockups" card first in the catalogue ("four finished looks · tap one to apply it"), chips "Mockup 1" to "Mockup 4"; a tap sends one `set` per item in the design's order (pure `mockupSets()`); a chip is ticked when every item is the one in the room (pure `mockupOn()` with the catalogue cards' own test, so a design isn't ticked while the Tile studio's tile is on). Without `/mockups` (an older server) there is no card and no message, as the lighting table. Each `set` is its own undo step, as his | Same behaviour as his build; his order also makes the pairing rule come out right (a server test applies every design from the start and from each other one) |
+| 2026-12-10 | Phase 9: `tools/make-package.ps1` copies `mockups.json` next to `catalogue.json` | The server reads it from `src/catalogue/` at start-up, as the catalogue |
 
 ## Phases and progress
 
@@ -206,8 +210,8 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 | 5 | Shower angle | `feat/shower-angle` | Done (2026-12-10, PR #21 merged) |
 | 6 | Commodes D and E | `feat/commodes-d-e` | Done (2026-12-10, PR #22 merged) |
 | 7 | Lighting schedule | `feat/lighting-schedule` | Done (2026-12-10, PR #23 merged) |
-| 8 | Tile studio | `feat/tile-studio` | Done (2026-12-10, PR #24) |
-| 9 | Mockups card | `feat/mockups-card` | Not started |
+| 8 | Tile studio | `feat/tile-studio` | Done (2026-12-10, PR #24 merged) |
+| 9 | Mockups card | `feat/mockups-card` | Done (2026-12-10, PR pending) |
 
 ## Handoff
 
@@ -309,7 +313,7 @@ colour and lux, the table shows Warm's 9 rows (4,535 lm, 305 lx) and follows a t
 changed by this phase), the packaged game. On this PC the editor is at `D:\EpicGames\UE_5.7`, not the README's path.
 Next: phase 8, `feat/tile-studio`.
 
-Phase 8 done (2026-12-10, `feat/tile-studio`, PR #24, not merged): a custom wall tile from a picture. Server feature `tile/`:
+Phase 8 done (2026-12-10, `feat/tile-studio`, PR #24 merged): a custom wall tile from a picture. Server feature `tile/`:
 `POST /tile-image` (PNG or JPEG by type and first bytes, 10 MB, `{"v":n}`; errors `{message, code, details}`),
 `GET /tile-image` (no-store, 404 without), message `tile` (`schema/tile/`; his limits and defaults; on with no picture
 refused), `tile` in `state`; a `walltile` chosen or undone turns it off; end-session turns it off and forgets the
@@ -329,3 +333,17 @@ restarted with the tile on shows it over the state's Grey; undoing the wall tile
 only; the file picker, the shrinking canvas and the colour picker are browser code), the door's wall blocks after a
 room resize with the tile on (not in the camera's view), the packaged game.
 Next: phase 9, `feat/mockups-card`.
+
+Phase 9 done (2026-12-10, `feat/mockups-card`): his four designs (Calacatta Ivory, Noir & Gold, Emerald Retreat,
+Grey Spa) in `control-server/src/catalogue/mockups.json` (= his `presets.json` choices, same order), schema
+`schema/catalogue/mockups.schema.json`, checked against the catalogue at start-up (all four are valid), served at
+`GET /mockups`; packaged by `make-package.ps1`. Phone: the Mockups card first in the catalogue, Mockup 1 to 4, each
+sending its 11 `set` messages in his order, ticked while the room is that design (`features/catalogue/mockups.ts`,
+`fetchMockups()` in `core/api.ts`). No new message, no Unreal or level change. Docs: `command-protocol.md`,
+`overview.md`, `docs/README.md`, `schema/README.md`. Tests: 274 server (was 267), 126 page (was 120), Python and C++
+untouched (78, 23; not rerun: no change). **Checked live** (the built server and phone page in a headless Edge over
+DevTools): the card shows first; Mockup 1 to 4, then 4 to 1, then 2 and 3, each leaves `GET /state` exactly that
+design (the pairing rule's moves on the way are put right) and ticks only its own chip. **Not checked:** the designs in
+the rendered room (the `set` messages are the ones the room already takes; not run here), the card on a real phone,
+the packaged game.
+This was the last phase: every feature of his build is on `main` once this PR is merged.

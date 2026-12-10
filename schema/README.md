@@ -1,7 +1,7 @@
 # schema/: the message contract
 
 JSON Schemas (draft 2020-12) for every message and reply the control server, the phone and TV pages and
-Unreal exchange, plus the content files the server checks (`catalogue.json`). The prose description is
+Unreal exchange, plus the content files the server checks (`catalogue.json`, `mockups.json`). The prose description is
 [`docs/architecture/command-protocol.md`](../docs/architecture/command-protocol.md); the two must agree.
 
 - **One file per message, one folder per feature** of the control server (`catalogue/`, `health/`, `room/`, `view/`,

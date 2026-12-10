@@ -71,7 +71,7 @@ One Windows PC with an NVIDIA RTX card runs everything:
 
 | Folder | What it is | Main files |
 |---|---|---|
-| `control-server/` | The hub: state, undo, catalogue, voice, plan moves, uploads, stream pass-through. Express 5 + `ws` on one port, a modular monolith (§9.2) | `src/app.ts` (builds the server), `src/core/` (config, logger, errors, HTTP helpers, request ids and request logging, security headers, Ajv validation, WebSocket hub, event bus), feature folders `src/catalogue/` (with `catalogue.json`), `src/health/`, `src/room/` (choices, undo, pairing, end-session), `src/view/` (camera, 2D/3D view), `src/layout/` (plan moves, room size, 3D moves) `src/voice/` (`POST /voice`, dialogue memory; `speech/`: ffmpeg, Whisper, Piper; `intent/`: the voice rules), `src/headtrack/` (the head tracker process, camera frames, head positions), `src/fixtures/` (the shower, the basin tap and the flush, the shower head's angle), `src/tile/` (the Tile studio's custom wall tile: `POST`/`GET /tile-image`, the picture in memory only), `src/floorplan/` (`POST /floorplan`, the plan reader), `src/snapshot/` (the `state` message a screen gets on connect), `src/pages/` (`/`, `/tv` from `tablet/dist`, `/app/*`, `/assets/*`; the TV page's Content-Security-Policy) and `src/stream/` (`/stream/*`, `/stream-ws`); `src/integration/` tests the whole server over the wire |
+| `control-server/` | The hub: state, undo, catalogue, voice, plan moves, uploads, stream pass-through. Express 5 + `ws` on one port, a modular monolith (§9.2) | `src/app.ts` (builds the server), `src/core/` (config, logger, errors, HTTP helpers, request ids and request logging, security headers, Ajv validation, WebSocket hub, event bus), feature folders `src/catalogue/` (with `catalogue.json` and the ready-made designs, `mockups.json`), `src/health/`, `src/room/` (choices, undo, pairing, end-session), `src/view/` (camera, 2D/3D view), `src/layout/` (plan moves, room size, 3D moves) `src/voice/` (`POST /voice`, dialogue memory; `speech/`: ffmpeg, Whisper, Piper; `intent/`: the voice rules), `src/headtrack/` (the head tracker process, camera frames, head positions), `src/fixtures/` (the shower, the basin tap and the flush, the shower head's angle), `src/tile/` (the Tile studio's custom wall tile: `POST`/`GET /tile-image`, the picture in memory only), `src/floorplan/` (`POST /floorplan`, the plan reader), `src/snapshot/` (the `state` message a screen gets on connect), `src/pages/` (`/`, `/tv` from `tablet/dist`, `/app/*`, `/assets/*`; the TV page's Content-Security-Policy) and `src/stream/` (`/stream/*`, `/stream-ws`); `src/integration/` tests the whole server over the wire |
 | `schema/` | The message contract: JSON Schemas, one file per message, one folder per feature; TS types generated into `control-server/src/generated/` | `README.md`, `catalogue/`, `health/`, `room/`, `view/`, `layout/`, `voice/`, `headtrack/`, `fixtures/`, `tile/`, `floorplan/`, `snapshot/`, `common/` |
 | `tablet/` | The two web pages, served by the control server | `index.html` (phone) and `tv.html` (TV), with `src/` (React + TypeScript, built by Vite into `dist/`; `src/core/` connection, room state, API; `src/features/` catalogue, viewer3d, voice, look, plan, upload, intro, session, status, stream, headtrack, fixtures, tile, screen; `src/phone/` and `src/tv/` the pages), `assets/plan-core.js` (2D plan maths, no DOM; also runs inside the server), `assets/plan.js` (2D plan drawing and dragging, on top of the core), `assets/model3d.js` (3D viewer, generated from `tools/viewer3d/`) |
 | `unreal/` | UE 5.7 project | `Source/CommandBusClient/` (C++ client: `CommandBusConnection` the WebSocket, `CommandBusMessages` structs mirroring `schema/`, `CommandBusVariants`, `CommandBusMoves`, `CommandBusWater` (the baked running water), `CommandBusShowerHead` (the head's angle), `CommandBusWallTile` (the custom wall tile, its picture fetched from the server), `CommandBusView` applying them, `CommandBusActors` the level's actors by name and where they were placed; `Tests/` automation tests), `Scripts/build_level.py` (builds the level, steps in `Scripts/inhabit_level/`; `Content/` is never edited by hand) |
@@ -102,6 +102,8 @@ The server keeps one room for everyone:
   `GET /catalogue`. A new product = a JSON edit. The level build also writes `tablet/assets/lighting.json`, the
   lighting schedule the phone shows under the lighting chips (lumens and lux per light and mood, labelled as design
   values); the moods' `hex` there and in the catalogue must agree (a Python and a server test check it).
+  `mockups.json` next to it holds four ready-made designs (`GET /mockups`, checked against the catalogue at start-up):
+  the phone's Mockups card applies one with a tap, as one `set` per item.
 - **Pairing rule:** the Vox rectangle basin needs a wall-mounted tap; choosing one brings the other along,
   and one undo reverts both.
 - **Undo:** a history of up to 100 actions (one action may change two items). Camera, view, layout and room
@@ -114,7 +116,7 @@ The server keeps one room for everyone:
 JSON over one WebSocket (`ws://<host>:8787`) plus a few HTTP routes on the same port. Clients send `set`,
 `undo`, `end-session`, `camera`, `view`, `layout`, `room` and `headtrack`; the server sends a full `state`
 once on connect, then **one message per change** (`set`, `camera`, `layout`, `moves`, `head`, `voice`,
-`session-ended`, ...) to every client. HTTP: `GET /state`, `GET /catalogue`, `GET /health`, `POST /voice`,
+`session-ended`, ...) to every client. HTTP: `GET /state`, `GET /catalogue`, `GET /mockups`, `GET /health`, `POST /voice`,
 `POST /floorplan`, the pages and `/assets/*`, `/stream/*`.
 
 Every message and its rules: [`command-protocol.md`](command-protocol.md); the machine-checked contract is
@@ -177,7 +179,7 @@ control-server/src/
   main.ts           start-up only (licence check goes here later)
   app.ts            builds the Express app, mounts every feature's router, attaches the WebSocket hub
   core/             config, logger, errors, validation middleware, WebSocket hub, HTTP helpers, request log, security headers
-  catalogue/        products and options; GET /catalogue
+  catalogue/        products and options, ready-made designs; GET /catalogue, GET /mockups
   room/             choices, undo, pairing rule, end-session; GET /state; set / undo / end-session
   view/             look-around camera, 3D / plan mode; camera / view
   layout/           plan moves, uploaded room size, 3D moves for Unreal; layout / room / moves
