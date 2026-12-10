@@ -1,5 +1,5 @@
 // The pages' HTTP calls to the control server (same host). Only core/ talks to the network.
-import type { Catalogue, ErrorBody, LightingSchedule, TileUpload, VoiceError, VoiceReply } from "./messages";
+import type { Catalogue, ErrorBody, LightingSchedule, Mockups, TileUpload, VoiceError, VoiceReply } from "./messages";
 
 /** The floor plan's geometry (blender/export_room.py), read fresh each time: a re-exported room shows straight
  * away. Its shape is plan.js's business, so it stays unknown here. */
@@ -19,6 +19,13 @@ export async function fetchLighting(): Promise<LightingSchedule> {
   const r = await fetch("/assets/lighting.json");
   if (!r.ok) throw new Error(`lighting.json: ${r.status}`);
   return (await r.json()) as LightingSchedule;
+}
+
+/** The ready-made designs of the Mockups card (GET /mockups). Rejects when they can't be had (an older server). */
+export async function fetchMockups(): Promise<Mockups> {
+  const r = await fetch("/mockups");
+  if (!r.ok) throw new Error(`mockups: ${r.status}`);
+  return (await r.json()) as Mockups;
 }
 
 /** What POST /voice answered: its reply, or its error with the status. Rejects when the server can't be reached

@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchLighting } from "./api";
+import { fetchLighting, fetchMockups } from "./api";
 import { parseServerMessage } from "./messages";
 import { socketUrl, RECONNECT_MS } from "./connection";
 import { INITIAL_STATE, reduce, RoomStore } from "./room-store";
-import { fakeConnection, lightingFixture } from "../test/fakes";
+import { fakeConnection, lightingFixture, mockupsFixture } from "../test/fakes";
 
 describe("parseServerMessage", () => {
   it("reads the messages the page knows", () => {
@@ -172,5 +172,24 @@ describe("fetchLighting", () => {
       vi.fn(() => Promise.resolve(new Response("", { status: 404 }))),
     );
     await expect(fetchLighting()).rejects.toThrow("lighting.json: 404");
+  });
+});
+
+describe("fetchMockups", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("reads the ready-made designs from the catalogue feature", async () => {
+    const fetch = vi.fn(() => Promise.resolve(new Response(JSON.stringify(mockupsFixture()))));
+    vi.stubGlobal("fetch", fetch);
+    expect(await fetchMockups()).toEqual(mockupsFixture());
+    expect(fetch).toHaveBeenCalledWith("/mockups");
+  });
+
+  it("rejects when the server doesn't have them (an older server)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response("", { status: 404 }))),
+    );
+    await expect(fetchMockups()).rejects.toThrow("mockups: 404");
   });
 });

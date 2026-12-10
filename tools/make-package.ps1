@@ -25,7 +25,7 @@ Copy-Item "$root\control-server\package.json", "$root\control-server\package-loc
 npm ci --omit=dev --no-audit --no-fund --prefix "$app\control-server"  # the server's runtime packages (express, ws, pino, ajv), from the lockfile
 if ($LASTEXITCODE) { throw "npm ci failed ($LASTEXITCODE)" }
 New-Item -ItemType Directory -Force "$app\control-server\src\catalogue" | Out-Null
-Copy-Item "$root\control-server\src\catalogue\catalogue.json" -Destination "$app\control-server\src\catalogue"
+Copy-Item "$root\control-server\src\catalogue\catalogue.json", "$root\control-server\src\catalogue\mockups.json" -Destination "$app\control-server\src\catalogue"
 Copy-Tree "$root\schema" "$app\schema"  # the message contract: the server checks against it at start-up
 Copy-Tree "$root\tablet\assets" "$app\tablet\assets"  # videos, models, the plan's scripts and geometry
 Copy-Tree "$root\tablet\dist" "$app\tablet\dist"  # the built phone and TV pages (no source, no node_modules)

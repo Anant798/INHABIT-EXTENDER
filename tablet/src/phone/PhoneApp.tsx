@@ -1,9 +1,9 @@
 // The phone page, put together from its features: the intro plays, then the voice bar stays at the top; below it the
-// view card (look around, the water, the floor plan, the TV's view, upload) and the catalogue (the shower head's card
+// view card (look around, the water, the floor plan, the TV's view, upload) and the catalogue (the Mockups first; the shower head's card
 // also aims it; the wall tiles' card has the Tile studio). A fitting opens in 3D; the floor plan opens full screen; when the session ends the microphone goes off.
 import { useEffect, useRef, useState } from "react";
 import { useConnection } from "../core/context";
-import type { Catalogue, CatalogueOption, LightingSchedule } from "../core/messages";
+import type { Catalogue, CatalogueOption, LightingSchedule, Mockups } from "../core/messages";
 import { CatalogueCards, type Fitting } from "../features/catalogue";
 import { FixturePills, ShowerAngle, useFixtures } from "../features/fixtures";
 import { Intro, type Orientation } from "../features/intro";
@@ -21,6 +21,8 @@ export interface PhoneAppProps {
   catalogue: Promise<Catalogue>;
   /** The lighting schedule's request (the table under the lighting chips); without it, or if it fails, no table. */
   lighting?: Promise<LightingSchedule>;
+  /** The ready-made designs' request (the Mockups card); without them, or if it fails, no card. */
+  mockups?: Promise<Mockups>;
   /** For tests: stand-ins for the browser's clock, microphone and audio, the 3D viewer's script and the Tile studio's
    *  picture shrinking. */
   clock?: Clock;
@@ -32,6 +34,7 @@ export interface PhoneAppProps {
 export function PhoneApp({
   catalogue: catalogueRequest,
   lighting: lightingRequest,
+  mockups: mockupsRequest,
   clock,
   voice,
   loadModel,
@@ -46,6 +49,7 @@ export function PhoneApp({
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
   const [unreachable, setUnreachable] = useState(false);
   const [lighting, setLighting] = useState<LightingSchedule | null>(null);
+  const [mockups, setMockups] = useState<Mockups | null>(null);
   const [viewing, setViewing] = useState<{ fitting: Fitting; option: CatalogueOption } | null>(null);
   const [planOpen, setPlanOpen] = useState(false);
   const planHere = useRef<HTMLButtonElement>(null);
@@ -65,6 +69,11 @@ export function PhoneApp({
   useEffect(() => {
     lightingRequest?.then(setLighting, () => setLighting(null));
   }, [lightingRequest]);
+
+  // The same for the ready-made designs: without them (an older server) there's no Mockups card, and no message.
+  useEffect(() => {
+    mockupsRequest?.then(setMockups, () => setMockups(null));
+  }, [mockupsRequest]);
 
   return (
     <>
@@ -99,6 +108,7 @@ export function PhoneApp({
               walltile: <TileStudio timers={clock} shrink={shrinkTile} />,
             }}
             lighting={lighting}
+            mockups={mockups}
           />
         )}
       </main>

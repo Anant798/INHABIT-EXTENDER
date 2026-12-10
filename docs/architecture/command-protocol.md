@@ -9,7 +9,7 @@ How it fits together: [`overview.md`](overview.md).
 **Changing it:** only in backwards-compatible ways (add a field or a version, never silently change a
 shape or a meaning), and update this file in the same pull request. Messages are also described as JSON
 Schema in `schema/` (one file per message, one folder per feature; see `schema/README.md`); this file and
-the schemas must agree. Described so far: `GET /catalogue` (`schema/catalogue/`), `GET /health`
+the schemas must agree. Described so far: `GET /catalogue` and `GET /mockups` (`schema/catalogue/`), `GET /health`
 (`schema/health/`), `set`, `undo`, `end-session`, `session-ended` and the `GET /state` reply
 (`schema/room/`), `camera` and `view` (`schema/view/`), `layout`, `room` and `moves` (`schema/layout/`),
 `POST /voice`'s JSON body, its answer and error replies and the `voice` caption (`schema/voice/`), `headtrack` and
@@ -27,6 +27,7 @@ All on the control server's port (default `8787`, set by `PORT`).
 | WebSocket `ws://<host>:8787` | Every client (Unreal, phone, TV) connects here. The server is the only source of truth for what is selected |
 | `GET /state` | The current choices only: `{"tap":"B","walltile":"Grey",...}` (items never chosen are absent) |
 | `GET /catalogue` | `catalogue.json` as written: per category, its options with names, models, labels, swatches and images; the lighting moods also carry `hex`, the exact sRGB colour the room's lights are set to (`#FFE5C5`) |
+| `GET /mockups` | The ready-made designs, `control-server/src/catalogue/mockups.json` as written (`schema/catalogue/mockups.schema.json`): a list of `{name, choices}`, `choices` an option value per item, in the order they are sent. The phone shows them as the Mockups card (Mockup 1 to 4); a tap sends one `set` per item in that order, nothing new on the wire. Checked at start-up: every choice must be a catalogue option. The renders are in `docs/mockups/` |
 | `GET /health` | The server process is up: `{"status":"ok","version":"0.2.0","uptime":61}` (uptime in seconds). Also answers `HEAD`. For watchdogs and start scripts; says nothing about Unreal or the voice tools |
 | `POST /voice` | Speech or text in, reply out ([Voice](#voice)) |
 | `POST /floorplan` | A floor plan in, the room's size and door out ([Floor plan upload](#floor-plan-upload)) |

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CATEGORIES, OPTIONS, optionName } from "../catalogue";
+import { CATEGORIES, MOCKUPS, OPTIONS, optionName, type Category } from "../catalogue";
 import { readSchemas } from "../core/validate";
 import { RoomSession, MAX_HISTORY } from "./room.service";
 
@@ -90,4 +90,21 @@ test("room schemas: set and choices list exactly the catalogue's items", () => {
   const choices = schemas.get("room/choices.schema.json") as { properties: Record<string, unknown> };
   assert.deepEqual(set.properties.category.enum, [...CATEGORIES]);
   assert.deepEqual(Object.keys(choices.properties), [...CATEGORIES]);
+});
+
+test("RoomSession: each mockup's sets, in its order, give exactly that design from the start and from each other one", () => {
+  // The pairing rule moves a tap or basin on the way (Noir & Gold's Vox basin, then a deck tap): the design's own
+  // later set must win.
+  const apply = (s: RoomSession, choices: object) => {
+    for (const [category, value] of Object.entries(choices) as [Category, string][]) s.set({ category, value });
+  };
+  for (const from of [null, ...MOCKUPS])
+    for (const to of MOCKUPS) {
+      const s = newSession();
+      if (from) apply(s, from.choices);
+      apply(s, to.choices);
+      const shown = s.choices();
+      for (const [category, value] of Object.entries(to.choices))
+        assert.equal(shown[category as Category], value, `${from?.name ?? "start"} -> ${to.name}: ${category}`);
+    }
 });

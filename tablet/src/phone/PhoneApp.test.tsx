@@ -3,7 +3,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CoreProvider } from "../core/context";
-import type { Catalogue, LightingSchedule, ServerMessage } from "../core/messages";
+import type { Catalogue, LightingSchedule, Mockups, ServerMessage } from "../core/messages";
 import type { Clock } from "../features/look";
 import {
   catalogueFixture,
@@ -11,6 +11,7 @@ import {
   fakeMic,
   fakeModelScript,
   lightingFixture,
+  mockupsFixture,
   PLAN_JSON,
   stubPlanScript,
 } from "../test/fakes";
@@ -68,7 +69,8 @@ function testClock() {
 async function renderPhone({
   catalogue = Promise.resolve<Catalogue>(CAT),
   lighting,
-}: { catalogue?: Promise<Catalogue>; lighting?: Promise<LightingSchedule> } = {}) {
+  mockups,
+}: { catalogue?: Promise<Catalogue>; lighting?: Promise<LightingSchedule>; mockups?: Promise<Mockups> } = {}) {
   const fake = fakeConnection();
   const store = new RoomStore();
   fake.connection.subscribe(store.apply);
@@ -81,6 +83,7 @@ async function renderPhone({
       <PhoneApp
         catalogue={catalogue}
         lighting={lighting}
+        mockups={mockups}
         clock={time.clock}
         voice={{ micDeps: mic.deps, session: "tablet-test", createAudio: () => audio as unknown as HTMLAudioElement }}
         loadModel={model.load}
@@ -92,7 +95,9 @@ async function renderPhone({
       () => {},
       () => {},
     );
-  await act(() => Promise.all([settled(catalogue), settled(lighting ?? Promise.resolve())]));
+  await act(() =>
+    Promise.all([settled(catalogue), settled(lighting ?? Promise.resolve()), settled(mockups ?? Promise.resolve())]),
+  );
   const socket = () => fake.socket();
   const receive = (msg: ServerMessage) => act(() => socket().receive(msg));
   const sent = () => socket().sent;
@@ -201,6 +206,43 @@ describe("phone page", () => {
     );
     receive({ type: "set", category: "lighting", value: "Evening" }); // by voice, or another phone
     expect(table().querySelector(".head")!.textContent).toMatch(/^#FFDDB8Evening: 3,113 lm/);
+  });
+
+  it("mockups: the first card; a tap sends every item of the design in order; ticked while the room is it", async () => {
+    const { socket, receive, sent, view } = await renderPhone({ mockups: Promise.resolve(mockupsFixture()) });
+    const card = view.container.querySelectorAll<HTMLElement>(".card")[1];
+    expect(card.querySelector("h2")!.textContent).toBe("Mockupsfour finished looks · tap one to apply it");
+    const mockups = within(card);
+    const button = (n: number) => mockups.getByRole("button", { name: `Mockup ${n}` });
+    expect(mockups.getAllByRole("button").map((b) => b.textContent)).toEqual(["Mockup 1", "Mockup 2"]);
+    act(() => socket().open());
+    receive(STATE); // tap B in Brass; the rest as the catalogue starts
+    expect([button(1), button(2)].map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false"]);
+
+    fireEvent.click(button(1));
+    expect(sent()).toEqual([
+      { type: "set", category: "lighting", value: "Evening" },
+      { type: "set", category: "tap", value: "B" },
+      { type: "set", category: "tapfinish", value: "Brass" },
+      { type: "set", category: "walltile", value: "Beige" },
+    ]);
+    expect(button(1).getAttribute("aria-pressed")).toBe("false"); // not until the room has it
+    for (const msg of sent()) receive(msg as ServerMessage);
+    expect(button(1).getAttribute("aria-pressed")).toBe("true");
+    expect(button(1).className).toBe("chip selected");
+
+    // The Tile studio's own tile covers the design's wall tile; choosing something else leaves the design too.
+    receive({ type: "tile", on: true, v: 1, w: 600, h: 300, grout: 0, image: "/tile-image" });
+    expect(button(1).getAttribute("aria-pressed")).toBe("false");
+    receive({ type: "tile", on: false, image: "/tile-image" });
+    expect(button(1).getAttribute("aria-pressed")).toBe("true");
+    receive({ type: "set", category: "tap", value: "A" });
+    expect([button(1), button(2)].map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false"]);
+  });
+
+  it("mockups: no card when the designs can't be had (an older server)", async () => {
+    const { view } = await renderPhone({ mockups: Promise.reject(new Error("404")) });
+    expect(view.container.querySelectorAll(".card h2")[1].textContent).toMatch(/^Tap/);
   });
 
   it("lighting: without the schedule the chips show the colour alone and there's no table", async () => {

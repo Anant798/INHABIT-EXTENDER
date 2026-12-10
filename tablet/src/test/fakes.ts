@@ -2,7 +2,7 @@
 // here talks to a real server: fetch answers only plan.json and /catalogue and fails the test for anything else.
 import { vi } from "vitest";
 import { Connection } from "../core/connection";
-import type { Catalogue, LightingSchedule, ServerMessage } from "../core/messages";
+import type { Catalogue, LightingSchedule, Mockups, ServerMessage } from "../core/messages";
 import { RoomStore } from "../core/room-store";
 import type { InhabitPlanScript, PlanController } from "../features/plan";
 
@@ -139,6 +139,14 @@ export function catalogueFixture(): Catalogue {
     washbasinfinish: finishes(),
     screenfinish: finishes(),
   };
+}
+
+/** Two ready-made designs (GET /mockups) in the fixture catalogue's options. */
+export function mockupsFixture(): Mockups {
+  return [
+    { name: "Warm Brass", choices: { lighting: "Evening", tap: "B", tapfinish: "Brass", walltile: "Beige" } },
+    { name: "Plain", choices: { tap: "A", walltile: "Grey" } },
+  ];
 }
 
 /** A lighting schedule (tablet/assets/lighting.json) for the fixture's two moods. */
