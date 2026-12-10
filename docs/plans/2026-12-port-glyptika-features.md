@@ -198,7 +198,7 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 | 4 | Link drop, 30 fps | `fix/stream-link-drop` | Done (2026-12-10, PR #20 merged) |
 | 5 | Shower angle | `feat/shower-angle` | Done (2026-12-10, PR #21 merged) |
 | 6 | Commodes D and E | `feat/commodes-d-e` | Done (2026-12-10, PR #22 merged) |
-| 7 | Lighting schedule | `feat/lighting-schedule` | Done (2026-12-10, PR pending) |
+| 7 | Lighting schedule | `feat/lighting-schedule` | Done (2026-12-10, PR #23) |
 | 8 | Tile studio | `feat/tile-studio` | Not started |
 | 9 | Mockups card | `feat/mockups-card` | Not started |
 
@@ -286,7 +286,7 @@ lid apart from the base, repainted live, A one colour. **Not checked:** the lid 
 desktop browser only), real speech of the new words, the packaged game.
 Next: phase 7, `feat/lighting-schedule`.
 
-Phase 7 done (2026-12-10, `feat/lighting-schedule`, PR pending): the catalogue's four lighting moods carry his `hex`
+Phase 7 done (2026-12-10, `feat/lighting-schedule`, PR #23, not merged): the catalogue's four lighting moods carry his `hex`
 (and his `swatch`, the same colour); `schema/catalogue/catalogue.schema.json` has an optional `hex`. Level script:
 pure `lighting_schedule()` / `srgb_hex()` in `light_values.py` (his 8 lm per unit, 0.5 utilisation, 7.43 m2 floor,
 his nine light groups), written by `lights.write_lighting_schedule()` to `tablet/assets/lighting.json`, with
