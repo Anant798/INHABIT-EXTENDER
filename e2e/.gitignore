@@ -1,0 +1,4 @@
+# Installed packages and Playwright's output
+node_modules/
+test-results/
+playwright-report/

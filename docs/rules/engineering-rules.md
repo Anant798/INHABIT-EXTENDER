@@ -276,6 +276,7 @@ feature map for Inhabit is in the overview (§9.2).
   | Python | Pure maths of the head tracker and floor-plan reader (`test_*.py` next to the code) | `unittest` (`uv run tools/run_python_tests.py`) |
   | Unreal | The C++ client's parsing and camera maths; the level script's tables | Unreal automation tests (headless); Python `unittest` |
   | Unreal build | Compiles; the level rebuilds identically | Owner check in the editor (the rebuild needs the Blender export) |
+  | End to end | The built server on its own port, the real pages in the installed Chrome, a stand-in Unreal that records what the room is told (`e2e/`) | Playwright (`npm run e2e` in `e2e/`, before each PR) |
   | Demo smoke test | Start the demo; change a tap by phone and by voice; undo; move a fitting on the plan; end session | By hand, before merging anything that touches the room |
 
 - **Per HTTP route:** happy path, bad input (400), too large (413), wrong type (415) where relevant.
