@@ -163,7 +163,7 @@ Agreed in December 2026; progress and order in
 | Message contract | **JSON Schema** in `schema/`, checked with Ajv, TypeScript types generated from it; Unreal mirrors it as C++ structs |
 | Database (when one is needed) | **Prisma** |
 | Phone and TV pages | **React + TypeScript + Vite**, built to `tablet/dist`, served by the control server |
-| Tests | `node:test` (server, with Node's own coverage and floors), Vitest + Testing Library (pages), Python `unittest` (tools and the level script's tables: `uv run tools/run_python_tests.py`), Unreal automation tests (the C++ client's parsing and camera maths, headless); Playwright for the whole system end to end (`e2e/`: the built server, the pages in the installed Edge, a stand-in Unreal; being extended: [`../plans/2026-12-e2e-tests.md`](../plans/2026-12-e2e-tests.md)) |
+| Tests | `node:test` (server, with Node's own coverage and floors), Vitest + Testing Library (pages), Python `unittest` (tools and the level script's tables: `uv run tools/run_python_tests.py`), Unreal automation tests (the C++ client's parsing and camera maths, headless); Playwright for the whole system end to end (`e2e/`: the built server, the pages in the installed Chrome, a stand-in Unreal; being extended: [`../plans/2026-12-e2e-tests.md`](../plans/2026-12-e2e-tests.md)) |
 | Lint and format | ESLint (typescript-eslint, type-checked) + Prettier for TypeScript, one `npm run check`; Ruff for Python |
 | Renderer | Unreal Engine 5.7; C++ for the WebSocket/JSON client |
 | Voice | ffmpeg → whisper.cpp → keyword rules → Piper, all offline |
