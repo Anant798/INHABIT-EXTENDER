@@ -24,6 +24,7 @@ doc: https://claude.ai/artifact/L2ERUewwvti8AzPpzXzVbL. A PDF/Word copy is in th
 | `../schema/` (repo root) | The same contract as JSON Schema, checked by the server; conventions in `schema/README.md` | Living: the contract |
 | `architecture/deployment-proposal.md` | How Inhabit could run at many client sites (edge + control plane, security, roadmap) | Proposal: direction only, not being built |
 | `architecture/BUILD_FOR_SCALE.md` | What Inhabit needs to run many rooms for many clients: whole-system tests, packaged rooms, access control, fleet management, content packs, CI (later); each with its status | Living: update when an item starts or is done |
+| `../e2e/README.md` | How to run and write the whole-system tests (Playwright) | Living |
 | `rules/engineering-rules.md` | How code is written and changed here, plus known gaps | Living |
 | `plans/` | Dated work plans: progress, decisions, handoff | Status |
 | `how-inhabit-works.html`, `.pdf` | A 3-page overview of the parts, the languages and each feature, for people outside the code | Reference: update when the structure or a feature changes |
