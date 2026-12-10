@@ -343,7 +343,7 @@ sending its 11 `set` messages in his order, ticked while the room is that design
 `overview.md`, `docs/README.md`, `schema/README.md`. Tests: 274 server (was 267), 126 page (was 120), Python and C++
 untouched (78, 23; not rerun: no change). **Checked live** (the built server and phone page in a headless Edge over
 DevTools): the card shows first; Mockup 1 to 4, then 4 to 1, then 2 and 3, each leaves `GET /state` exactly that
-design (the pairing rule's moves on the way are put right) and ticks only its own chip. **Not checked:** the designs in
-the rendered room (the `set` messages are the ones the room already takes; not run here), the card on a real phone,
-the packaged game.
+design (the pairing rule's moves on the way are put right) and ticks only its own chip. Then the owner ran the whole demo
+from this branch (`start-demo.ps1`, the Unreal client rebuilt) and checked every phase's features live, the Mockups in
+the rendered room included, and found them all working. **Not checked:** the packaged game.
 This was the last phase: every feature of his build is on `main` once this PR is merged.
