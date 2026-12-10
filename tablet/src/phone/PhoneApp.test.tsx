@@ -29,6 +29,7 @@ const STATE: ServerMessage = {
   water: false,
   tap: false,
   angle: { pitch: 0, yaw: 0 },
+  tile: { type: "tile", on: false, image: "/tile-image" },
 };
 
 let voiceAnswer: () => Response;
@@ -368,7 +369,24 @@ describe("phone page", () => {
     expect(sent()).toEqual([{ type: "angle", pitch: 15, yaw: 0 }]);
     receive({ type: "angle", pitch: 15, yaw: -30 });
     expect(card.getByText("-30° left")).toBeTruthy();
-    expect(view.container.querySelectorAll(".studio")).toHaveLength(1); // under the shower head only
+    expect(card.getByText("Angle", { exact: false })).toBeTruthy(); // under the shower head's card
+  });
+
+  it("the wall tiles' card has the Tile studio; while its tile is on the walls, no catalogue tile is ticked", async () => {
+    const { socket, receive, sent, view } = await renderPhone();
+    act(() => socket().open());
+    receive(STATE);
+    const card = within(view.container.querySelectorAll<HTMLElement>(".card")[5]);
+    expect(card.getByText("Tile studio")).toBeTruthy();
+    const grey = card.getByRole("button", { name: /^Grey/ });
+    expect(grey.getAttribute("aria-pressed")).toBe("true");
+    receive({ type: "tile", on: true, v: 1, w: 600, h: 300, grout: 0, image: "/tile-image" });
+    expect(grey.getAttribute("aria-pressed")).toBe("false");
+    expect(card.getByText("Your tile is on the walls: 600 × 300 mm.")).toBeTruthy();
+    fireEvent.click(card.getByRole("button", { name: "Back to the catalogue tile" }));
+    expect(sent()).toEqual([{ type: "tile", on: false }]);
+    receive({ type: "tile", on: false, image: "/tile-image" });
+    expect(grey.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("the TV's view: the button asks the server and follows what it says", async () => {

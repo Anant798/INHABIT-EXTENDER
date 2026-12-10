@@ -1,5 +1,5 @@
 // The pages' HTTP calls to the control server (same host). Only core/ talks to the network.
-import type { Catalogue, LightingSchedule, VoiceError, VoiceReply } from "./messages";
+import type { Catalogue, ErrorBody, LightingSchedule, TileUpload, VoiceError, VoiceReply } from "./messages";
 
 /** The floor plan's geometry (blender/export_room.py), read fresh each time: a re-exported room shows straight
  * away. Its shape is plan.js's business, so it stays unknown here. */
@@ -41,4 +41,15 @@ export async function postVoice(
   const data: unknown = await res.json();
   if (res.ok) return { ok: true, reply: data as VoiceReply };
   return { ok: false, status: res.status, error: (data as Partial<VoiceError> | null)?.error };
+}
+
+/** A picture of one tile for the Tile studio (POST /tile-image): its version, or the server's sentence why not.
+ * Rejects when the server can't be reached or the answer isn't JSON. */
+export type TileAnswer = { ok: true; v: number } | { ok: false; message: string };
+
+export async function postTileImage(picture: Blob): Promise<TileAnswer> {
+  const res = await fetch("/tile-image", { method: "POST", headers: { "Content-Type": picture.type }, body: picture });
+  const data: unknown = await res.json();
+  if (res.ok) return { ok: true, v: (data as TileUpload).v };
+  return { ok: false, message: (data as Partial<ErrorBody> | null)?.message ?? "The picture was refused." };
 }

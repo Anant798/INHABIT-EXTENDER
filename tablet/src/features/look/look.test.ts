@@ -58,6 +58,7 @@ describe("LookController", () => {
       water: false,
       tap: false,
       angle: { pitch: 0, yaw: 0 },
+      tile: { type: "tile", on: false, image: "/tile-image" },
     });
     expect(look.current()).toEqual({ yaw: -30, pitch: 2 });
     off();

@@ -258,7 +258,7 @@ main {
   flex-wrap: wrap;
 }
 
-/* The shower head's angle, under its card. */
+/* The shower head's angle and the Tile studio, under their cards. */
 .studio {
   display: grid;
   gap: 10px;
@@ -291,6 +291,61 @@ main {
   width: 100%;
   accent-color: var(--brass);
   margin: 0;
+}
+.studio input[type="number"],
+.studio input[type="color"] {
+  height: 40px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 15px;
+  border: 1px solid var(--stone);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--charcoal);
+  width: 100%;
+}
+.studio input[type="color"] {
+  padding: 2px 4px;
+}
+.studio .two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.studio .pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border: 1px dashed var(--muted);
+  border-radius: 12px;
+  cursor: pointer;
+  color: var(--charcoal);
+}
+.studio .pick input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.studio .pick:focus-within {
+  outline: 3px solid var(--brass);
+  outline-offset: 2px;
+}
+.studio .pick img {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--stone);
+}
+.studio .note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+.studio .viewBtns {
+  margin-top: 0;
 }
 .pill {
   flex: 1 1 auto;

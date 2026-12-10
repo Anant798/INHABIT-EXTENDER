@@ -14,10 +14,14 @@ import type { WaterMessage } from "@schema/fixtures/water";
 import type { TapMessage } from "@schema/fixtures/tap";
 import type { FlushMessage } from "@schema/fixtures/flush";
 import type { AngleMessage } from "@schema/fixtures/angle";
+import type { TileMessage } from "@schema/tile/tile";
 
 export type { Choices, Layout, RoomSize } from "@schema/snapshot/state";
 export type { Catalogue, CatalogueOption } from "@schema/catalogue/catalogue";
 export type { LightingSchedule } from "@schema/catalogue/lighting";
+export type { TileMessage } from "@schema/tile/tile";
+export type { TileUpload } from "@schema/tile/upload";
+export type { ErrorBody } from "@schema/common/error";
 export type { VoiceReply } from "@schema/voice/reply";
 export type { VoiceError } from "@schema/voice/error";
 export type ViewMode = ViewMessage["mode"];
@@ -36,6 +40,7 @@ export type ServerMessage =
   | TapMessage
   | FlushMessage
   | AngleMessage
+  | TileMessage
   | SessionEndedMessage;
 
 /** What the pages send. */
@@ -50,6 +55,7 @@ export type ClientMessage =
   | TapMessage
   | FlushMessage
   | { type: "angle"; pitch: number; yaw: number }
+  | TileMessage
   | EndSessionMessage;
 
 const TYPES: ReadonlySet<string> = new Set<ServerMessage["type"]>([
@@ -65,6 +71,7 @@ const TYPES: ReadonlySet<string> = new Set<ServerMessage["type"]>([
   "tap",
   "flush",
   "angle",
+  "tile",
   "session-ended",
 ]);
 
