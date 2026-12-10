@@ -2,7 +2,7 @@
 // here talks to a real server: fetch answers only plan.json and /catalogue and fails the test for anything else.
 import { vi } from "vitest";
 import { Connection } from "../core/connection";
-import type { Catalogue, ServerMessage } from "../core/messages";
+import type { Catalogue, LightingSchedule, ServerMessage } from "../core/messages";
 import { RoomStore } from "../core/room-store";
 import type { InhabitPlanScript, PlanController } from "../features/plan";
 
@@ -126,8 +126,8 @@ export function catalogueFixture(): Catalogue {
       { value: "Beige", name: "Beige stone" },
     ],
     lighting: [
-      { value: "Daylight", name: "Daylight", swatch: "#fff" },
-      { value: "Evening", name: "Evening", label: "Warm evening", swatch: "#fa0" },
+      { value: "Daylight", name: "Daylight", swatch: "#fff", hex: "#FFFCF8" },
+      { value: "Evening", name: "Evening", label: "Warm evening", swatch: "#fa0", hex: "#FFDDB8" },
     ],
     tapfinish: finishes(),
     showerheadfinish: finishes(),
@@ -138,6 +138,33 @@ export function catalogueFixture(): Catalogue {
     ],
     washbasinfinish: finishes(),
     screenfinish: finishes(),
+  };
+}
+
+/** A lighting schedule (tablet/assets/lighting.json) for the fixture's two moods. */
+export function lightingFixture(): LightingSchedule {
+  const row = (light: string, qty: number, each: number) => ({
+    light,
+    qty,
+    lumens_each: each,
+    lumens_total: qty * each,
+  });
+  return {
+    note: "Design values: 8 lm per scene unit; room lux = lumens x 0.5 / 7.43 m2 floor.",
+    moods: {
+      Daylight: {
+        hex: "#FFFCF8",
+        lumens: 4033,
+        lux: 271,
+        lights: [row("Downlights", 6, 192), row("Daylight panel", 1, 400)],
+      },
+      Evening: {
+        hex: "#FFDDB8",
+        lumens: 3113,
+        lux: 209,
+        lights: [row("Downlights", 6, 120), row("Daylight panel", 1, 0)],
+      },
+    },
   };
 }
 

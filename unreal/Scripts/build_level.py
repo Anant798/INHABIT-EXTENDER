@@ -6,7 +6,8 @@
 # importer, and its legacy importer drops the towels as "degenerate".)
 # Inputs: ../blender/export/room_shell.fbx (export it from room_shell.blend, see blender/README.md)
 #         ../blender/textures/*.jpg
-# Also writes ../tablet/assets/lights.json. The steps are in inhabit_level/ (build.py runs them in order).
+# Also writes ../tablet/assets/lights.json and lighting.json.
+# The steps are in inhabit_level/ (build.py runs them in order).
 import os
 import sys
 

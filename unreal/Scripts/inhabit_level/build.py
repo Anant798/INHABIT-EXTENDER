@@ -41,6 +41,7 @@ def run():
     place_water(spawn, water)
     lights = light_actors.spawn_lights(spawn)
     light_actors.tag_lights(lights)
+    light_actors.write_lighting_schedule()
 
     tv_camera(spawn)
     post_process(spawn)

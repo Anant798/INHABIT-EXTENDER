@@ -30,7 +30,9 @@ Message format: `../docs/architecture/command-protocol.md` and `../schema/`.
 
 `Scripts/build_level.py` makes `/Game/Maps/Bathroom` (the startup map) from the Blender export.
 Nothing in `Content/` is edited by hand: change the .blend or the script, then rebuild. It also writes
-`../tablet/assets/lights.json` (where each light is, for the floor-plan code).
+`../tablet/assets/lights.json` (where each light is, for the floor-plan code) and `../tablet/assets/lighting.json`
+(the lighting schedule the phone shows: per mood, the lights' colour as hex and the lumens and lux of every kind of
+light; design values worked out in `light_values.py`, `lighting_schedule()`).
 
 The steps are in `Scripts/inhabit_level/`, run in order by `build.py`: `materials.py` (textures, the two
 masters, an instance per material), `meshes.py` (the FBX's meshes and the hidden wall blocks), `lights.py`,
@@ -76,7 +78,8 @@ shadows (the long cove strips need area shadows), no baked lighting.
 ```
 
 Exit code 0 when all pass; each result is a `Test Completed. Result={...}` line. The level script's
-tables (Variant Sets against `catalogue.json`, `lights.json` against the light positions, the textures)
+tables (Variant Sets against `catalogue.json`, `lights.json` against the light positions, `lighting.json` against
+the moods and the catalogue's colours, the textures)
 are tested with the Python tools: `uv run tools/run_python_tests.py` from the repo root.
 
 **By hand.** Start the control server (`cd ../control-server; npm start`), then launch the game:

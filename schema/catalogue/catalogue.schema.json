@@ -45,7 +45,12 @@
         "mount": { "type": "string", "description": "How it is mounted (e.g. deck or wall)." },
         "image": { "type": "string", "description": "Thumbnail file under /assets/." },
         "code": { "type": "string", "description": "The maker's finish code." },
-        "swatch": { "type": "string", "description": "CSS colour or gradient shown on the phone." }
+        "swatch": { "type": "string", "description": "CSS colour or gradient shown on the phone." },
+        "hex": {
+          "type": "string",
+          "pattern": "^#[0-9A-F]{6}$",
+          "description": "Lighting moods: the exact colour the room's lights are set to, as sRGB hex (#FFE5C5). The same as that mood's hex in tablet/assets/lighting.json."
+        }
       },
       "required": ["value", "name"],
       "additionalProperties": true

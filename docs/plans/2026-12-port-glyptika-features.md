@@ -182,6 +182,10 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 | 2026-12-10 | Phase 6: voice as his: "lid", "lids", "seat", "cover" name the lid; D and E have his words; "5 / five / fifth" is E and 6 to 9 say "only has five options". A bare "black" now belongs to six items, so it still asks which | Same behaviour as his build |
 | 2026-12-10 | Phase 6: which models have a lid is his rule, the catalogue's `mount` text containing "lid" (`hasLid()` in `features/catalogue/fittings.ts`), on fittings that declare a lid item (`Fitting.lid`, the commode only). The card's note names the models from the catalogue ("commodes 4 and 5") instead of his fixed text; same words | Same behaviour; content stays in the catalogue |
 | 2026-12-10 | Phase 6: the 3D viewer always passes a lid finish (`ShowOptions.lid`, `ModelView.finish(name, lid)`), the base's finish when the model has no lid of its own, as his page did; `model3d.js` rebuilt with three 0.187 and esbuild in a scratch folder (the build from the old source gave today's file byte for byte; the new one is byte for byte his) | His code; generated files are regenerated |
+| 2026-12-10 | Phase 7: the catalogue's lighting moods get his `hex` and his `swatch` (set to the same colour), as his `catalogue.json`. The colours come **from** the lights (each mood's linear colour in `STATES`, as sRGB), so the level script doesn't read the catalogue (the plan's "the level script uses them" was not what his did); a Python and a server test check that the catalogue's `hex` and `lighting.json`'s agree | His code; one source for the light colour (the level), the catalogue's copy checked against it |
+| 2026-12-10 | Phase 7: the schedule is a pure `lighting_schedule()` (with `srgb_hex()`, his `srgb()` without `unreal.Color`) in `light_values.py`, his constants and light groups unchanged; `lights.write_lighting_schedule()` writes it in the build, after `lights.json`. Its output is his `lighting.json` byte for byte | A pure calculation with tests, apart from the editor |
+| 2026-12-10 | Phase 7: `lighting.json` stays a static asset with a schema (`schema/catalogue/lighting.schema.json`, type `LightingSchedule`); the phone asks for it at start next to the catalogue (`fetchLighting()`). If it can't be had the chips still show the colour and there is no table, and no message, as his page (`.catch(() => {})`) | It is extra detail on a card that works without it |
+| 2026-12-10 | Phase 7: the rebuild's only new output is `lighting.json`, so only it is committed; the rest of `Content/` the rebuild rewrote was restored (no level change: lights, colours and materials are untouched) | A rewritten asset with nothing changed is not a change |
 
 ## Phases and progress
 
@@ -193,8 +197,8 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 | 3 | Water, tap, flush | `feat/water` | Done (2026-12-10, PR #19 merged) |
 | 4 | Link drop, 30 fps | `fix/stream-link-drop` | Done (2026-12-10, PR #20 merged) |
 | 5 | Shower angle | `feat/shower-angle` | Done (2026-12-10, PR #21 merged) |
-| 6 | Commodes D and E | `feat/commodes-d-e` | Done (2026-12-10, PR #22) |
-| 7 | Lighting schedule | `feat/lighting-schedule` | Not started |
+| 6 | Commodes D and E | `feat/commodes-d-e` | Done (2026-12-10, PR #22 merged) |
+| 7 | Lighting schedule | `feat/lighting-schedule` | Done (2026-12-10, PR #23) |
 | 8 | Tile studio | `feat/tile-studio` | Not started |
 | 9 | Mockups card | `feat/mockups-card` | Not started |
 
@@ -264,7 +268,7 @@ swings the spray west, the right of someone under the head facing into the room 
 **Not checked:** the sliders on a real phone (page tests only), the packaged game, the floor splash up close.
 Next: phase 6, `feat/commodes-d-e`.
 
-Phase 6 done (2026-12-10, `feat/commodes-d-e`, PR #22, not merged): commodes D (Studio Two-Piece) and E (Studio Wall-Hung Round), concept
+Phase 6 done (2026-12-10, `feat/commodes-d-e`, PR #22 merged): commodes D (Studio Two-Piece) and E (Studio Wall-Hung Round), concept
 shapes with no SKU, each with a separate lid, and the new item `commodelidfinish` (White, Biscuit, Dune, Black).
 Blender: his `room_shell.blend`; `add_commodes.py`, `thumb_commodes.py` ported; `export_models.py` exports a lid as
 material `Lid`, `export_room.py` moves it with its commode; re-exported `plan.json` (= his), `model-commode-D/E.glb`
@@ -281,3 +285,19 @@ end-session clears it all. The lid colour in the real `model3d.js` (headless Edg
 lid apart from the base, repainted live, A one colour. **Not checked:** the lid row on a real phone (page tests and a
 desktop browser only), real speech of the new words, the packaged game.
 Next: phase 7, `feat/lighting-schedule`.
+
+Phase 7 done (2026-12-10, `feat/lighting-schedule`, PR #23, not merged): the catalogue's four lighting moods carry his `hex`
+(and his `swatch`, the same colour); `schema/catalogue/catalogue.schema.json` has an optional `hex`. Level script:
+pure `lighting_schedule()` / `srgb_hex()` in `light_values.py` (his 8 lm per unit, 0.5 utilisation, 7.43 m2 floor,
+his nine light groups), written by `lights.write_lighting_schedule()` to `tablet/assets/lighting.json`, with
+`schema/catalogue/lighting.schema.json`. Level rebuilt (`INHABIT_BUILD_OK meshes=130 water=462 lights=23`):
+`lighting.json` came out byte for byte his and `lights.json` unchanged; only `lighting.json` committed, the rewritten
+`Content/` restored. Phone: the lighting chips show "#FFE5C5 · 305 lx", and under them the table of the mood in the
+room with his "Design values" note (`features/catalogue/lighting.ts`, `lighting-schedule.tsx`, `fetchLighting()` in
+`core/api.ts`). Docs: `command-protocol.md`, `overview.md`, `unreal/README.md`, `README.md`. Tests: 250 server (was
+247), 109 page (was 102), 78 Python (was 71), C++ untouched (19, not rerun: no C++ change). **Checked live** (the built
+control server and phone page in a headless Edge over DevTools): `/assets/lighting.json` served, the four chips show
+colour and lux, the table shows Warm's 9 rows (4,535 lm, 305 lx) and follows a tap on Night (1,593 lm, 107 lx).
+**Not checked:** the table on a real phone (narrow screens: the table is 5 columns), the colours in the room (not
+changed by this phase), the packaged game. On this PC the editor is at `D:\EpicGames\UE_5.7`, not the README's path.
+Next: phase 8, `feat/tile-studio`.

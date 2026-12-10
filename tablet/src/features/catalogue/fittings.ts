@@ -58,7 +58,8 @@ export function chipTitle(o: CatalogueOption): string {
   return o.code ? `Kohler ${o.label} (${o.code})` : o.label || o.name;
 }
 
-/** A chip's dot: the tile's picture for wall tiles, otherwise the option's colour. */
+/** A chip's dot: the tile's picture for wall tiles, a lighting mood's exact light colour, otherwise the option's
+ *  colour. */
 export function dotBackground(category: keyof Catalogue, o: CatalogueOption): string | undefined {
-  return category === "walltile" ? `url(/assets/tile-${o.value}.jpg) center / cover` : o.swatch;
+  return category === "walltile" ? `url(/assets/tile-${o.value}.jpg) center / cover` : (o.hex ?? o.swatch);
 }

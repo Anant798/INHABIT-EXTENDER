@@ -1,12 +1,23 @@
 """The lights (light_values.py) as rect, point and spot lights, tagged for CommandBusClient; their positions for the
-floor-plan code; and the lighting moods."""
+floor-plan code; the lighting schedule for the phone; and the lighting moods."""
 
 import json
 
 import unreal
 
-from .light_values import DOWN, LM_PER_W, RECTS, SPOT_HEIGHT, SPOTS, STATES, led_material, mirror_ring, watts
-from .settings import LIGHTS_JSON
+from .light_values import (
+    DOWN,
+    LM_PER_W,
+    RECTS,
+    SPOT_HEIGHT,
+    SPOTS,
+    STATES,
+    led_material,
+    lighting_schedule,
+    mirror_ring,
+    watts,
+)
+from .settings import LIGHTING_JSON, LIGHTS_JSON
 from .units import plan_mm, unreal_cm
 
 
@@ -62,6 +73,13 @@ def tag_lights(lights):
         pos[name] = plan_mm(p.x, p.y, p.z)
     with open(LIGHTS_JSON, "w", encoding="utf8", newline="\n") as f:
         json.dump(pos, f, separators=(",", ":"))
+
+
+def write_lighting_schedule():
+    """Each mood's light colour and the lumens and lux of every kind of light (light_values.lighting_schedule) to
+    tablet/assets/lighting.json, for the phone's lighting table."""
+    with open(LIGHTING_JSON, "w", encoding="utf8", newline="\n") as f:
+        json.dump(lighting_schedule(), f, indent=1)
 
 
 def apply_lighting(state, lights, mi, act):

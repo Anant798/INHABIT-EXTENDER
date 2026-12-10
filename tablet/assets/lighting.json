@@ -1,0 +1,249 @@
+{
+ "note": "Design values: 8 lm per scene unit; room lux = lumens x 0.5 / 7.43 m2 floor.",
+ "moods": {
+  "Warm": {
+   "hex": "#FFE5C5",
+   "lumens": 4535,
+   "lux": 305,
+   "lights": [
+    {
+     "light": "Ceiling cove, long sides",
+     "qty": 2,
+     "lumens_each": 640,
+     "lumens_total": 1280
+    },
+    {
+     "light": "Ceiling cove, short sides",
+     "qty": 2,
+     "lumens_each": 512,
+     "lumens_total": 1024
+    },
+    {
+     "light": "Shower niche",
+     "qty": 1,
+     "lumens_each": 173,
+     "lumens_total": 173
+    },
+    {
+     "light": "WC niche",
+     "qty": 1,
+     "lumens_each": 202,
+     "lumens_total": 202
+    },
+    {
+     "light": "Under-vanity strip",
+     "qty": 1,
+     "lumens_each": 80,
+     "lumens_total": 80
+    },
+    {
+     "light": "Slat wall wash",
+     "qty": 1,
+     "lumens_each": 240,
+     "lumens_total": 240
+    },
+    {
+     "light": "Mirror halo (ring of points)",
+     "qty": 8,
+     "lumens_each": 60,
+     "lumens_total": 480
+    },
+    {
+     "light": "Downlights",
+     "qty": 6,
+     "lumens_each": 176,
+     "lumens_total": 1056
+    },
+    {
+     "light": "Daylight panel",
+     "qty": 1,
+     "lumens_each": 0,
+     "lumens_total": 0
+    }
+   ]
+  },
+  "Daylight": {
+   "hex": "#FFFCF8",
+   "lumens": 4033,
+   "lux": 271,
+   "lights": [
+    {
+     "light": "Ceiling cove, long sides",
+     "qty": 2,
+     "lumens_each": 480,
+     "lumens_total": 960
+    },
+    {
+     "light": "Ceiling cove, short sides",
+     "qty": 2,
+     "lumens_each": 384,
+     "lumens_total": 768
+    },
+    {
+     "light": "Shower niche",
+     "qty": 1,
+     "lumens_each": 104,
+     "lumens_total": 104
+    },
+    {
+     "light": "WC niche",
+     "qty": 1,
+     "lumens_each": 121,
+     "lumens_total": 121
+    },
+    {
+     "light": "Under-vanity strip",
+     "qty": 1,
+     "lumens_each": 48,
+     "lumens_total": 48
+    },
+    {
+     "light": "Slat wall wash",
+     "qty": 1,
+     "lumens_each": 160,
+     "lumens_total": 160
+    },
+    {
+     "light": "Mirror halo (ring of points)",
+     "qty": 8,
+     "lumens_each": 40,
+     "lumens_total": 320
+    },
+    {
+     "light": "Downlights",
+     "qty": 6,
+     "lumens_each": 192,
+     "lumens_total": 1152
+    },
+    {
+     "light": "Daylight panel",
+     "qty": 1,
+     "lumens_each": 400,
+     "lumens_total": 400
+    }
+   ]
+  },
+  "Evening": {
+   "hex": "#FFDDB8",
+   "lumens": 3113,
+   "lux": 209,
+   "lights": [
+    {
+     "light": "Ceiling cove, long sides",
+     "qty": 2,
+     "lumens_each": 320,
+     "lumens_total": 640
+    },
+    {
+     "light": "Ceiling cove, short sides",
+     "qty": 2,
+     "lumens_each": 256,
+     "lumens_total": 512
+    },
+    {
+     "light": "Shower niche",
+     "qty": 1,
+     "lumens_each": 207,
+     "lumens_total": 207
+    },
+    {
+     "light": "WC niche",
+     "qty": 1,
+     "lumens_each": 242,
+     "lumens_total": 242
+    },
+    {
+     "light": "Under-vanity strip",
+     "qty": 1,
+     "lumens_each": 112,
+     "lumens_total": 112
+    },
+    {
+     "light": "Slat wall wash",
+     "qty": 1,
+     "lumens_each": 320,
+     "lumens_total": 320
+    },
+    {
+     "light": "Mirror halo (ring of points)",
+     "qty": 8,
+     "lumens_each": 45,
+     "lumens_total": 360
+    },
+    {
+     "light": "Downlights",
+     "qty": 6,
+     "lumens_each": 120,
+     "lumens_total": 720
+    },
+    {
+     "light": "Daylight panel",
+     "qty": 1,
+     "lumens_each": 0,
+     "lumens_total": 0
+    }
+   ]
+  },
+  "Night": {
+   "hex": "#FFCEA6",
+   "lumens": 1593,
+   "lux": 107,
+   "lights": [
+    {
+     "light": "Ceiling cove, long sides",
+     "qty": 2,
+     "lumens_each": 160,
+     "lumens_total": 320
+    },
+    {
+     "light": "Ceiling cove, short sides",
+     "qty": 2,
+     "lumens_each": 128,
+     "lumens_total": 256
+    },
+    {
+     "light": "Shower niche",
+     "qty": 1,
+     "lumens_each": 104,
+     "lumens_total": 104
+    },
+    {
+     "light": "WC niche",
+     "qty": 1,
+     "lumens_each": 121,
+     "lumens_total": 121
+    },
+    {
+     "light": "Under-vanity strip",
+     "qty": 1,
+     "lumens_each": 128,
+     "lumens_total": 128
+    },
+    {
+     "light": "Slat wall wash",
+     "qty": 1,
+     "lumens_each": 80,
+     "lumens_total": 80
+    },
+    {
+     "light": "Mirror halo (ring of points)",
+     "qty": 8,
+     "lumens_each": 25,
+     "lumens_total": 200
+    },
+    {
+     "light": "Downlights",
+     "qty": 6,
+     "lumens_each": 64,
+     "lumens_total": 384
+    },
+    {
+     "light": "Daylight panel",
+     "qty": 1,
+     "lumens_each": 0,
+     "lumens_total": 0
+    }
+   ]
+  }
+ }
+}

@@ -68,5 +68,9 @@ export interface CatalogueOption {
    * CSS colour or gradient shown on the phone.
    */
   swatch?: string;
+  /**
+   * Lighting moods: the exact colour the room's lights are set to, as sRGB hex (#FFE5C5). The same as that mood's hex in tablet/assets/lighting.json.
+   */
+  hex?: string;
   [k: string]: unknown;
 }
