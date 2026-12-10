@@ -1,13 +1,14 @@
-// The catalogue on the phone: a card per fitting (its models as rows, then its finishes, and the commode's lid
+// The catalogue on the phone: the ready-made designs (Mockups), then a card per fitting (its models as rows, then its finishes, and the commode's lid
 // colours) and a card each for the wall tiles, the lighting (each mood's colour and brightness, and a table of its
 // lights) and the shower frame. A tap sends {"type":"set"}; what's in the room is ticked once the server's state has
 // arrived (every screen sees the same).
 import type { ReactNode } from "react";
 import { useConnection, useRoom } from "../../core/context";
-import type { Catalogue, CatalogueOption, LightingSchedule } from "../../core/messages";
+import type { Catalogue, CatalogueOption, LightingSchedule, Mockups } from "../../core/messages";
 import { CHIP_SECTIONS, FITTINGS, chipTitle, chosen, dotBackground, lidNote, numbered, type Fitting } from "./fittings";
 import { moodLine } from "./lighting";
 import { LightingTable } from "./lighting-schedule";
+import { mockupOn, mockupSets } from "./mockups";
 
 export function Dot({ background }: { background: string | undefined }) {
   return <span className="dot" style={{ background }} />;
@@ -98,24 +99,53 @@ function LightingChips({ catalogue, schedule }: { catalogue: Catalogue; schedule
   );
 }
 
+/** The ready-made designs, "Mockup 1" to "Mockup 4": a tap sends every item of the design; ticked when the room is it. */
+function MockupsCard({ catalogue, mockups }: { catalogue: Catalogue; mockups: Mockups }) {
+  const connection = useConnection();
+  const selected = useSelected(catalogue);
+  return (
+    <Card title="Mockups" note="four finished looks · tap one to apply it">
+      <div className="chips">
+        {mockups.map((m, i) => {
+          const on = mockupOn(m, selected);
+          return (
+            <button
+              key={m.name}
+              type="button"
+              className={on ? "chip selected" : "chip"}
+              aria-pressed={on}
+              onClick={() => mockupSets(m).forEach((msg) => connection.send(msg))}
+            >
+              {`Mockup ${i + 1}`}
+            </button>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
 /** Every card; `onOpen` shows a fitting in 3D (the row has already put it in the room); `extras` go at the end of a
- *  fitting's or a chip card (the shower head's angle, the Tile studio); `lighting` is the lighting schedule, null
- *  until (or unless) it's in. */
+ *  fitting's or a chip card (the shower head's angle, the Tile studio); `lighting` is the lighting schedule and
+ *  `mockups` the ready-made designs (their card comes first), each null until (or unless) it's in. */
 export function CatalogueCards({
   catalogue,
   onOpen,
   extras = {},
   lighting = null,
+  mockups = null,
 }: {
   catalogue: Catalogue;
   onOpen: (fitting: Fitting, option: CatalogueOption) => void;
   extras?: Partial<Record<keyof Catalogue, ReactNode>>;
   lighting?: LightingSchedule | null;
+  mockups?: Mockups | null;
 }) {
   const connection = useConnection();
   const selected = useSelected(catalogue);
   return (
     <>
+      {mockups && <MockupsCard catalogue={catalogue} mockups={mockups} />}
       {FITTINGS.map((f) => (
         <Card key={f.key} title={f.label} note={`${catalogue[f.key].length} models · tap one to see it in 3D`}>
           <div className="rows">

@@ -19,6 +19,7 @@ import type { TileMessage } from "@schema/tile/tile";
 export type { Choices, Layout, RoomSize } from "@schema/snapshot/state";
 export type { Catalogue, CatalogueOption } from "@schema/catalogue/catalogue";
 export type { LightingSchedule } from "@schema/catalogue/lighting";
+export type { Mockup, Mockups } from "@schema/catalogue/mockups";
 export type { TileMessage } from "@schema/tile/tile";
 export type { TileUpload } from "@schema/tile/upload";
 export type { ErrorBody } from "@schema/common/error";
