@@ -79,6 +79,9 @@ void UCommandBusClient::Apply(const FCommandBusMessage& Message)
 		ShowerHead.Set(Message.Angle);
 		ShowerHead.Aim(GetWorld(), Actors);
 		break;
+	case ECommandBusMessageType::Tile:
+		WallTile.Set(*this, Actors, VariantSets, ServerUrl, Message.Tile);
+		break;
 	case ECommandBusMessageType::State:
 	{
 		const FCommandBusState& State = Message.State;
@@ -114,6 +117,10 @@ void UCommandBusClient::Apply(const FCommandBusMessage& Message)
 		{
 			Choose(Choice);
 		}
+		if (State.Tile.IsSet())
+		{
+			WallTile.Set(*this, Actors, VariantSets, ServerUrl, State.Tile.GetValue()); // after the catalogue tile, over it
+		}
 		break;
 	}
 	default:
@@ -121,11 +128,13 @@ void UCommandBusClient::Apply(const FCommandBusMessage& Message)
 	}
 }
 
-// An option shown in the room: its Variant Set switched, and the water told (it follows the shower head, tap and basin).
+// An option shown in the room: its Variant Set switched, and the water told (it follows the shower head, tap and basin),
+// and the custom tile (the catalogue tile it gives the walls back).
 void UCommandBusClient::Choose(const FCommandBusSet& Set)
 {
 	SwitchCommandBusVariant(GetWorld(), VariantSets, Set);
 	Water.Choose(Set);
+	WallTile.Choose(Set);
 }
 
 void UCommandBusClient::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)

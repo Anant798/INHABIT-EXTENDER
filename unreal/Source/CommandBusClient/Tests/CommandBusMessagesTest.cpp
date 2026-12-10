@@ -134,6 +134,33 @@ bool FCommandBusParseAngleTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCommandBusParseTileTest, "Inhabit.CommandBus.Messages.Tile", Flags)
+bool FCommandBusParseTileTest::RunTest(const FString&)
+{
+	const FCommandBusMessage M = ParseCommandBusMessage(TEXT(R"({"type":"tile","on":true,"v":4,"w":300,"h":150,"grout":2.5,
+		"groutColor":"#A0B0C0","roughness":0.8,"luster":0.25,"brightness":1.4,"image":"/tile-image"})"));
+	TestTrue(TEXT("a tile"), M.Type == EType::Tile);
+	TestTrue(TEXT("on"), M.Tile.bOn);
+	TestEqual(TEXT("version"), M.Tile.Version, 4);
+	TestEqual(TEXT("where"), M.Tile.Image, FString(TEXT("/tile-image")));
+	TestEqual(TEXT("w"), M.Tile.W, 300.0);
+	TestEqual(TEXT("h"), M.Tile.H, 150.0);
+	TestEqual(TEXT("grout"), M.Tile.Grout, 2.5);
+	TestEqual(TEXT("grout colour"), M.Tile.GroutColor, FString(TEXT("#A0B0C0")));
+	TestEqual(TEXT("roughness"), M.Tile.Roughness, 0.8);
+	TestEqual(TEXT("luster"), M.Tile.Luster, 0.25);
+	TestEqual(TEXT("brightness"), M.Tile.Brightness, 1.4);
+
+	const FCommandBusMessage Off = ParseCommandBusMessage(TEXT(R"({"type":"tile","on":false,"image":"/tile-image"})"));
+	TestTrue(TEXT("a tile, off"), Off.Type == EType::Tile && !Off.Tile.bOn);
+	// Unreal's Json reads text as a boolean ("yes": true); the server never sends one. An object is no boolean.
+	const FCommandBusMessage Bare = ParseCommandBusMessage(TEXT(R"({"type":"tile","on":{},"w":{}})"));
+	TestFalse(TEXT("on not a boolean: off"), Bare.Tile.bOn);
+	TestEqual(TEXT("w not a number: the default"), Bare.Tile.W, 600.0);
+	TestFalse(TEXT("no on at all: off"), ParseCommandBusMessage(TEXT(R"({"type":"tile"})")).Tile.bOn);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCommandBusParseStateTest, "Inhabit.CommandBus.Messages.State", Flags)
 bool FCommandBusParseStateTest::RunTest(const FString&)
 {
@@ -141,7 +168,7 @@ bool FCommandBusParseStateTest::RunTest(const FString&)
 	const FCommandBusMessage M = ParseCommandBusMessage(TEXT(R"({"type":"state",
 		"state":{"tap":"B","lighting":"Daylight","bad":{},"none":null},
 		"camera":{"yaw":10,"pitch":-5},"view":"3d","layout":{"camera":{"dx":100,"dy":0}},"room":null,"headtrack":false,"water":true,"tap":false,
-		"angle":{"pitch":-10,"yaw":20},"moves":[{"objects":["SM_Commode_A"],"x":1,"y":2,"yaw":0,"sx":1,"sy":1}]})"));
+		"angle":{"pitch":-10,"yaw":20},"tile":{"type":"tile","on":true,"v":2,"w":300},"moves":[{"objects":["SM_Commode_A"],"x":1,"y":2,"yaw":0,"sx":1,"sy":1}]})"));
 	TestTrue(TEXT("a state"), M.Type == EType::State);
 	const FCommandBusState& S = M.State;
 	TestEqual(TEXT("camera yaw"), S.Camera.IsSet() ? S.Camera->Yaw.Get(0) : -1.0, 10.0);
@@ -150,6 +177,7 @@ bool FCommandBusParseStateTest::RunTest(const FString&)
 	TestTrue(TEXT("the shower running"), S.Water.Get(false));
 	TestTrue(TEXT("the tap not"), S.Tap.IsSet() && !S.Tap.GetValue());
 	TestEqual(TEXT("the head's swivel"), S.Angle.IsSet() ? S.Angle->Yaw.Get(0) : -1.0, 20.0);
+	TestTrue(TEXT("the custom tile on"), S.Tile.IsSet() && S.Tile->bOn && S.Tile->Version == 2 && S.Tile->W == 300.0);
 	if (TestEqual(TEXT("text choices only: an object or null is left out"), S.Choices.Num(), 2))
 	{
 		TestEqual(TEXT("first choice"), S.Choices[0].Category + TEXT("=") + S.Choices[0].Value, FString(TEXT("tap=B")));
@@ -163,6 +191,7 @@ bool FCommandBusParseStateTest::RunTest(const FString&)
 	TestFalse(TEXT("no moves"), Http.State.Moves.IsSet());
 	TestFalse(TEXT("the water left as it is"), Http.State.Water.IsSet() || Http.State.Tap.IsSet());
 	TestFalse(TEXT("the head left as it is"), Http.State.Angle.IsSet());
+	TestFalse(TEXT("the tile left as it is"), Http.State.Tile.IsSet());
 	TestEqual(TEXT("the choice"), Http.State.Choices.Num(), 1);
 	return true;
 }
