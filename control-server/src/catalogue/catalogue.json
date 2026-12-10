@@ -30,10 +30,10 @@
     { "value": "BlackGold", "name": "Black & Gold Mosaic", "label": "Wall tile, black glass mosaic with gold inlay", "swatch": "repeating-linear-gradient(45deg,#0c0c0d 0 6px,#d4a04c 6px 8px)" }
   ],
   "lighting": [
-    { "value": "Warm", "name": "Warm", "label": "Lighting, warm (~2700 K)", "swatch": "#f6c785" },
-    { "value": "Daylight", "name": "Daylight", "label": "Lighting, daylight (~5000 K)", "swatch": "#eef3f8" },
-    { "value": "Evening", "name": "Evening", "label": "Evening: cove, niches and mirror glow, downlights dimmed", "swatch": "#c98a4b" },
-    { "value": "Night", "name": "Night", "label": "Night light: low glow, every light dimmed", "swatch": "#3a2c22" }
+    { "value": "Warm", "name": "Warm", "label": "Lighting, warm (~2700 K)", "swatch": "#FFE5C5", "hex": "#FFE5C5" },
+    { "value": "Daylight", "name": "Daylight", "label": "Lighting, daylight (~5000 K)", "swatch": "#FFFCF8", "hex": "#FFFCF8" },
+    { "value": "Evening", "name": "Evening", "label": "Evening: cove, niches and mirror glow, downlights dimmed", "swatch": "#FFDDB8", "hex": "#FFDDB8" },
+    { "value": "Night", "name": "Night", "label": "Night light: low glow, every light dimmed", "swatch": "#FFCEA6", "hex": "#FFCEA6" }
   ],
   "tapfinish": [
     { "value": "Black", "name": "Matte Black", "label": "Matte Black", "code": "-BL", "swatch": "#1d1c1b" },
