@@ -63,7 +63,7 @@ How Inhabit works: [`../architecture/overview.md`](../architecture/overview.md).
   short-lived branch, reviewed and merged by the owner. Delete the branch after merge.
 - **Docs-only changes** (Markdown, `CLAUDE.md`, `docs/`) may be committed straight to `main`, unless a
   branch already changes the same files (then they go on that branch to avoid conflicts).
-- **Branch names:** `<type>/<short-kebab-summary>`, types `feat`, `fix`, `refactor`, `chore`, `docs`.
+- **Branch names:** `<type>/<short-kebab-summary>`, types `feat`, `fix`, `refactor`, `chore`, `docs`, `test`.
 - **Conventional Commits** for every commit and PR title: `<type>(<scope>): <imperative summary>`
   (≤ ~72 chars, no trailing period). Types: `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `perf`,
   `build`, `ci`. Scopes: `control-server`, `voice`, `intent`, `protocol`, `unreal`, `tablet`, `tools`,
@@ -74,6 +74,10 @@ How Inhabit works: [`../architecture/overview.md`](../architecture/overview.md).
 - **Write the *why*** in the body; the diff already shows the *what*.
 - **Stage files by name** after checking `git status`. Personal or draft documents in the working folder
   are never committed.
+- **Push only meaningful work, not every commit** (owner, 2026-12-10). Commit locally as you go; push when a piece
+  of work is done: a branch ready for review (the end of a phase), the fixes after a review, a finished docs
+  change. Bookkeeping (a PR number, "merged" in a plan's progress table) is not pushed on its own: it goes in with
+  the next real change, or into the branch before its one push.
 - **Pull/rebase before you push.** Never force-push a shared branch.
 - **Never commit:** `node_modules/`, build output (`dist/`), `.env` files, credentials, downloaded tools
   and models (`tools/bin/`, `tools/models/`), OS junk. Unreal assets go through Git LFS.
