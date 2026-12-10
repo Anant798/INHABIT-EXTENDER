@@ -18,7 +18,7 @@ production foundations** (a modular monolith, tests, logging, config) **without 
 | What messages do the phone, TV, Unreal and server exchange? | [`docs/architecture/command-protocol.md`](docs/architecture/command-protocol.md) |
 | How do I write and change code here? | [`docs/rules/engineering-rules.md`](docs/rules/engineering-rules.md) |
 | Where is the product going (many client sites)? | [`docs/architecture/deployment-proposal.md`](docs/architecture/deployment-proposal.md): direction only, don't build from it unless asked |
-| What's being worked on now? | [`docs/plans/2026-12-modular-refactor.md`](docs/plans/2026-12-modular-refactor.md) |
+| What's being worked on now? | [`docs/plans/2026-12-e2e-tests.md`](docs/plans/2026-12-e2e-tests.md) (whole-system tests); earlier: [`docs/plans/2026-12-modular-refactor.md`](docs/plans/2026-12-modular-refactor.md) |
 | Which doc is which? | [`docs/README.md`](docs/README.md) |
 
 ## Folders and commands
@@ -62,7 +62,7 @@ tools/stop-demo.ps1
 **Platform:** the room runs on Windows only. The control server and its tests must also run on Linux.
 
 **Stack:** Node + TypeScript, Express 5, `ws`, pino, JSON Schema + Ajv, Prisma (when a database exists),
-React + TypeScript + Vite for the pages. Don't add another library for something the stack covers.
+React + TypeScript + Vite for the pages, Playwright for end-to-end tests (`e2e/`). Don't add another library for something the stack covers.
 
 ## Hard rules
 

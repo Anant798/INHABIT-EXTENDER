@@ -100,7 +100,8 @@ How Inhabit works: [`../architecture/overview.md`](../architecture/overview.md).
 ## 3. Code style, tooling and stack
 
 - **The agreed stack** (`CLAUDE.md`, overview §9.1): Node + TypeScript, Express 5, `ws`, pino, JSON Schema
-  + Ajv, Prisma (when a database exists), React + TypeScript + Vite for the pages, `node:test` and Vitest.
+  + Ajv, Prisma (when a database exists), React + TypeScript + Vite for the pages, `node:test` and Vitest, Playwright for end-to-end tests (`e2e/`, plan
+  `../plans/2026-12-e2e-tests.md`).
   Don't add another library for something the stack already covers.
 - **Tooling is the source of truth, not taste:** formatter + linter + type checker, run the same way
   locally and in CI.

@@ -40,7 +40,8 @@ phone → server → Unreal has only ever been checked by hand, phase by phase. 
 - **Package smoke test:** `make-package.ps1`'s output installs and starts, the server answers, the room streams.
 - **Soak test:** 20 minutes with a viewer and steady changes; memory, fps and disconnects recorded.
 
-The tools are proposed in the plan for this work.
+Tools and phases: [`../plans/2026-12-e2e-tests.md`](../plans/2026-12-e2e-tests.md) (Playwright for the browser,
+`node:test` for the rest; approved by the owner 2026-12-10).
 
 ## 2. One room, more visitors
 
