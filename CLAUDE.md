@@ -69,8 +69,8 @@ React + TypeScript + Vite for the pages, Playwright for end-to-end tests (`e2e/`
 1. **Git:** code goes through a short branch (`feat/`, `fix/`, `refactor/`, `chore/`, `test/`) and a PR the owner
    reviews and merges. **Never merge a PR.** Docs-only changes may go straight to `main`. Conventional
    Commits (`feat(voice): ...`). Stage files by name; never commit personal or draft documents.
-   **Push only meaningful work:** commit as you go, push once a piece of work is done (a branch ready for
-   review, a finished docs change), never a lone bookkeeping commit such as a PR number in a plan.
+   **Nothing is pushed until the owner says so:** commit locally as you go; push or open a PR only when the
+   owner asks ("raise a PR", "push"), then one push per branch, never a lone bookkeeping commit.
 2. **Say what the work delivers before starting:** which features, folders or screens will exist at the
    end, and what won't change yet.
 3. **Decide technical, ask product.** Decide technical details within the stack yourself, record them in

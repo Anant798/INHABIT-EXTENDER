@@ -74,9 +74,9 @@ How Inhabit works: [`../architecture/overview.md`](../architecture/overview.md).
 - **Write the *why*** in the body; the diff already shows the *what*.
 - **Stage files by name** after checking `git status`. Personal or draft documents in the working folder
   are never committed.
-- **Push only meaningful work, not every commit** (owner, 2026-12-10). Commit locally as you go; push when a piece
-  of work is done: a branch ready for review (the end of a phase), the fixes after a review, a finished docs
-  change. Bookkeeping (a PR number, "merged" in a plan's progress table) is not pushed on its own: it goes in with
+- **Nothing is pushed until the owner says so** (owner, 2026-12-10). Commit locally as you go; when a piece of
+  work is done (a branch ready for review, the fixes after a review, a finished docs change), report it and wait.
+  Push or open a PR only when the owner asks, then one push per branch. Bookkeeping (a PR number, "merged" in a plan's progress table) is not pushed on its own: it goes in with
   the next real change, or into the branch before its one push.
 - **Pull/rebase before you push.** Never force-push a shared branch.
 - **Never commit:** `node_modules/`, build output (`dist/`), `.env` files, credentials, downloaded tools
