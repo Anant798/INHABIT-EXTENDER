@@ -16,6 +16,7 @@ export const CATEGORIES = [
   "tapfinish",
   "showerheadfinish",
   "commodefinish",
+  "commodelidfinish",
   "washbasinfinish",
   "screenfinish",
 ] as const satisfies readonly Category[];
@@ -34,6 +35,7 @@ export const NAMES: Record<Category, string> = {
   tapfinish: "tap finish",
   showerheadfinish: "shower finish",
   commodefinish: "commode colour",
+  commodelidfinish: "commode lid colour",
   washbasinfinish: "washbasin colour",
   screenfinish: "shower screen frame",
 };

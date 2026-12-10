@@ -18,10 +18,11 @@ export interface SetMessage {
     | "tapfinish"
     | "showerheadfinish"
     | "commodefinish"
+    | "commodelidfinish"
     | "washbasinfinish"
     | "screenfinish";
   /**
-   * The option's value in catalogue.json: a model letter (A-D), a look or a finish name.
+   * The option's value in catalogue.json: a model letter (A-E), a look or a finish name.
    */
   value: string;
 }

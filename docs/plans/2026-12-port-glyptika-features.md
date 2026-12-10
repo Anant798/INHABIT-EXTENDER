@@ -176,6 +176,12 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 | 2026-12-10 | Phase 5: the out-of-range rule is his: any number is accepted and kept to ±30, rounded to 0.1; a missing or non-number angle is refused (`bad_command`) | Same behaviour as his `parseAngle` |
 | 2026-12-10 | Phase 5: Unreal: `CommandBusShowerHead` (his `Pose()`, his pivots and rotation order) with the maths as a pure `CommandBusAimedHead()` under test; `FCommandBusActors` keeps where a move put each actor (his `Placed`), and the heads are aimed again after every `moves` | Today's client is split into files; the angle and a plan move must compose, as his did |
 | 2026-12-10 | Phase 5: the phone's sliders sit under the shower head's card through a new `extras` slot of `CatalogueCards`, so the catalogue doesn't import the fixtures feature; the 40 ms send delay and his labels are unchanged, his `ANGLE_SIGN` (+1) is dropped | Features import each other only through their front door, and one way |
+| 2026-12-10 | Phase 6: his `room_shell.blend` copied (main's was still his base); `add_commodes.py` and `thumb_commodes.py` ported with Ruff's style (his unused `WALL_X` dropped). The port run on main's old .blend gives his four meshes vertex for vertex, and the re-export gives his `plan.json` and his D / E models (only the exporter's version string differs) | Proof the port and the copied .blend agree |
+| 2026-12-10 | Phase 6: only the new files from the re-export are committed (`model-commode-D/E.glb`, `thumb-commode-D/E.png`, `plan.json`); the other 13 models came out identical apart from the exporter's version string (Blender 5.3 here, 5.2 his) and are left as they were | A version string is not a change |
+| 2026-12-10 | Phase 6: `commodelidfinish` is a new item everywhere an item is listed (catalogue and its schema, `set`, `choices`, the server's `CATEGORIES`, the level's tables); appended last in `catalogue.json`, after `commodefinish` in the item order, as his. His lighting hex colours, also in his `catalogue.json`, wait for phase 7 | Additive: old screens ignore an item they don't know; the C++ client switches Variant Sets by name, so it needs no change |
+| 2026-12-10 | Phase 6: voice as his: "lid", "lids", "seat", "cover" name the lid; D and E have his words; "5 / five / fifth" is E and 6 to 9 say "only has five options". A bare "black" now belongs to six items, so it still asks which | Same behaviour as his build |
+| 2026-12-10 | Phase 6: which models have a lid is his rule, the catalogue's `mount` text containing "lid" (`hasLid()` in `features/catalogue/fittings.ts`), on fittings that declare a lid item (`Fitting.lid`, the commode only). The card's note names the models from the catalogue ("commodes 4 and 5") instead of his fixed text; same words | Same behaviour; content stays in the catalogue |
+| 2026-12-10 | Phase 6: the 3D viewer always passes a lid finish (`ShowOptions.lid`, `ModelView.finish(name, lid)`), the base's finish when the model has no lid of its own, as his page did; `model3d.js` rebuilt with three 0.187 and esbuild in a scratch folder (the build from the old source gave today's file byte for byte; the new one is byte for byte his) | His code; generated files are regenerated |
 
 ## Phases and progress
 
@@ -186,8 +192,8 @@ None yet. The first five were answered on 2026-12-09 (see Decisions).
 | 2 | Voice input | `feat/voice-input` | Done (2026-12-09, PR #18) |
 | 3 | Water, tap, flush | `feat/water` | Done (2026-12-10, PR #19 merged) |
 | 4 | Link drop, 30 fps | `fix/stream-link-drop` | Done (2026-12-10, PR #20 merged) |
-| 5 | Shower angle | `feat/shower-angle` | Done (2026-12-10, PR #21) |
-| 6 | Commodes D and E | `feat/commodes-d-e` | Not started |
+| 5 | Shower angle | `feat/shower-angle` | Done (2026-12-10, PR #21 merged) |
+| 6 | Commodes D and E | `feat/commodes-d-e` | Done (2026-12-10, PR #22) |
 | 7 | Lighting schedule | `feat/lighting-schedule` | Not started |
 | 8 | Tile studio | `feat/tile-studio` | Not started |
 | 9 | Mockups card | `feat/mockups-card` | Not started |
@@ -244,7 +250,7 @@ on this PC; the log line it matches was checked in the signalling server's log),
 RTX 40 card, a real network cable pulled between the TV and the PC.
 Next: phase 5, `feat/shower-angle`.
 
-Phase 5 done (2026-12-10, `feat/shower-angle`, PR #21, not merged): message `angle` (`{"type":"angle","pitch","yaw"}`, each kept to ±30 and
+Phase 5 done (2026-12-10, `feat/shower-angle`, PR #21 merged): message `angle` (`{"type":"angle","pitch","yaw"}`, each kept to ±30 and
 rounded to 0.1, either alone; `schema/fixtures/angle.schema.json`, `fixtures/angle.ts`, in `state`, straight at
 end-session, not undone). Unreal: `CommandBusShowerHead` turns each head about its arm tip (his pivots), on top of any
 move (`FCommandBusActors::Place`/`PlacedPose`); the water follows because it copies the head's transform. Phone:
@@ -257,3 +263,21 @@ tilt (and +30° / -30° on B and C) the baked spray passes through the side glas
 swings the spray west, the right of someone under the head facing into the room but the **left** on the TV picture.
 **Not checked:** the sliders on a real phone (page tests only), the packaged game, the floor splash up close.
 Next: phase 6, `feat/commodes-d-e`.
+
+Phase 6 done (2026-12-10, `feat/commodes-d-e`, PR #22, not merged): commodes D (Studio Two-Piece) and E (Studio Wall-Hung Round), concept
+shapes with no SKU, each with a separate lid, and the new item `commodelidfinish` (White, Biscuit, Dune, Black).
+Blender: his `room_shell.blend`; `add_commodes.py`, `thumb_commodes.py` ported; `export_models.py` exports a lid as
+material `Lid`, `export_room.py` moves it with its commode; re-exported `plan.json` (= his), `model-commode-D/E.glb`
+(= his), `thumb-commode-D/E.png` (new renders, same look). Server: catalogue, schemas (`catalogue`, `set`, `choices`),
+`CATEGORIES`, his voice words and five-model numbering. Level: D and E in the `commode` set with their lids,
+`commodelidfinish` set; rebuilt (`INHABIT_BUILD_OK meshes=130 water=462 lights=23`, all of `Content/` rewritten as
+every rebuild does). Pages: lid colours under the commode card ("Lid colour (commodes 4 and 5: ...)") and in the 3D
+viewer for D and E; `model3d.js` rebuilt (= his). Docs: `command-protocol.md`, `overview.md`, `blender/README.md`,
+`unreal/README.md`. Tests: 247 server (was 246), 102 page (was 100), 71 Python (was 70), C++ untouched (19, not
+rerun: no C++ change). **Checked live** (room run windowed, driven over the WebSocket and `POST /voice` text,
+screenshots): D white with a black lid; E black with a biscuit lid; E's lid moves with it on a 300 mm plan move; A
+ignores the lid colour; "commode 4", "make the seat white" and "commode 6" ("only has five options") by voice;
+end-session clears it all. The lid colour in the real `model3d.js` (headless Edge, software WebGL): D and E show a
+lid apart from the base, repainted live, A one colour. **Not checked:** the lid row on a real phone (page tests and a
+desktop browser only), real speech of the new words, the packaged game.
+Next: phase 7, `feat/lighting-schedule`.

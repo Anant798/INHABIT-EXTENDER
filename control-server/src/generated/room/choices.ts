@@ -13,6 +13,7 @@ export interface Choices {
   tapfinish?: string;
   showerheadfinish?: string;
   commodefinish?: string;
+  commodelidfinish?: string;
   washbasinfinish?: string;
   screenfinish?: string;
 }

@@ -14,12 +14,13 @@
     "tapfinish": { "$ref": "#/$defs/options" },
     "showerheadfinish": { "$ref": "#/$defs/options" },
     "commodefinish": { "$ref": "#/$defs/options" },
+    "commodelidfinish": { "$ref": "#/$defs/options", "description": "The separate lid and seat of the commodes that have one (D, E), coloured apart from their base." },
     "washbasinfinish": { "$ref": "#/$defs/options" },
     "screenfinish": { "$ref": "#/$defs/options" }
   },
   "required": [
     "tap", "commode", "washbasin", "showerhead", "walltile", "lighting",
-    "tapfinish", "showerheadfinish", "commodefinish", "washbasinfinish", "screenfinish"
+    "tapfinish", "showerheadfinish", "commodefinish", "commodelidfinish", "washbasinfinish", "screenfinish"
   ],
   "additionalProperties": false,
   "$defs": {

@@ -5,8 +5,9 @@
 export interface ModelView {
   /** Settles when the model has loaded (or failed to). */
   ready: Promise<unknown>;
-  /** Paints the model in another finish (a finish category's value, e.g. "Brass"). */
-  finish(name: string): void;
+  /** Paints the model in another finish (a finish category's value, e.g. "Brass"), and its separate lid, if it has
+   *  one, in `lid` (default: the same finish). */
+  finish(name: string, lid?: string): void;
   /** Turns it by `deg` (the arrow keys). */
   turn(deg: number): void;
   /** Takes it off screen and frees the GPU's memory. */
@@ -20,6 +21,8 @@ export interface ShowOptions {
   front: number;
   /** Seen from below (the shower head hangs above the visitor). */
   below: boolean;
+  /** The finish of a separate lid (commodes D and E); a model without one ignores it. */
+  lid: string;
 }
 
 export interface InhabitModelScript {

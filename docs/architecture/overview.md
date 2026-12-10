@@ -94,7 +94,7 @@ The server keeps one room for everyone:
 }
 ```
 
-- **Choices** are flat: one value per category. Models are letters (`A`–`D`), looks are names (`Grey`,
+- **Choices** are flat: one value per category. Models are letters (`A`–`E`), looks are names (`Grey`,
   `Evening`), and **each piece's finish is its own category** (`tapfinish`, `commodefinish`, ...). An item
   not yet chosen shows its first catalogue option.
 - **Catalogue:** `control-server/src/catalogue/catalogue.json` defines every category, option, name, model

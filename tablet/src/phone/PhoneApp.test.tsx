@@ -103,7 +103,7 @@ describe("phone page", () => {
       "View",
       "Tap3 models · tap one to see it in 3D",
       "Washbasin2 models · tap one to see it in 3D",
-      "Commode2 models · tap one to see it in 3D",
+      "Commode3 models · tap one to see it in 3D",
       "Shower head2 models · tap one to see it in 3D",
       "Wall tiles",
       "Lighting",
@@ -184,7 +184,8 @@ describe("phone page", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Polished Chrome" }));
     expect(sent().slice(-1)).toEqual([{ type: "set", category: "tapfinish", value: "Chrome" }]);
     expect(dialog.getByRole("button", { name: "Polished Chrome" }).className).toBe("chip selected");
-    await vi.waitFor(() => expect(model.shown[0].view.finish).toHaveBeenCalledWith("Chrome"));
+    await vi.waitFor(() => expect(model.shown[0].view.finish).toHaveBeenCalledWith("Chrome", "Chrome"));
+    expect($("#viewerLid")).toBeNull(); // a tap has no lid
     // Another screen picks a finish (here the one the room had before: no change in the room's state): it shows.
     receive({ type: "set", category: "tapfinish", value: "Brass" });
     expect(dialog.getByRole("button", { name: "Vibrant Brass" }).className).toBe("chip selected");
@@ -194,6 +195,38 @@ describe("phone page", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog", { name: /Tap 3/ })).toBeNull();
     expect(model.shown[0].view.dispose).toHaveBeenCalled();
+  });
+
+  it("a commode with a separate lid: its colours on the card and in 3D, sent as commodelidfinish", async () => {
+    const { socket, receive, sent, model, $ } = await renderPhone();
+    act(() => socket().open());
+    receive(STATE);
+    // On the card, under the commode's finishes: which models it is for, and the lid's colours.
+    expect($(".lidNote").textContent).toBe("Lid colour (commode 3: the base takes the colour above)");
+    fireEvent.click(screen.getByRole("button", { name: "Black" }));
+    expect(sent().slice(-1)).toEqual([{ type: "set", category: "commodelidfinish", value: "Black" }]);
+    receive({ type: "set", category: "commodelidfinish", value: "Black" });
+
+    fireEvent.click(screen.getByRole("button", { name: /^Commode 3 / }));
+    const dialog = within(screen.getByRole("dialog", { name: /Commode 3/ }));
+    await vi.waitFor(() => expect(model.shown).toHaveLength(1));
+    expect(model.shown[0].opts).toMatchObject({ ceramic: true, lid: "Black" });
+    const lid = within($("#viewerLid"));
+    expect($("#viewerLid .lab").textContent).toBe("Lid colour (the base takes the finish above)");
+    expect(lid.getByRole("button", { name: "Black" }).className).toBe("chip selected");
+    fireEvent.click(lid.getByRole("button", { name: "White" }));
+    expect(sent().slice(-1)).toEqual([{ type: "set", category: "commodelidfinish", value: "White" }]);
+    await vi.waitFor(() => expect(model.shown[0].view.finish).toHaveBeenLastCalledWith("Chrome", "White"));
+    // The base's finish leaves the lid as it is.
+    fireEvent.click(dialog.getByRole("button", { name: "Vibrant Brass" }));
+    await vi.waitFor(() => expect(model.shown[0].view.finish).toHaveBeenLastCalledWith("Brass", "White"));
+    fireEvent.click(dialog.getByRole("button", { name: "Close" }));
+
+    // A commode without a lid of its own: no lid row, the finish on the whole model.
+    fireEvent.click(screen.getByRole("button", { name: /^Commode 1 / }));
+    await vi.waitFor(() => expect(model.shown).toHaveLength(2));
+    expect($("#viewerLid")).toBeNull();
+    expect(model.shown[1].opts).toMatchObject({ lid: model.shown[1].finish });
   });
 
   it("Put this in the room sends the fitting", async () => {

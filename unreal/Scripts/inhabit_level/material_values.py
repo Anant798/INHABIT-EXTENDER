@@ -17,6 +17,7 @@ FINISHES = {
     "showerheadfinish": "Metal",
     "screenfinish": "Metal",
     "commodefinish": "Ceramic",
+    "commodelidfinish": "Ceramic",  # the lid of commodes D and E, chosen apart from their base
     "washbasinfinish": "Ceramic",
 }
 FINISH_VALUES = {"Metal": ["Black", "Chrome", "Brass", "Bronze"], "Ceramic": ["White", "Biscuit", "Dune", "Black"]}

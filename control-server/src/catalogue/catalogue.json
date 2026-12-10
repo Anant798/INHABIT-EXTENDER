@@ -8,7 +8,9 @@
   "commode": [
     { "value": "A", "name": "Veil Compact", "brand": "Kohler", "collection": "Veil", "model": "K-6299", "label": "Wall-hung compact elongated toilet", "mount": "Wall-hung", "image": "/assets/thumb-commode-A.png" },
     { "value": "B", "name": "Veil One-Piece", "brand": "Kohler", "collection": "Veil", "model": "K-1381", "label": "One-piece elongated toilet, skirted trapway, dual flush", "mount": "Floor-standing", "image": "/assets/thumb-commode-B.png" },
-    { "value": "C", "name": "Brazn Rimless", "brand": "Kohler", "collection": "Brazn", "model": "K-21748", "label": "Wall-hung round-front toilet, dual flush", "mount": "Wall-hung", "image": "/assets/thumb-commode-C.png" }
+    { "value": "C", "name": "Brazn Rimless", "brand": "Kohler", "collection": "Brazn", "model": "K-21748", "label": "Wall-hung round-front toilet, dual flush", "mount": "Wall-hung", "image": "/assets/thumb-commode-C.png" },
+    { "value": "D", "name": "Studio Two-Piece", "brand": "Inhabit", "collection": "Studio", "model": "Concept D", "label": "Two-piece elongated toilet, square tank, separate lid", "mount": "Floor-standing, lid and base coloured apart", "image": "/assets/thumb-commode-D.png" },
+    { "value": "E", "name": "Studio Wall-Hung Round", "brand": "Inhabit", "collection": "Studio", "model": "Concept E", "label": "Compact round-front wall-hung toilet, separate lid", "mount": "Wall-hung, lid and base coloured apart", "image": "/assets/thumb-commode-E.png" }
   ],
   "washbasin": [
     { "value": "A", "name": "Veil Oval Vessel", "brand": "Kohler", "collection": "Veil", "model": "K-20704", "label": "21 in oval vessel basin", "mount": "Vessel, above counter", "image": "/assets/thumb-washbasin-A.png" },
@@ -58,6 +60,12 @@
     { "value": "Black", "name": "Black", "label": "Black Black", "code": "-7", "swatch": "#1d1c1b" }
   ],
   "washbasinfinish": [
+    { "value": "White", "name": "White", "label": "White", "code": "-0", "swatch": "#f8f7f3" },
+    { "value": "Biscuit", "name": "Biscuit", "label": "Biscuit", "code": "-96", "swatch": "#e9dcc4" },
+    { "value": "Dune", "name": "Dune", "label": "Dune", "code": "-NY", "swatch": "#c9b89c" },
+    { "value": "Black", "name": "Black", "label": "Black Black", "code": "-7", "swatch": "#1d1c1b" }
+  ],
+  "commodelidfinish": [
     { "value": "White", "name": "White", "label": "White", "code": "-0", "swatch": "#f8f7f3" },
     { "value": "Biscuit", "name": "Biscuit", "label": "Biscuit", "code": "-96", "swatch": "#e9dcc4" },
     { "value": "Dune", "name": "Dune", "label": "Dune", "code": "-NY", "swatch": "#c9b89c" },

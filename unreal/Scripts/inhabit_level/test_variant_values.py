@@ -32,6 +32,16 @@ class CatalogueTest(unittest.TestCase):
         self.assertEqual(set(FINISH_MESHES), set(FINISHES))
 
 
+class CommodeLidTest(unittest.TestCase):
+    def test_every_lid_shows_with_its_commode_and_takes_the_lid_finish_not_the_base_one(self):
+        lids = [m for meshes in MODELS["commode"].values() for m in meshes if m.endswith("_Lid")]
+        self.assertEqual(lids, ["SM_Commode_D_Lid", "SM_Commode_E_Lid"])
+        self.assertEqual(FINISH_MESHES["commodelidfinish"], lids)
+        self.assertFalse(set(lids) & set(FINISH_MESHES["commodefinish"]))
+        for v in "DE":
+            self.assertIn(f"SM_Commode_{v}", FINISH_MESHES["commodefinish"])
+
+
 class WallsTest(unittest.TestCase):
     def test_twelve_wall_pieces_four_walls_three_each(self):
         self.assertEqual(len(WALL_PIECES), 12)

@@ -269,9 +269,13 @@ test("third model: option C by letter, by name, and changing steps through all t
   assert.deepEqual(handle("change the commode", none, { commode: "C" }).action, {
     type: "set",
     category: "commode",
+    value: "D",
+  });
+  assert.deepEqual(handle("change the commode", none, { commode: "E" }).action, {
+    type: "set",
+    category: "commode",
     value: "A",
   });
-  assert.match(handle("commode d", none, {}).reply, /only has three options/);
   assert.deepEqual(handle("change the tap", none, { tap: "D" }).action, { type: "set", category: "tap", value: "A" });
   assert.equal(
     handle("vox basin", none, {}).reply,
@@ -332,5 +336,23 @@ test("numbered models: 'tap 2', 'commode three', 'basin number 3' work as the re
   assert.deepEqual(set("change the tap to vive"), { type: "set", category: "tap", value: "C" }); // "to" isn't "2"
   assert.equal(handle("tap 2", none, {}).reply, "Done. The tap is now tap 2, the Purist Wall-Mount Tap.");
   assert.equal(handle("tap 5", none, {}).reply, "The tap only has four options.");
-  assert.equal(handle("commode 4", none, {}).reply, "The commode only has three options.");
+  assert.equal(handle("tap 6", none, {}).reply, "The tap only has four options.");
+  assert.equal(handle("commode 4", none, {}).reply, "Done. The commode is now commode 4, the Studio Two-Piece.");
+  assert.equal(handle("commode 6", none, {}).reply, "The commode only has five options.");
+});
+
+test("commodes D and E: by name, and the lid has a colour of its own", () => {
+  assert.deepEqual(handle("the two piece toilet", none, {}).action, { type: "set", category: "commode", value: "D" });
+  assert.deepEqual(handle("commode 5", none, {}).action, { type: "set", category: "commode", value: "E" });
+  assert.deepEqual(handle("black lid", none, {}).action, { type: "set", category: "commodelidfinish", value: "Black" });
+  assert.deepEqual(handle("make the seat biscuit", none, {}).action, {
+    type: "set",
+    category: "commodelidfinish",
+    value: "Biscuit",
+  });
+  assert.deepEqual(handle("black commode", none, {}).action, {
+    type: "set",
+    category: "commodefinish",
+    value: "Black",
+  });
 });

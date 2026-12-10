@@ -6,6 +6,12 @@
  * @minItems 1
  */
 export type CatalogueOptions = [CatalogueOption, ...CatalogueOption[]];
+/**
+ * An item's options, in the order the phone shows them; the first is the scene's default.
+ *
+ * @minItems 1
+ */
+export type CatalogueOptions1 = [CatalogueOption, ...CatalogueOption[]];
 
 /**
  * The product catalogue: control-server/src/catalogue/catalogue.json, served as is by GET /catalogue. Every item the visitor can change, with its options; the first option of each item is what the scene starts with. Option values must also be unique within an item (checked in code: JSON Schema can't say it).
@@ -20,6 +26,7 @@ export interface Catalogue {
   tapfinish: CatalogueOptions;
   showerheadfinish: CatalogueOptions;
   commodefinish: CatalogueOptions;
+  commodelidfinish: CatalogueOptions1;
   washbasinfinish: CatalogueOptions;
   screenfinish: CatalogueOptions;
 }

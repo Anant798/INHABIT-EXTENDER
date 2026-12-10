@@ -40,6 +40,8 @@ Option A is visible, option B hidden; Unreal's Variant Sets switch them.
 | `SM_ShowerArm_B` | Same arm, for showerhead B (client: B hung too high) | North wall, flange at 1.88 m, heads ~1.75 m |
 | `SM_Washbasin_C` | Vox K-2660-1 23 in rectangular vessel | Counter, under the wall tap |
 | `SM_Commode_C` | Brazn K-21748 wall-hung round-front, rimless | West wall, Kohler's own mounting height |
+| `SM_Commode_D`, `SM_Commode_D_Lid` | Concept (not a Kohler SKU), made by `add_commodes.py`: two-piece, floor-standing, square tank. Base and lid are separate objects so each takes its own colour | Floor, back to the ledge face |
+| `SM_Commode_E`, `SM_Commode_E_Lid` | Concept, `add_commodes.py`: compact round-front wall-hung, separate lid | West wall, rim 440 mm |
 | `SM_Showerhead_C`, `SM_ShowerArm_C` | Contemporary 10" rainhead K-13689-G on K-10124 wall rainhead arm | North wall, flange at 2.25 m, head ~1.95 m |
 | `SM_Vanity_Counter` | Stone top, 1000 x 550 mm, top 720 mm (not Kohler) | East wall |
 
@@ -120,3 +122,17 @@ for K-14404-4A. All the others need no rotation. Then set the pivot as below.
 - [x] Shower screen: the glass panel has a slim matte black frame (`SM_Shower_Channel_*`, `SM_Shower_Frame_*`) and a ceiling support rod (`SM_Shower_Post`); they follow the shower finish in Unreal. Glass is faintly green-tinted
 - [x] Door on the south wall: 800 x 2100 mm walnut flush door, walnut frame and architrave, matte black lever (`SM_Door_*`), hidden from the Blender still camera like the wall
 - [ ] Vanity drawer split and handles; shower mixer valve and drain
+
+## The concept commodes D and E
+
+`add_commodes.py` lofts commodes D and E from rounded cross-sections into `room/room_shell.blend` (it saves the .blend;
+running it again replaces them with the same shapes). `thumb_commodes.py` renders their catalogue pictures
+(`../tablet/assets/thumb-commode-D.png`, `-E.png`, Cycles, the .blend not saved). Each lid is its own object
+(`SM_Commode_<X>_Lid`): `export_room.py` puts it in the commode's footprint and moves it with it, `export_models.py`
+exports it as a material named `Lid` so the phone's 3D viewer colours it apart, and Unreal's `commodelidfinish` set
+colours it in the room.
+
+```powershell
+blender -b room\room_shell.blend --python add_commodes.py
+blender -b room\room_shell.blend --python thumb_commodes.py -- D E
+```
