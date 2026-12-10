@@ -20,6 +20,7 @@ const STATE: ServerMessage = {
   water: false,
   tap: false,
   angle: { pitch: 0, yaw: 0 },
+  tile: { type: "tile", on: false, image: "/tile-image" },
 };
 
 function renderTv(startCamera?: StartCamera, waterSounds?: MakeWaterSounds) {

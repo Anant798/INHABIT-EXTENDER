@@ -86,6 +86,7 @@ describe("ShowerAngle", () => {
       water: false,
       tap: false,
       angle: { pitch: 0, yaw: 7 },
+      tile: { type: "tile", on: false, image: "/tile-image" },
     });
     expect([(tilt as HTMLInputElement).value, (swivel as HTMLInputElement).value]).toEqual(["0", "7"]);
     expect(sent()).toEqual([]); // only shown, not sent back

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "snapshot/state.schema.json",
   "title": "StateMessage",
-  "description": "From the server, to one client, once, right after it connects: everything it needs to show the room as it is now. Apply all of it. Put together from the room's choices, the view's camera and mode, the layout's plan moves, room size and 3D moves, whether head tracking is on, whether the shower and the basin tap are running, and the shower head's angle.",
+  "description": "From the server, to one client, once, right after it connects: everything it needs to show the room as it is now. Apply all of it. Put together from the room's choices, the view's camera and mode, the layout's plan moves, room size and 3D moves, whether head tracking is on, whether the shower and the basin tap are running, the shower head's angle, and the custom wall tile.",
   "type": "object",
   "properties": {
     "type": { "const": "state" },
@@ -18,15 +18,30 @@
       "required": ["yaw", "pitch"],
       "additionalProperties": false
     },
-    "view": { "enum": ["3d", "plan"], "description": "What the TV page shows, as the view message's mode." },
+    "view": {
+      "enum": ["3d", "plan"],
+      "description": "What the TV page shows, as the view message's mode."
+    },
     "layout": { "$ref": "../layout/layout.schema.json#/$defs/layout" },
     "room": {
-      "anyOf": [{ "type": "null" }, { "$ref": "../layout/room.schema.json#/$defs/room" }],
+      "anyOf": [
+        { "type": "null" },
+        { "$ref": "../layout/room.schema.json#/$defs/room" }
+      ],
       "description": "The uploaded room's size, or null for the room as built."
     },
-    "headtrack": { "type": "boolean", "description": "Whether head tracking is on." },
-    "water": { "type": "boolean", "description": "Whether the shower is running, as the water message's on." },
-    "tap": { "type": "boolean", "description": "Whether the basin tap is running, as the tap message's on." },
+    "headtrack": {
+      "type": "boolean",
+      "description": "Whether head tracking is on."
+    },
+    "water": {
+      "type": "boolean",
+      "description": "Whether the shower is running, as the water message's on."
+    },
+    "tap": {
+      "type": "boolean",
+      "description": "Whether the basin tap is running, as the tap message's on."
+    },
     "angle": {
       "title": "StateAngle",
       "description": "The shower head's angle, as the last angle message sent it (0, 0: straight).",
@@ -38,12 +53,28 @@
       "required": ["pitch", "yaw"],
       "additionalProperties": false
     },
+    "tile": {
+      "$ref": "../tile/tile.schema.json",
+      "description": "The custom wall tile, as the last tile message sent it (on false: the catalogue tile)."
+    },
     "moves": {
       "type": "array",
       "items": { "$ref": "../layout/moves.schema.json#/$defs/move" },
       "description": "Only when something is moved or the room is resized: where every object stands in the 3D room, as the moves message."
     }
   },
-  "required": ["type", "state", "camera", "view", "layout", "room", "headtrack", "water", "tap", "angle"],
+  "required": [
+    "type",
+    "state",
+    "camera",
+    "view",
+    "layout",
+    "room",
+    "headtrack",
+    "water",
+    "tap",
+    "angle",
+    "tile"
+  ],
   "additionalProperties": false
 }

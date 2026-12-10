@@ -21,6 +21,7 @@ test("snapshot: each screen that connects gets the state as it is then, first", 
         layout: () => ({ layout: {}, room: null }),
         headtrack: () => ({ headtrack: false }),
         fixtures: () => ({ water: false, tap: false, angle: { pitch: 0, yaw: 0 } }),
+        tile: () => ({ tile: { type: "tile", on: false, image: "/tile-image" } }),
       }),
       hub,
     ),
@@ -49,6 +50,7 @@ test("snapshot: each screen that connects gets the state as it is then, first", 
     water: false,
     tap: false,
     angle: { pitch: 0, yaw: 0 },
+    tile: { type: "tile", on: false, image: "/tile-image" },
   });
   assert.deepEqual(await connect(), expected("A"));
   tap = "B";

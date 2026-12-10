@@ -24,6 +24,7 @@ import { RoomSession, roomController, roomRouter, type RoomEvents } from "./room
 import { NOT_BUILT, PagesService, pagesController, pagesRouter } from "./pages";
 import { SnapshotService, snapshotController, snapshotRoutes } from "./snapshot";
 import { StreamUpstream, streamController, streamRoutes } from "./stream";
+import { TileSession, tileController, tileRouter } from "./tile";
 import { ViewSession, viewController, viewRoutes } from "./view";
 import { VoiceService, speech, voiceController, voiceRouter } from "./voice";
 
@@ -77,6 +78,9 @@ export function createServer(options: ServerOptions = {}): http.Server {
   headtrackRoutes(headtrack, hub);
   const fixtures = fixturesController(new FixturesSession(), hub);
   fixturesRoutes(fixtures, hub);
+  // The custom wall tile: its picture (POST and GET /tile-image) and the tile message.
+  const tile = tileController(new TileSession(), hub);
+  app.use(tileRouter(tile, hub, componentLogger("tile")));
   const floorplanLog = componentLogger("floorplan");
   const floorplan = floorplanController(
     new FloorplanService(planReader(config.python, config.toolsDir), os.tmpdir(), randomUUID),
@@ -84,14 +88,16 @@ export function createServer(options: ServerOptions = {}): http.Server {
   app.use(floorplanRouter(floorplan, floorplanLog));
 
   // Listeners run in this order, and so do their messages: on end-session voice forgets its questions (it sends
-  // nothing), then headtrack, the shower head's angle, water and tap, camera and view, then layout, room and moves;
-  // session-ended comes last (room/).
+  // nothing), then headtrack, the shower head's angle, water and tap, the custom tile, camera and view, then layout,
+  // room and moves; session-ended comes last (room/). A catalogue wall tile chosen or undone clears the custom tile.
   roomEvents.on("session-ended", voice.onSessionEnded);
   roomEvents.on("session-ended", headtrack.onSessionEnded);
   roomEvents.on("session-ended", fixtures.onSessionEnded);
+  roomEvents.on("session-ended", tile.onSessionEnded);
   roomEvents.on("session-ended", view.onSessionEnded);
   roomEvents.on("session-ended", layout.onSessionEnded);
   roomEvents.on("changed", layout.onChanged);
+  roomEvents.on("changed", tile.onChanged);
 
   // A screen that connects gets the whole state once, from each feature's part.
   const snapshot = new SnapshotService({
@@ -100,6 +106,7 @@ export function createServer(options: ServerOptions = {}): http.Server {
     layout: layout.state,
     headtrack: headtrack.state,
     fixtures: fixtures.state,
+    tile: tile.state,
   });
   snapshotRoutes(snapshotController(snapshot, hub), hub);
 

@@ -13,11 +13,12 @@ export function Dot({ background }: { background: string | undefined }) {
   return <span className="dot" style={{ background }} />;
 }
 
-/** Whether `value` is the one in the room; undefined until the server's state has arrived (nothing ticked yet). */
+/** Whether `value` is the one in the room; undefined until the server's state has arrived (nothing ticked yet). While
+ *  the Tile studio's own tile is on the walls, no catalogue wall tile is. */
 function useSelected(catalogue: Catalogue) {
-  const { synced, choices } = useRoom();
+  const { synced, choices, tile } = useRoom();
   return (category: keyof Catalogue, value: string) =>
-    synced ? chosen(catalogue, choices, category) === value : undefined;
+    synced ? !(category === "walltile" && tile.on) && chosen(catalogue, choices, category) === value : undefined;
 }
 
 /** A row of chips; `sub` gives a chip a second, smaller line (the lighting moods' colour and brightness). */
@@ -98,7 +99,8 @@ function LightingChips({ catalogue, schedule }: { catalogue: Catalogue; schedule
 }
 
 /** Every card; `onOpen` shows a fitting in 3D (the row has already put it in the room); `extras` go at the end of a
- *  fitting's card (the shower head's angle); `lighting` is the lighting schedule, null until (or unless) it's in. */
+ *  fitting's or a chip card (the shower head's angle, the Tile studio); `lighting` is the lighting schedule, null
+ *  until (or unless) it's in. */
 export function CatalogueCards({
   catalogue,
   onOpen,
@@ -107,7 +109,7 @@ export function CatalogueCards({
 }: {
   catalogue: Catalogue;
   onOpen: (fitting: Fitting, option: CatalogueOption) => void;
-  extras?: Partial<Record<Fitting["key"], ReactNode>>;
+  extras?: Partial<Record<keyof Catalogue, ReactNode>>;
   lighting?: LightingSchedule | null;
 }) {
   const connection = useConnection();
@@ -156,6 +158,7 @@ export function CatalogueCards({
           ) : (
             <ChipRow catalogue={catalogue} category={c.key} />
           )}
+          {extras[c.key]}
         </Card>
       ))}
     </>

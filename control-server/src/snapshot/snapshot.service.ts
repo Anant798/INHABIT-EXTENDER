@@ -1,7 +1,7 @@
 // The state message a screen gets once, when it connects: one message put together from each feature's part
-// (the room's choices, the view, the layout, head tracking, the running water and the shower head's angle), in the
-// order it always had. The parts are passed in as functions (app.ts gives each feature's state()), so this folder
-// needs none of those features.
+// (the room's choices, the view, the layout, head tracking, the running water, the shower head's angle and the custom
+// wall tile), in the order it always had. The parts are passed in as functions (app.ts gives each feature's state()),
+// so this folder needs none of those features.
 import type { StateMessage } from "../generated/snapshot/state";
 
 type Parts = Omit<StateMessage, "type">;
@@ -12,6 +12,7 @@ export interface SnapshotSources {
   layout(): Pick<Parts, "layout" | "room" | "moves">;
   headtrack(): Pick<Parts, "headtrack">;
   fixtures(): Pick<Parts, "water" | "tap" | "angle">;
+  tile(): Pick<Parts, "tile">;
 }
 
 export class SnapshotService {
@@ -30,6 +31,7 @@ export class SnapshotService {
       room: plan.room,
       headtrack: this.sources.headtrack().headtrack,
       ...this.sources.fixtures(),
+      ...this.sources.tile(),
       ...(plan.moves ? { moves: plan.moves } : {}),
     };
   }

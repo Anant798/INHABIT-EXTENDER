@@ -16,7 +16,7 @@ Related: [`command-protocol.md`](command-protocol.md) (every message, the contra
 
 A digital bathroom showroom. A photorealistic bathroom is rendered live in Unreal Engine 5. A visitor
 changes the taps, commode, washbasin, shower head, wall tiles, lighting and every finish **by voice or
-from a phone**, looks around, sees a 2D floor plan, moves fittings, and can rebuild the room from an
+from a phone** (or puts a picture of their own tile on the walls), looks around, sees a 2D floor plan, moves fittings, and can rebuild the room from an
 uploaded floor plan. Products are real Kohler models from a data catalogue.
 
 ## 2. How it runs today (the demo)
@@ -71,10 +71,10 @@ One Windows PC with an NVIDIA RTX card runs everything:
 
 | Folder | What it is | Main files |
 |---|---|---|
-| `control-server/` | The hub: state, undo, catalogue, voice, plan moves, uploads, stream pass-through. Express 5 + `ws` on one port, a modular monolith (§9.2) | `src/app.ts` (builds the server), `src/core/` (config, logger, errors, HTTP helpers, request ids and request logging, security headers, Ajv validation, WebSocket hub, event bus), feature folders `src/catalogue/` (with `catalogue.json`), `src/health/`, `src/room/` (choices, undo, pairing, end-session), `src/view/` (camera, 2D/3D view), `src/layout/` (plan moves, room size, 3D moves) `src/voice/` (`POST /voice`, dialogue memory; `speech/`: ffmpeg, Whisper, Piper; `intent/`: the voice rules), `src/headtrack/` (the head tracker process, camera frames, head positions), `src/fixtures/` (the shower, the basin tap and the flush, the shower head's angle), `src/floorplan/` (`POST /floorplan`, the plan reader), `src/snapshot/` (the `state` message a screen gets on connect), `src/pages/` (`/`, `/tv` from `tablet/dist`, `/app/*`, `/assets/*`; the TV page's Content-Security-Policy) and `src/stream/` (`/stream/*`, `/stream-ws`); `src/integration/` tests the whole server over the wire |
-| `schema/` | The message contract: JSON Schemas, one file per message, one folder per feature; TS types generated into `control-server/src/generated/` | `README.md`, `catalogue/`, `health/`, `room/`, `view/`, `layout/`, `voice/`, `headtrack/`, `fixtures/`, `floorplan/`, `snapshot/`, `common/` |
-| `tablet/` | The two web pages, served by the control server | `index.html` (phone) and `tv.html` (TV), with `src/` (React + TypeScript, built by Vite into `dist/`; `src/core/` connection, room state, API; `src/features/` catalogue, viewer3d, voice, look, plan, upload, intro, session, status, stream, headtrack, fixtures, screen; `src/phone/` and `src/tv/` the pages), `assets/plan-core.js` (2D plan maths, no DOM; also runs inside the server), `assets/plan.js` (2D plan drawing and dragging, on top of the core), `assets/model3d.js` (3D viewer, generated from `tools/viewer3d/`) |
-| `unreal/` | UE 5.7 project | `Source/CommandBusClient/` (C++ client: `CommandBusConnection` the WebSocket, `CommandBusMessages` structs mirroring `schema/`, `CommandBusVariants`, `CommandBusMoves`, `CommandBusWater` (the baked running water), `CommandBusShowerHead` (the head's angle), `CommandBusView` applying them, `CommandBusActors` the level's actors by name and where they were placed; `Tests/` automation tests), `Scripts/build_level.py` (builds the level, steps in `Scripts/inhabit_level/`; `Content/` is never edited by hand) |
+| `control-server/` | The hub: state, undo, catalogue, voice, plan moves, uploads, stream pass-through. Express 5 + `ws` on one port, a modular monolith (§9.2) | `src/app.ts` (builds the server), `src/core/` (config, logger, errors, HTTP helpers, request ids and request logging, security headers, Ajv validation, WebSocket hub, event bus), feature folders `src/catalogue/` (with `catalogue.json`), `src/health/`, `src/room/` (choices, undo, pairing, end-session), `src/view/` (camera, 2D/3D view), `src/layout/` (plan moves, room size, 3D moves) `src/voice/` (`POST /voice`, dialogue memory; `speech/`: ffmpeg, Whisper, Piper; `intent/`: the voice rules), `src/headtrack/` (the head tracker process, camera frames, head positions), `src/fixtures/` (the shower, the basin tap and the flush, the shower head's angle), `src/tile/` (the Tile studio's custom wall tile: `POST`/`GET /tile-image`, the picture in memory only), `src/floorplan/` (`POST /floorplan`, the plan reader), `src/snapshot/` (the `state` message a screen gets on connect), `src/pages/` (`/`, `/tv` from `tablet/dist`, `/app/*`, `/assets/*`; the TV page's Content-Security-Policy) and `src/stream/` (`/stream/*`, `/stream-ws`); `src/integration/` tests the whole server over the wire |
+| `schema/` | The message contract: JSON Schemas, one file per message, one folder per feature; TS types generated into `control-server/src/generated/` | `README.md`, `catalogue/`, `health/`, `room/`, `view/`, `layout/`, `voice/`, `headtrack/`, `fixtures/`, `tile/`, `floorplan/`, `snapshot/`, `common/` |
+| `tablet/` | The two web pages, served by the control server | `index.html` (phone) and `tv.html` (TV), with `src/` (React + TypeScript, built by Vite into `dist/`; `src/core/` connection, room state, API; `src/features/` catalogue, viewer3d, voice, look, plan, upload, intro, session, status, stream, headtrack, fixtures, tile, screen; `src/phone/` and `src/tv/` the pages), `assets/plan-core.js` (2D plan maths, no DOM; also runs inside the server), `assets/plan.js` (2D plan drawing and dragging, on top of the core), `assets/model3d.js` (3D viewer, generated from `tools/viewer3d/`) |
+| `unreal/` | UE 5.7 project | `Source/CommandBusClient/` (C++ client: `CommandBusConnection` the WebSocket, `CommandBusMessages` structs mirroring `schema/`, `CommandBusVariants`, `CommandBusMoves`, `CommandBusWater` (the baked running water), `CommandBusShowerHead` (the head's angle), `CommandBusWallTile` (the custom wall tile, its picture fetched from the server), `CommandBusView` applying them, `CommandBusActors` the level's actors by name and where they were placed; `Tests/` automation tests), `Scripts/build_level.py` (builds the level, steps in `Scripts/inhabit_level/`; `Content/` is never edited by hand) |
 | `tools/` | Setup, start/stop, packaging, Python helpers | `setup.ps1`, `start-demo.ps1`, `headtrack/` (`head_track.py`: frames and the face detector; `head_math.py`: the maths), `floorplan/` (`read_plan.py`: the model call and the answer; `plan_load.py`, `plan_scale.py`, `plan_shape.py`), `run_python_tests.py`, `viewer3d/` |
 | `blender/` | Master room and export scripts | `export_room.py` (→ `plan.json`), `export_models.py` (→ the phone's 3D models) |
 | `package/` | Install scripts for a client PC | `setup.ps1`, `start-inhabit.ps1` (plain ASCII: PowerShell 5.1) |
@@ -184,6 +184,7 @@ control-server/src/
   voice/            POST /voice: speech (Whisper, Piper), dialogue memory, intent rules
   headtrack/        head tracker process, camera frames in, head positions out
   fixtures/         the running water: shower and basin tap on / off, flush, shower head angle; water / tap / flush / angle
+  tile/             the Tile studio's custom wall tile: POST / GET /tile-image (in memory only); tile
   floorplan/        POST /floorplan: runs the floor-plan reader
   snapshot/         the state message a screen gets on connect, from each feature's part
   pages/            /, /tv (built pages), /app/*, /assets/*; the pages' Content-Security-Policy
@@ -197,13 +198,14 @@ control-server/src/
 ```
 voice ──► room ──► catalogue          layout ──► room, catalogue
 headtrack, fixtures, floorplan, snapshot, pages, stream, health, view ──► core only
-room emits events (changed, session-ended); layout, view, voice, headtrack and fixtures listen to them
-app.ts hands snapshot each feature's state() (room, view, layout, headtrack, fixtures), so snapshot imports none of them
+tile ──► catalogue (the Category type)
+room emits events (changed, session-ended); layout, view, voice, headtrack, fixtures and tile listen to them
+app.ts hands snapshot each feature's state() (room, view, layout, headtrack, fixtures, tile), so snapshot imports none of them
 ```
 
 The pages follow the same idea: `tablet/src/features/<feature>/` (the TV page's: stream, look, intro, plan,
 upload, headtrack, fixtures (buttons and the water's sounds), session, screen; the phone's: catalogue, viewer3d, voice,
-look, fixtures, plan, upload, intro, session, status), `tablet/src/core/` (connection, room state store, API, message types from `schema/`; only `core/` talks to
+look, fixtures, tile, plan, upload, intro, session, status), `tablet/src/core/` (connection, room state store, API, message types from `schema/`; only `core/` talks to
 the network), and one entry per page (`tablet/src/phone/`, `tablet/src/tv/`). The plan's drawing (`assets/plan.js`), the upload card (`assets/upload.js`)
 and the 3D viewer (`assets/model3d.js`, generated) are still plain scripts both pages load; the `plan`, `upload` and
 `viewer3d` features wrap them.

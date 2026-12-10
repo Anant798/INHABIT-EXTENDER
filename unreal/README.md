@@ -19,10 +19,11 @@ Message format: `../docs/architecture/command-protocol.md` and `../schema/`.
 | --- | --- |
 | `CommandBusClient` | `UCommandBusClient` (the component) and `ACommandBusActor` (the actor the level script places): wires the rest together, eases the TV camera each frame |
 | `CommandBusConnection` | The WebSocket to the control server, a retry every 2 s, and the `GET /state` backup on start |
-| `CommandBusMessages` | Parsing: one C++ struct per message Unreal acts on (`set`, `camera`, `head`, `layout`, `moves`, `state`), mirroring `schema/` |
+| `CommandBusMessages` | Parsing: one C++ struct per message Unreal acts on (`set`, `camera`, `head`, `layout`, `moves`, `water`, `tap`, `angle`, `tile`, `state`), mirroring `schema/` |
 | `CommandBusVariants` | `set`: switches the Variant Set named by the category to the variant named by the value |
 | `CommandBusMoves` | `moves`: places the objects moved on the floor plan, by actor tag |
 | `CommandBusView` | `camera`, `layout`'s camera entry and `head`: the TV camera's turn, spot and head movement (plain maths) |
+| `CommandBusWallTile` | `tile`: the Tile studio's custom wall tile. Fetches the picture from the control server (`GET /tile-image?v=N`, once per version), makes it a texture and puts one dynamic instance of `M_Inhabit` (with the tile's size, grout and finish) on every wall piece; off, the walls get the chosen `walltile` variant back and the picture is let go |
 | `CommandBusFrameRate` | The room's frame cap, set at start: 30 frames a second, or `-InhabitFps=N` (10 to 120). Uncapped, the room ran at 99% GPU and late frames smeared the lighting |
 | `Tests/` | Automation tests for the parsing and the camera maths (see Test) |
 
@@ -56,7 +57,7 @@ What it builds:
 
 | Part | What |
 | --- | --- |
-| Textures, materials | `/Game/Inhabit/Textures` from `../blender/textures`; one master `M_Inhabit` (plus `M_Inhabit_Glass`), an `MI_` instance per Blender material with the same values |
+| Textures, materials | `/Game/Inhabit/Textures` from `../blender/textures`; one master `M_Inhabit` (plus `M_Inhabit_Glass`), an `MI_` instance per Blender material with the same values. `M_Inhabit`'s world-position tiling has the Tile studio's parameters: `AutoAxis` (the projection follows each face, so one material fits every wall piece), `TileW` / `TileH` (one repeat, cm; 120 for every built-in tile, as before), `GroutWidth` (mm; 0, none, for every built-in tile) and `GroutColor` |
 | Meshes | `/Game/Inhabit/Meshes`, one actor per Blender object, all at the origin (vertices are in world space) |
 | Water | The running water's baked frames (`../blender/bake_water.py`), in `/Game/Inhabit/Meshes/Water`: 3 shower heads x (24 start + 60 loop) and 10 tap-and-basin pairs x (6 + 15), 462 meshes, each placed hidden at the origin. They are **not** rebuilt: the build keeps that folder, imports `../blender/export/water.fbx` over it only when a new bake is there, and gives every frame this build's `MI_Water` / `MI_WaterFilm`. `CommandBusWater` shows one frame at a time, 30 a second, on one actor that stands where the shower head or tap stands |
 | Lights | Blender's 12 lights as rect and spot lights, watts x 683 = lumens. Fixed exposure in the `PostProcess` volume (`EXPOSURE` in the script) |
@@ -70,8 +71,8 @@ shadows (the long cove strips need area shadows), no baked lighting.
 
 ## Test
 
-**Unit tests, no level needed.** The listener's parsing and camera maths (19 automation tests,
-`Inhabit.CommandBus`: messages, moves, view, water timing, frame cap, shower head angle), headless after a build:
+**Unit tests, no level needed.** The listener's parsing and camera maths (23 automation tests,
+`Inhabit.CommandBus`: messages, moves, view, water timing, frame cap, shower head angle, wall tile), headless after a build:
 
 ```powershell
 & "C:\Program Files\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\Inhabit.uproject" -ExecCmds="Automation RunTests Inhabit.CommandBus;Quit" -nullrhi -unattended -nosplash

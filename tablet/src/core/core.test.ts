@@ -82,6 +82,7 @@ describe("reduce", () => {
       water: true,
       tap: false,
       angle: { pitch: -10, yaw: 20 },
+      tile: { type: "tile", on: false, image: "/tile-image" },
     });
     expect(s.choices).toEqual({ tap: "B", lighting: "Daylight" });
     expect(s).toMatchObject({ view: "plan", viewSeq: 1, camera: { yaw: 10, pitch: -5 }, headtrack: { on: true } });
@@ -91,8 +92,9 @@ describe("reduce", () => {
     expect(s.angle).toEqual({ pitch: -10, yaw: 20 });
   });
 
-  it("state from a server without the water or the angle: the shower and the tap off, the head straight", () => {
-    const running = reduce({ ...INITIAL_STATE, water: true, tap: true, angle: { pitch: 5, yaw: 5 } }, {
+  it("state from a server without the water, the angle or the tile: all off, the head straight", () => {
+    const on = { type: "tile", on: true, v: 1 } as const;
+    const running = reduce({ ...INITIAL_STATE, water: true, tap: true, angle: { pitch: 5, yaw: 5 }, tile: on }, {
       type: "state",
       state: {},
       camera: { yaw: 0, pitch: 0 },
@@ -103,6 +105,15 @@ describe("reduce", () => {
     } as never);
     expect([running.water, running.tap]).toEqual([false, false]);
     expect(running.angle).toEqual({ pitch: 0, yaw: 0 });
+    expect(running.tile).toEqual({ type: "tile", on: false });
+  });
+
+  it("tile: the state's and each tile message's, as they came", () => {
+    const on = { type: "tile", on: true, v: 2, w: 300, h: 300, image: "/tile-image" } as const;
+    expect(INITIAL_STATE.tile.on).toBe(false);
+    const s = reduce(INITIAL_STATE, on);
+    expect(s.tile).toEqual(on);
+    expect(reduce(s, { type: "tile", on: false }).tile).toEqual({ type: "tile", on: false });
   });
 
   it("each message changes its own part", () => {

@@ -89,14 +89,45 @@ def mul(mat, a, a_out, b, b_out, x, y):
     return m
 
 
+def unary(mat, cls, src, x, y):
+    e = expr(mat, cls, x, y)
+    MEL.connect_material_expressions(src, "", e, "")
+    return e
+
+
+def binary(mat, cls, a, b, x, y):
+    e = expr(mat, cls, x, y)
+    MEL.connect_material_expressions(a, "", e, "A")
+    MEL.connect_material_expressions(b, "", e, "B")
+    return e
+
+
+def const(mat, v, x, y):
+    return expr(mat, unreal.MaterialExpressionConstant, x, y, r=v)
+
+
+def channel(mat, src, ch, x, y):
+    """One channel (0 R, 1 G, 2 B) of src."""
+    e = expr(mat, unreal.MaterialExpressionComponentMask, x, y, r=(ch == 0), g=(ch == 1), b=(ch == 2), a=False)
+    MEL.connect_material_expressions(src, "", e, "")
+    return e
+
+
+def step(mat, a, b, x, y):
+    """1 where a > b, 0 where a < b (a steep ramp: saturate((a - b) * 1000))."""
+    diff = binary(mat, unreal.MaterialExpressionSubtract, a, b, x, y)
+    steep = binary(mat, unreal.MaterialExpressionMultiply, diff, const(mat, 1000.0, x, y + 60), x + 150, y)
+    return unary(mat, unreal.MaterialExpressionSaturate, steep, x + 300, y)
+
+
 # ---------------------------------------------------------------- masters
 def opaque_master(tools, tex):
     """M_Inhabit. Each map has a Use* switch (0/1 lerp) so untextured materials share it."""
     m = new_material(tools, "M_Inhabit")
     s = unreal.MaterialSamplerType
     tint = vector(m, "Tint", unreal.LinearColor(1, 1, 1, 1), -900, -300)
-    # Texture coordinates: the mesh's own, or (UseWorldUV=1) the world position, 1 repeat per 1.2 m, along X or
-    # (WorldUVAxis=1) Y and up: the wall blocks around a door moved on the floor plan are stretched cubes, and
+    # Texture coordinates: the mesh's own, or (UseWorldUV=1) the world position, 1 repeat per TileW x TileH cm, along X
+    # or (WorldUVAxis=1) Y and up: the wall blocks around a door moved on the floor plan are stretched cubes, and
     # keep the tiles their true size this way.
     wpos = expr(m, unreal.MaterialExpressionWorldPosition, -2100, 300)
     wx = expr(m, unreal.MaterialExpressionComponentMask, -1900, 200, r=True, g=False, b=False, a=False)
@@ -109,7 +140,29 @@ def opaque_master(tools, tex):
     app = expr(m, unreal.MaterialExpressionAppendVector, -1500, 300)
     MEL.connect_material_expressions(horiz, "", app, "A")
     MEL.connect_material_expressions(down, "", app, "B")
-    world_uv = mul(m, app, "", expr(m, unreal.MaterialExpressionConstant, -1500, 450, r=1.0 / 120), "", -1350, 300)
+    # AutoAxis=1: the projection follows the surface (a wall facing east or west runs along Y, north or south along X, a
+    # top face is seen from above), so one material tiles every wall, the ledge and the wall blocks alike: the Tile
+    # studio's custom tile (CommandBusTile) puts one material on all of them.
+    vnrm = expr(m, unreal.MaterialExpressionVertexNormalWS, -2100, 800)
+    ax, ay, az = [
+        unary(m, unreal.MaterialExpressionAbs, channel(m, vnrm, i, -1900, 800 + 100 * i), -1750, 800 + 100 * i)
+        for i in range(3)
+    ]
+    side_y = step(m, ax, ay, -1600, 800)  # 1: faces east or west
+    top = step(m, az, binary(m, unreal.MaterialExpressionMax, ax, ay, -1600, 950), -1600, 1000)  # 1: faces up or down
+    u_auto = lerp(m, lerp(m, wx, "", wy, "", side_y, -1000, 800), "", wx, "", top, -800, 800)
+    v_auto = lerp(m, down, "", wy, "", top, -800, 950)
+    app_auto = expr(m, unreal.MaterialExpressionAppendVector, -600, 880)
+    MEL.connect_material_expressions(u_auto, "", app_auto, "A")
+    MEL.connect_material_expressions(v_auto, "", app_auto, "B")
+    app = lerp(m, app, "", app_auto, "", scalar(m, "AutoAxis", 0, -900, 1100), -450, 880)
+    # TileW / TileH: the size of one repeat, cm. 120 x 120 for every built-in tile (1 repeat per 1.2 m, as before); the
+    # Tile studio sets the custom tile's real size.
+    tile_w, tile_h = scalar(m, "TileW", 120, -900, 1200), scalar(m, "TileH", 120, -900, 1300)
+    tile_size = expr(m, unreal.MaterialExpressionAppendVector, -700, 1250)
+    MEL.connect_material_expressions(tile_w, "", tile_size, "A")
+    MEL.connect_material_expressions(tile_h, "", tile_size, "B")
+    world_uv = binary(m, unreal.MaterialExpressionDivide, app, tile_size, -300, 1000)  # cm / cm per repeat
     uvs = lerp(
         m,
         expr(m, unreal.MaterialExpressionTextureCoordinate, -1350, 150),
@@ -124,22 +177,54 @@ def opaque_master(tools, tex):
     MEL.connect_material_expressions(uvs, "", base, "UVs")
     use_base = scalar(m, "UseBaseTex", 0, -900, 50)
     base_col = lerp(m, tint, "", mul(m, base, "RGB", tint, "", -600, -150), "", use_base, -350, -250)
-    MEL.connect_material_property(base_col, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    # Grout: GroutWidth (mm) of GroutColor along the edges of each TileW x TileH repeat; 0 = none (every built-in
+    # tile). gm = 1 on the grout: the distance from the nearest repeat edge, in cm, from the fractional uvs.
+    fr = unary(m, unreal.MaterialExpressionFrac, uvs, -1000, 1500)
+    fu, fv = channel(m, fr, 0, -850, 1480), channel(m, fr, 1, -850, 1560)
+    near_u = binary(
+        m, unreal.MaterialExpressionMin, fu, unary(m, unreal.MaterialExpressionOneMinus, fu, -700, 1440), -550, 1480
+    )
+    near_v = binary(
+        m, unreal.MaterialExpressionMin, fv, unary(m, unreal.MaterialExpressionOneMinus, fv, -700, 1620), -550, 1560
+    )
+    edge_u = binary(m, unreal.MaterialExpressionMultiply, near_u, tile_w, -400, 1480)
+    edge_v = binary(m, unreal.MaterialExpressionMultiply, near_v, tile_h, -400, 1560)
+    grout_half = binary(  # mm -> half the width, cm
+        m,
+        unreal.MaterialExpressionDivide,
+        scalar(m, "GroutWidth", 0, -550, 1700),
+        const(m, 20.0, -550, 1760),
+        -350,
+        1700,
+    )
+    edge = binary(m, unreal.MaterialExpressionMin, edge_u, edge_v, -250, 1520)
+    inside = binary(m, unreal.MaterialExpressionSubtract, grout_half, edge, -150, 1600)
+    gm = unary(
+        m,
+        unreal.MaterialExpressionSaturate,
+        binary(m, unreal.MaterialExpressionMultiply, inside, const(m, 8.0, -150, 1680), -50, 1600),
+        50,
+        1600,
+    )
+    gcol = vector(m, "GroutColor", unreal.LinearColor(0.60, 0.59, 0.56, 1), -550, 1850)
+    MEL.connect_material_property(
+        lerp(m, base_col, "", gcol, "", gm, 100, -250), "", unreal.MaterialProperty.MP_BASE_COLOR
+    )
 
     rough = texparam(m, "RoughTex", tex["T_WallTile_R"], s.SAMPLERTYPE_MASKS, -900, 150)
     MEL.connect_material_expressions(uvs, "", rough, "UVs")
     rough_c = scalar(m, "Roughness", 0.5, -900, 350)
     use_rough = scalar(m, "UseRoughTex", 0, -900, 450)
-    MEL.connect_material_property(
-        lerp(m, rough_c, "", rough, "R", use_rough, -350, 200), "", unreal.MaterialProperty.MP_ROUGHNESS
+    tile_rough = lerp(m, rough_c, "", rough, "R", use_rough, -350, 200)
+    MEL.connect_material_property(  # grout is matte
+        lerp(m, tile_rough, "", const(m, 0.95, -350, 260), "", gm, -150, 200), "", unreal.MaterialProperty.MP_ROUGHNESS
     )
 
     # Metallic: a number, or (UseMetalTex=1) the roughness texture's green channel, for gold mosaic chips.
     use_metal = scalar(m, "UseMetalTex", 0, -900, 500)
-    MEL.connect_material_property(
-        lerp(m, scalar(m, "Metallic", 0, -600, 400), "", rough, "G", use_metal, -350, 400),
-        "",
-        unreal.MaterialProperty.MP_METALLIC,
+    tile_metal = lerp(m, scalar(m, "Metallic", 0, -600, 400), "", rough, "G", use_metal, -350, 400)
+    MEL.connect_material_property(  # grout isn't metal
+        lerp(m, tile_metal, "", const(m, 0.0, -350, 460), "", gm, -150, 400), "", unreal.MaterialProperty.MP_METALLIC
     )
 
     nrm = texparam(m, "NormalTex", tex["T_WallTile_N"], s.SAMPLERTYPE_NORMAL, -900, 600)

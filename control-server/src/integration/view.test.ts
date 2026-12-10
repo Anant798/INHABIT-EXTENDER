@@ -40,6 +40,7 @@ test("camera look-around: turns all the way round (wraps), tilt limited, either 
     water: false,
     tap: false,
     angle: { pitch: 0, yaw: 0 },
+    tile: { type: "tile", on: false, image: "/tile-image" },
   });
 });
 

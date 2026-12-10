@@ -130,6 +130,14 @@ The models are `tablet/assets/model-<item>-<model>.glb`, exported from the room 
 `blender -b room/room_shell.blend --python export_models.py` (in `blender/`); the viewer is three.js,
 bundled into `tablet/assets/model3d.js` by `node tools/viewer3d/build.js` (source `tools/viewer3d/model3d.src.js`).
 
+## Your own tile (phone Tile studio)
+
+Under the **Wall tiles** card on the phone: choose a picture of one tile (PNG or JPEG; the phone makes it at most
+1024 px and sends it to the control server), set its real width and height in mm, the grout's width and colour, and
+its roughness, luster and brightness. The 3D room repeats it across every wall at that size (`CommandBusWallTile`
+fetches the picture from the server). **Back to the catalogue tile**, or choosing a catalogue tile, puts the walls
+back. The picture is kept in the server's memory only: a restart or **End session** forgets it.
+
 ## Head tracking (PC webcam)
 
 **Head tracking** on the PC display (or **H**) turns it on: sit still for a moment (that pose is the centre),

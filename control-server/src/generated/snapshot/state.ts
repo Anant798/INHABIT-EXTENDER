@@ -1,7 +1,7 @@
 // Generated from schema/snapshot/state.schema.json by `npm run schema:types`. Don't edit: change the schema and regenerate.
 
 /**
- * From the server, to one client, once, right after it connects: everything it needs to show the room as it is now. Apply all of it. Put together from the room's choices, the view's camera and mode, the layout's plan moves, room size and 3D moves, whether head tracking is on, whether the shower and the basin tap are running, and the shower head's angle.
+ * From the server, to one client, once, right after it connects: everything it needs to show the room as it is now. Apply all of it. Put together from the room's choices, the view's camera and mode, the layout's plan moves, room size and 3D moves, whether head tracking is on, whether the shower and the basin tap are running, the shower head's angle, and the custom wall tile.
  */
 export interface StateMessage {
   type: "state";
@@ -29,6 +29,7 @@ export interface StateMessage {
    */
   tap: boolean;
   angle: StateAngle;
+  tile: TileMessage;
   /**
    * Only when something is moved or the room is resized: where every object stands in the 3D room, as the moves message.
    */
@@ -100,6 +101,52 @@ export interface RoomDoor {
 export interface StateAngle {
   pitch: number;
   yaw: number;
+}
+/**
+ * The custom wall tile, as the last tile message sent it (on false: the catalogue tile).
+ */
+export interface TileMessage {
+  type: "tile";
+  /**
+   * true: the custom tile on every wall; false: the chosen catalogue tile.
+   */
+  on: boolean;
+  /**
+   * From the server, when on: the picture's version (each upload is a new one, so Unreal fetches it again).
+   */
+  v?: number;
+  /**
+   * One tile's width, mm.
+   */
+  w?: number;
+  /**
+   * One tile's height, mm.
+   */
+  h?: number;
+  /**
+   * Grout width, mm; 0: none.
+   */
+  grout?: number;
+  /**
+   * Grout colour, #rrggbb (sRGB).
+   */
+  groutColor?: string;
+  /**
+   * 0 glossy to 1 matte.
+   */
+  roughness?: number;
+  /**
+   * Metallic sheen, 0 to 1.
+   */
+  luster?: number;
+  /**
+   * Multiplies the picture's colour.
+   */
+  brightness?: number;
+  /**
+   * From the server: where the picture is, /tile-image.
+   */
+  image?: string;
 }
 export interface UnrealMove {
   /**

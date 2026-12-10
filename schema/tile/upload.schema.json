@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "tile/upload.schema.json",
+  "title": "TileUpload",
+  "description": "The reply to POST /tile-image (a PNG or JPEG of one tile, 10 MB at most), 200: the picture's version. The picture is kept in memory only, until the next upload, end-session or a restart; nothing changes in the room until a tile message turns it on. Errors: 413 (over 10 MB) and 415 (not a PNG or JPEG, by its type or its first bytes), as common/error.schema.json.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The picture's version, counting uploads since the server started."
+    }
+  },
+  "required": ["v"],
+  "additionalProperties": false
+}

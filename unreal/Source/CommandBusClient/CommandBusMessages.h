@@ -31,6 +31,23 @@ struct FCommandBusAngle
 	TOptional<double> Yaw; // swivel about the vertical
 };
 
+// schema/tile/tile.schema.json (and the state message's tile): the Tile studio's custom wall tile. On: the picture at
+// Image (with ?v=Version) repeated across every wall at W x H mm, with Grout mm of GroutColor and its finish. Off: the
+// chosen catalogue tile. A number missing (or not a number) keeps the server's default.
+struct FCommandBusTile
+{
+	bool bOn = false;
+	int32 Version = 0; // the picture's version: a new one is fetched again
+	FString Image = TEXT("/tile-image");
+	double W = 600; // mm
+	double H = 600;
+	double Grout = 0; // mm; 0: none
+	FString GroutColor = TEXT("#999999"); // sRGB
+	double Roughness = 0.3;
+	double Luster = 0; // metallic sheen
+	double Brightness = 1;
+};
+
 // schema/headtrack/head.schema.json: cm of real head movement from the starting pose. bLost: no face, keep the view.
 struct FCommandBusHead
 {
@@ -71,6 +88,7 @@ struct FCommandBusState
 	TOptional<bool> Water; // the shower running
 	TOptional<bool> Tap; // the basin tap running
 	TOptional<FCommandBusAngle> Angle; // the shower head's angle
+	TOptional<FCommandBusTile> Tile; // the custom wall tile
 	TArray<FCommandBusSet> Choices; // schema/room/choices.schema.json: item -> option, in the message's order
 };
 
@@ -87,6 +105,7 @@ enum class ECommandBusMessageType : uint8
 	Water, // schema/fixtures/water.schema.json: the shower on or off (bOn)
 	Tap, // schema/fixtures/tap.schema.json: the basin tap on or off (bOn)
 	Angle, // schema/fixtures/angle.schema.json: the shower head's angle
+	Tile, // schema/tile/tile.schema.json: the custom wall tile on or off
 };
 
 // One message; only the member named by Type is filled in.
@@ -100,6 +119,7 @@ struct FCommandBusMessage
 	TArray<FCommandBusMove> Moves;
 	FCommandBusState State;
 	FCommandBusAngle Angle;
+	FCommandBusTile Tile;
 	bool bOn = false; // Water, Tap: running (missing or not a boolean: off)
 };
 

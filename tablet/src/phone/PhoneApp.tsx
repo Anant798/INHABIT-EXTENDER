@@ -1,6 +1,6 @@
 // The phone page, put together from its features: the intro plays, then the voice bar stays at the top; below it the
 // view card (look around, the water, the floor plan, the TV's view, upload) and the catalogue (the shower head's card
-// also aims it). A fitting opens in 3D; the floor plan opens full screen; when the session ends the microphone goes off.
+// also aims it; the wall tiles' card has the Tile studio). A fitting opens in 3D; the floor plan opens full screen; when the session ends the microphone goes off.
 import { useEffect, useRef, useState } from "react";
 import { useConnection } from "../core/context";
 import type { Catalogue, CatalogueOption, LightingSchedule } from "../core/messages";
@@ -10,6 +10,7 @@ import { Intro, type Orientation } from "../features/intro";
 import { DialLookControls, useDialLook, type Clock } from "../features/look";
 import { PlanSheet, ScreenViewButton } from "../features/plan";
 import { SessionOver } from "../features/session";
+import { TileStudio, type Shrink } from "../features/tile";
 import { ConnectionStatus } from "../features/status";
 import { UploadButton } from "../features/upload";
 import { FittingViewer, type InhabitModelScript } from "../features/viewer3d";
@@ -20,10 +21,12 @@ export interface PhoneAppProps {
   catalogue: Promise<Catalogue>;
   /** The lighting schedule's request (the table under the lighting chips); without it, or if it fails, no table. */
   lighting?: Promise<LightingSchedule>;
-  /** For tests: stand-ins for the browser's clock, microphone and audio, and the 3D viewer's script. */
+  /** For tests: stand-ins for the browser's clock, microphone and audio, the 3D viewer's script and the Tile studio's
+   *  picture shrinking. */
   clock?: Clock;
   voice?: VoiceOptions;
   loadModel?: () => Promise<InhabitModelScript>;
+  shrinkTile?: Shrink;
 }
 
 export function PhoneApp({
@@ -32,6 +35,7 @@ export function PhoneApp({
   clock,
   voice,
   loadModel,
+  shrinkTile,
 }: PhoneAppProps) {
   const connection = useConnection();
   const dial = useDialLook(clock);
@@ -90,7 +94,10 @@ export function PhoneApp({
           <CatalogueCards
             catalogue={catalogue}
             onOpen={(fitting, option) => setViewing({ fitting, option })}
-            extras={{ showerhead: <ShowerAngle timers={clock} /> }}
+            extras={{
+              showerhead: <ShowerAngle timers={clock} />,
+              walltile: <TileStudio timers={clock} shrink={shrinkTile} />,
+            }}
             lighting={lighting}
           />
         )}

@@ -35,6 +35,22 @@ namespace
 		return Angle;
 	}
 
+	FCommandBusTile ReadTile(const FJsonObject& Json)
+	{
+		FCommandBusTile Tile;
+		Json.TryGetBoolField(TEXT("on"), Tile.bOn);
+		Json.TryGetNumberField(TEXT("v"), Tile.Version);
+		Json.TryGetStringField(TEXT("image"), Tile.Image);
+		Json.TryGetNumberField(TEXT("w"), Tile.W);
+		Json.TryGetNumberField(TEXT("h"), Tile.H);
+		Json.TryGetNumberField(TEXT("grout"), Tile.Grout);
+		Json.TryGetStringField(TEXT("groutColor"), Tile.GroutColor);
+		Json.TryGetNumberField(TEXT("roughness"), Tile.Roughness);
+		Json.TryGetNumberField(TEXT("luster"), Tile.Luster);
+		Json.TryGetNumberField(TEXT("brightness"), Tile.Brightness);
+		return Tile;
+	}
+
 	FCommandBusLayout ReadLayout(const FJsonObject& Json)
 	{
 		FCommandBusLayout Layout;
@@ -121,6 +137,11 @@ namespace
 		{
 			State.Angle = ReadAngle(**Angle);
 		}
+		const TSharedPtr<FJsonObject>* Tile;
+		if (Json.TryGetObjectField(TEXT("tile"), Tile))
+		{
+			State.Tile = ReadTile(**Tile);
+		}
 		const TSharedPtr<FJsonObject>* Choices;
 		if (Json.TryGetObjectField(TEXT("state"), Choices))
 		{
@@ -196,6 +217,11 @@ FCommandBusMessage ParseCommandBusMessage(const FString& Text)
 	{
 		Message.Type = ECommandBusMessageType::Angle;
 		Message.Angle = ReadAngle(*Json);
+	}
+	else if (Type == TEXT("tile"))
+	{
+		Message.Type = ECommandBusMessageType::Tile;
+		Message.Tile = ReadTile(*Json);
 	}
 	else if (Type == TEXT("state"))
 	{
