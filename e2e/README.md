@@ -27,7 +27,9 @@ The tests run beside the demo: each test starts its own server on a free port wi
 | `fixtures/server.ts`   | Starts `control-server/dist/main.js` on a free port, waits for `/health`, stops it. The voice and Python tools point at an empty folder, so Whisper isn't loaded and `tools/setup.ps1` isn't needed |
 | `fixtures/unreal.ts`   | The stand-in Unreal: a WebSocket client (Node's own) on the server's port that records every message; `waitFor(match)`                                                                              |
 | `fixtures/index.ts`    | `test` with the `server` and `unreal` fixtures; pages open at the test's server (`baseURL`)                                                                                                         |
-| `tests/`               | The tests (`*.spec.ts`)                                                                                                                                                                             |
+| `fixtures/phone.ts`    | `openPhone` (waits for the link and the state), `anotherPhone` (a second phone, its own context), `card` (by its heading), `touchDrag` (a finger, through Chrome's own touch input)                 |
+| `tests/smoke.spec.ts`  | The smallest whole-system check                                                                                                                                                                     |
+| `tests/phone/`         | The phone page: every card (catalogue, lid colours, lighting table, Mockups, water, look-around, shower angle, Tile studio, floor plan, upload, 3D viewer, typed voice), two phones, 360 px wide    |
 
 ## Writing a test
 
@@ -39,4 +41,15 @@ await unreal.waitFor((m) => m.type === "set" && m.category === "walltile" && m.v
 ```
 
 Find elements as a visitor would (role and name), not by CSS class. Never wait a fixed time: wait for what should
-happen (`expect(...).toHave...`, `unreal.waitFor`).
+happen (`expect(...).toHave...`, `unreal.waitFor`). To look only at what comes after a tap, take a mark first:
+
+```ts
+const from = unreal.mark();
+await page.getByRole("button", { name: "Centre the view" }).tap();
+await unreal.waitFor((m) => m.type === "camera" && m.yaw === 0, { from });
+```
+
+`unreal.send(msg)` sends as another screen would (the TV's `end-session`, another phone's change);
+`server.restart()` drops every link and starts a new room on the same port. A finger's drag is `touchDrag(page, from,
+to)`: Playwright's `touchscreen` only taps. What isn't installed in the tests (the floor-plan reader, Whisper, Piper)
+is answered by `page.route` or left out.

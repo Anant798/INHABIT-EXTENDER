@@ -6,8 +6,13 @@ export type Message = { type: string; [field: string]: unknown };
 export interface StandInUnreal {
   /** Every message so far, oldest first. */
   messages: Message[];
-  /** The first message (already got, or still to come) that `match` accepts; fails after `timeoutMs`. */
-  waitFor: (match: (m: Message) => boolean, timeoutMs?: number) => Promise<Message>;
+  /** The first message (already got, or still to come) that `match` accepts, from `from` on (a `mark()`); fails
+   *  after `timeoutMs`. */
+  waitFor: (match: (m: Message) => boolean, opts?: { from?: number; timeoutMs?: number }) => Promise<Message>;
+  /** Where the next message will go: give it to `waitFor` to look only at what comes after. */
+  mark: () => number;
+  /** Sends a message as any screen would (end-session comes from the TV; a change from "another phone"). */
+  send: (msg: Message) => void;
   close: () => void;
 }
 
@@ -28,10 +33,10 @@ export async function connectUnreal(wsUrl: string): Promise<StandInUnreal> {
     });
   });
 
-  const waitFor = (match: (m: Message) => boolean, timeoutMs = 5_000) =>
+  const waitFor = (match: (m: Message) => boolean, { from = 0, timeoutMs = 5_000 } = {}) =>
     new Promise<Message>((resolve, reject) => {
       const check = () => {
-        const found = messages.find(match);
+        const found = messages.slice(from).find(match);
         if (!found) return;
         clearTimeout(timer);
         listeners.delete(check);
@@ -39,12 +44,21 @@ export async function connectUnreal(wsUrl: string): Promise<StandInUnreal> {
       };
       const timer = setTimeout(() => {
         listeners.delete(check);
-        const got = messages.map((m) => JSON.stringify(m)).join("\n  ");
+        const got = messages
+          .slice(from)
+          .map((m) => JSON.stringify(m))
+          .join("\n  ");
         reject(new Error(`The stand-in Unreal didn't get the message within ${timeoutMs} ms. It got:\n  ${got}`));
       }, timeoutMs);
       listeners.add(check);
       check();
     });
 
-  return { messages, waitFor, close: () => ws.close() };
+  return {
+    messages,
+    waitFor,
+    mark: () => messages.length,
+    send: (msg) => ws.send(JSON.stringify(msg)),
+    close: () => ws.close(),
+  };
 }

@@ -23,6 +23,9 @@ export interface RunningServer {
   wsUrl: string;
   /** Everything the server printed (pino's JSON lines), for a failed test's report. */
   output: () => string;
+  /** Stops it and starts a new one on the same port: a dropped link for every page, and a new room (the state is in
+   *  memory). */
+  restart: () => Promise<void>;
   stop: () => Promise<void>;
 }
 
@@ -70,31 +73,52 @@ export async function startServer(env: Record<string, string> = {}): Promise<Run
   checkBuilt();
   const port = await freePort();
   const noTools = fs.mkdtempSync(path.join(os.tmpdir(), "inhabit-e2e-tools-"));
-  const child = spawn(process.execPath, [MAIN], {
-    cwd: SERVER_DIR,
-    env: { ...process.env, PORT: String(port), LOG_LEVEL: "info", INHABIT_TOOLS: noTools, ...env },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  const url = `http://localhost:${port}`;
   let log = "";
-  child.stdout.on("data", (d: Buffer) => (log += d.toString()));
-  child.stderr.on("data", (d: Buffer) => (log += d.toString()));
   const output = () => log;
+  let child: ChildProcess | null = null;
 
-  const stop = async () => {
-    if (child.exitCode === null && child.signalCode === null) {
-      const exited = new Promise((r) => child.once("exit", r));
-      child.kill();
+  const kill = async () => {
+    const c = child;
+    child = null;
+    if (c && c.exitCode === null && c.signalCode === null) {
+      const exited = new Promise((r) => c.once("exit", r));
+      c.kill();
       await exited;
     }
+  };
+  const launch = async () => {
+    const c = spawn(process.execPath, [MAIN], {
+      cwd: SERVER_DIR,
+      env: { ...process.env, PORT: String(port), LOG_LEVEL: "info", INHABIT_TOOLS: noTools, ...env },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    child = c;
+    c.stdout?.on("data", (d: Buffer) => (log += d.toString()));
+    c.stderr?.on("data", (d: Buffer) => (log += d.toString()));
+    await waitForHealth(url, c, output);
+  };
+  const stop = async () => {
+    await kill();
     fs.rmSync(noTools, { recursive: true, force: true });
   };
 
-  const url = `http://localhost:${port}`;
   try {
-    await waitForHealth(url, child, output);
+    await launch();
   } catch (e) {
     await stop();
     throw e;
   }
-  return { port, url, wsUrl: `ws://localhost:${port}`, output, stop };
+  return {
+    port,
+    url,
+    wsUrl: `ws://localhost:${port}`,
+    output,
+    restart: async () => {
+      await kill();
+      log += "\n--- restarted by the test ---\n";
+      await launch();
+    },
+    stop,
+  };
 }
