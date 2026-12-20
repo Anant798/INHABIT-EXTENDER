@@ -1,0 +1,31 @@
+# Looks at downloaded OBJs (inches, Z up as Kohler ships them): dimensions and a view from -Y and from +X, to settle which way each faces.
+#   blender -b --python inspect_models.py -- out_dir file1.obj file2.obj ...
+import bpy, sys, os, math
+from mathutils import Vector
+args = sys.argv[sys.argv.index("--") + 1:]
+out, files = args[0], args[1:]
+bpy.ops.wm.read_factory_settings(use_empty=True)
+sc = bpy.context.scene
+sc.render.engine = "CYCLES"; sc.cycles.samples = 24; sc.cycles.use_denoising = False
+sc.render.resolution_x = sc.render.resolution_y = 360
+w = bpy.data.worlds.new("W"); w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (0.9, 0.9, 0.9, 1); sc.world = w
+cam = bpy.data.objects.new("C", bpy.data.cameras.new("C")); cam.data.type = "ORTHO"; sc.collection.objects.link(cam); sc.camera = cam
+sun = bpy.data.objects.new("S", bpy.data.lights.new("S", "SUN")); sun.data.energy = 3; sun.rotation_euler = (0.8, 0.2, 0.6); sc.collection.objects.link(sun)
+mat = bpy.data.materials.new("M"); mat.use_nodes = True; mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.6, 0.62, 0.65, 1)
+for f in files:
+    for o in list(bpy.data.objects):
+        if o.type == "MESH": bpy.data.objects.remove(o, do_unlink=True)
+    bpy.ops.wm.obj_import(filepath=f, forward_axis="Y", up_axis="Z", global_scale=0.0254)
+    objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    for o in objs: o.data.materials.clear(); o.data.materials.append(mat)
+    bpy.context.view_layer.update()
+    pts = [o.matrix_world @ Vector(c) for o in objs for c in o.bound_box]
+    lo = Vector([min(p[i] for p in pts) for i in range(3)]); hi = Vector([max(p[i] for p in pts) for i in range(3)])
+    mid = (lo + hi) / 2
+    print("DIMS", os.path.basename(f), [round(hi[i] - lo[i], 3) for i in range(3)], "min", [round(x, 3) for x in lo])
+    for tag, d in (("front", Vector((0, -1, 0.15))), ("side", Vector((1, 0, 0.15))), ("top", Vector((0, -0.01, 1)))):
+        cam.location = mid + d.normalized() * 5
+        cam.rotation_euler = (mid - cam.location).to_track_quat("-Z", "Y").to_euler()
+        cam.data.ortho_scale = max(hi - lo) * 1.2
+        sc.render.filepath = os.path.join(out, f"{os.path.splitext(os.path.basename(f))[0]}_{tag}.png")
+        bpy.ops.render.render(write_still=True)

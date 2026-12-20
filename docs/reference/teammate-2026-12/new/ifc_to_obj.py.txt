@@ -1,0 +1,39 @@
+# Turns a BIM&CO IFC (e.g. a Smeg appliance) into an OBJ with one group per material colour, in metres:
+#   E:\Softwares\Blender\5.2\python\bin\python.exe tools\ifc_to_obj.py in.ifc out.obj
+# Needs ifcopenshell (pip install ifcopenshell --target E:\Projects\Inhabit\pylibs, into Blender's own Python).
+import sys, os
+sys.path.insert(0, os.environ.get("INHABIT_PYLIBS", "E:/Projects/Inhabit/pylibs"))
+import ifcopenshell, ifcopenshell.geom
+
+src, dst = sys.argv[1], sys.argv[2]
+f = ifcopenshell.open(src)
+st = ifcopenshell.geom.settings()
+st.set("use-world-coords", True)
+it = ifcopenshell.geom.iterator(st, f)
+verts, groups, lo, hi = [], {}, [1e9] * 3, [-1e9] * 3
+if it.initialize():
+    while True:
+        sh = it.get()
+        g = sh.geometry
+        v = g.verts
+        base = len(verts) // 3
+        verts += list(v)
+        for i in range(0, len(v), 3):
+            for k in range(3):
+                lo[k], hi[k] = min(lo[k], v[i + k]), max(hi[k], v[i + k])
+        mats = g.materials
+        for t in range(len(g.faces) // 3):
+            m = mats[g.material_ids[t]] if len(g.material_ids) else None
+            d = getattr(m, "diffuse", None) if m is not None else None
+            c = (round(d.r(), 2), round(d.g(), 2), round(d.b(), 2)) if d is not None else (0.5, 0.5, 0.5)
+            groups.setdefault(c, []).append(tuple(base + g.faces[3 * t + j] + 1 for j in range(3)))
+        if not it.next():
+            break
+with open(dst, "w") as o:
+    for i in range(0, len(verts), 3):
+        o.write("v %.5f %.5f %.5f\n" % (verts[i], verts[i + 1], verts[i + 2]))
+    for c, faces in groups.items():
+        o.write("g colour_%d_%d_%d\n" % tuple(int(x * 255) for x in c))
+        for a, b, cc in faces:
+            o.write("f %d %d %d\n" % (a, b, cc))
+print("OBJ_OK", dst, "size m", [round(hi[k] - lo[k], 3) for k in range(3)], "groups", {k: len(v) for k, v in groups.items()})

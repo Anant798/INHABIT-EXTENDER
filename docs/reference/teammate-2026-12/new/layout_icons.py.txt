@@ -1,0 +1,26 @@
+# Little plans of the kitchen layouts for the catalogue (tablet/assets/layout-<name>.svg), from tablet/assets/kitchen.json:
+#   python blender/layout_icons.py
+import json, os
+HERE = os.path.dirname(os.path.abspath(__file__))
+ASSETS = os.path.join(HERE, "..", "tablet", "assets")
+k = json.load(open(os.path.join(ASSETS, "kitchen.json"), encoding="utf8"))
+S = 52                     # pixels per metre
+x0, y0 = k["origin"]
+W, D = k["room"]["w"] / 1000, k["room"]["d"] / 1000
+COLOURS = {"SK": "#8fb4c9", "HB": "#d9a066", "F": "#b9bdc2", "OV": "#b9bdc2", "DW": "#a9aeb4"}
+for name, lay in k["layouts"].items():
+    px = lambda x: round((x - x0) * S + 8, 1)
+    py = lambda y: round((D - y) * S + 8, 1)      # north up
+    w, d, sw, sd = k["slotWidth"], k["slotDepth"], k["slotWidth"], k["slotDepth"]
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {round(W * S + 16)} {round(D * S + 16)}">',
+             f'<rect x="8" y="8" width="{round(W * S)}" height="{round(D * S)}" fill="#faf7f2" stroke="#2b2b2b" stroke-width="3"/>']
+    for unit, slot in lay["assign"].items():
+        s = k["slots"][slot]
+        horizontal = s["theta"] in (0, 180)
+        bw, bh = (sw, sd) if horizontal else (sd, sw)
+        parts.append(f'<rect x="{px(s["c"][0] - bw / 2)}" y="{py(s["c"][1] + bh / 2)}" width="{round(bw * S, 1)}" height="{round(bh * S, 1)}" '
+                     f'fill="{COLOURS.get(unit, "#e4ddd0")}" stroke="#2b2b2b" stroke-width="1"/>')
+    parts.append(f'<rect x="8" y="{py(1.669)}" width="6" height="{round(0.9 * S)}" fill="#c9a36a"/>')  # the door, west wall
+    parts.append("</svg>")
+    open(os.path.join(ASSETS, f"layout-{name}.svg"), "w", encoding="utf8", newline="\n").write("".join(parts))
+print("ok")

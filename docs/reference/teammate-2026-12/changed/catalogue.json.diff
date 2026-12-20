@@ -1,0 +1,122 @@
+diff --git a/control-server/src/catalogue.json b/control-server/src/catalogue.json
+--- a/control-server/src/catalogue.json
++++ b/control-server/src/catalogue.json
+@@ -26,12 +26,20 @@
+     { "value": "Beige", "name": "Beige Marble", "label": "Wall tile, beige marble", "swatch": "#d9c4a3" },
+     { "value": "Grey", "name": "Grey Marble", "label": "Wall tile, grey marble", "swatch": "#b8b9b6" },
+     { "value": "Calacatta", "name": "Calacatta White Marble", "label": "Wall tile, white marble with grey veins", "swatch": "linear-gradient(135deg,#f4f2ee 60%,#9b9893 62%,#f4f2ee 66%)" },
+     { "value": "Emerald", "name": "Emerald Green", "label": "Wall tile, deep green marble", "swatch": "linear-gradient(135deg,#22503f 55%,#7fae98 58%,#22503f 62%)" },
+     { "value": "BlackGold", "name": "Black & Gold Mosaic", "label": "Wall tile, black glass mosaic with gold inlay", "swatch": "repeating-linear-gradient(45deg,#0c0c0d 0 6px,#d4a04c 6px 8px)" }
+   ],
++  "floortile": [
++    { "value": "Stone", "name": "Honed Stone", "label": "Floor tile, honed stone, 600 x 600", "swatch": "#b9ab96" },
++    { "value": "Beige", "name": "Beige Marble", "label": "Floor tile, beige marble", "swatch": "#d9c4a3" },
++    { "value": "Grey", "name": "Grey Marble", "label": "Floor tile, grey marble", "swatch": "#b8b9b6" },
++    { "value": "Calacatta", "name": "Calacatta White Marble", "label": "Floor tile, white marble with grey veins", "swatch": "linear-gradient(135deg,#f4f2ee 60%,#9b9893 62%,#f4f2ee 66%)" },
++    { "value": "Emerald", "name": "Emerald Green", "label": "Floor tile, deep green marble", "swatch": "linear-gradient(135deg,#22503f 55%,#7fae98 58%,#22503f 62%)" },
++    { "value": "BlackGold", "name": "Black & Gold Mosaic", "label": "Floor tile, black glass mosaic with gold inlay", "swatch": "repeating-linear-gradient(45deg,#0c0c0d 0 6px,#d4a04c 6px 8px)" }
++  ],
+   "lighting": [
+     { "value": "Warm", "name": "Warm", "label": "Lighting, warm (~2700 K)", "swatch": "#FFE5C5", "hex": "#FFE5C5" },
+     { "value": "Daylight", "name": "Daylight", "label": "Lighting, daylight (~5000 K)", "swatch": "#FFFCF8", "hex": "#FFFCF8" },
+     { "value": "Evening", "name": "Evening", "label": "Evening: cove, niches and mirror glow, downlights dimmed", "swatch": "#FFDDB8", "hex": "#FFDDB8" },
+     { "value": "Night", "name": "Night", "label": "Night light: low glow, every light dimmed", "swatch": "#FFCEA6", "hex": "#FFCEA6" }
+   ],
+@@ -67,8 +75,97 @@
+   ],
+   "commodelidfinish": [
+     { "value": "White", "name": "White", "label": "White", "code": "-0", "swatch": "#f8f7f3" },
+     { "value": "Biscuit", "name": "Biscuit", "label": "Biscuit", "code": "-96", "swatch": "#e9dcc4" },
+     { "value": "Dune", "name": "Dune", "label": "Dune", "code": "-NY", "swatch": "#c9b89c" },
+     { "value": "Black", "name": "Black", "label": "Black Black", "code": "-7", "swatch": "#1d1c1b" }
++  ],
++  "kitchenlayout": [
++    { "value": "Galley", "name": "Galley", "label": "Two runs facing each other, sink and hob opposite", "note": "Sink, hob and fridge on the long walls", "image": "/assets/layout-Galley.svg" },
++    { "value": "LShape", "name": "L-shape", "label": "One long wall and one short wall", "note": "Leaves the far corner free", "image": "/assets/layout-LShape.svg" },
++    { "value": "Wall", "name": "Single wall", "label": "Everything on the long wall", "note": "Most open floor", "image": "/assets/layout-Wall.svg" },
++    { "value": "UShape", "name": "U-shape", "label": "Three walls of units", "note": "The most worktop and storage", "image": "/assets/layout-UShape.svg" }
++  ],
++  "sink": [
++    { "value": "A", "name": "Single Bowl", "brand": "Inhabit", "collection": "Kitchen", "model": "Concept K-S1", "label": "Stainless single bowl, 460 x 320 mm", "mount": "Inset, 600 mm unit", "image": "/assets/thumb-sink-A.png" },
++    { "value": "B", "name": "Double Bowl", "brand": "Inhabit", "collection": "Kitchen", "model": "Concept K-S2", "label": "Stainless double bowl", "mount": "Inset, 600 mm unit", "image": "/assets/thumb-sink-B.png" },
++    { "value": "C", "name": "Farmhouse Apron", "brand": "Inhabit", "collection": "Kitchen", "model": "Concept K-S3", "label": "Ceramic apron-front sink", "mount": "Undermount, apron front", "image": "/assets/thumb-sink-C.png" }
++  ],
++  "kitchentap": [
++    { "value": "A", "name": "Gooseneck", "brand": "Inhabit", "collection": "Kitchen", "model": "Concept K-T1", "label": "High-arc single-lever tap", "mount": "Deck, single hole", "image": "/assets/thumb-kitchentap-A.png" },
++    { "value": "B", "name": "Purist Pull-Out", "brand": "Kohler", "collection": "Purist", "model": "K-7505", "label": "Pull-out kitchen faucet, three-function sprayhead", "mount": "Deck, single hole", "image": "/assets/thumb-kitchentap-B.png" },
++    { "value": "C", "name": "Simplice Pull-Down", "brand": "Kohler", "collection": "Simplice", "model": "K-596", "label": "Pull-down kitchen faucet, three-function sprayhead", "mount": "Deck, single hole", "image": "/assets/thumb-kitchentap-C.png" }
++  ],
++  "hob": [
++    { "value": "A", "name": "Gas 4-Burner", "brand": "Inhabit", "collection": "Kitchen", "model": "Concept K-H1", "label": "60 cm gas hob, black glass, four burners", "mount": "Built-in worktop", "image": "/assets/thumb-hob-A.png" },
++    { "value": "B", "name": "Induction", "brand": "Inhabit", "collection": "Kitchen", "model": "Concept K-H2", "label": "60 cm induction hob, four zones", "mount": "Built-in worktop", "image": "/assets/thumb-hob-B.png" },
++    { "value": "C", "name": "Smeg Ceramic Hob", "brand": "Smeg", "collection": "Linea", "model": "SE364ETBM", "label": "60 cm ceramic hob, black glass, knobs (real model, BIM&CO)", "mount": "Built-in worktop", "image": "/assets/thumb-hob-C.png" }
++  ],
++  "hood": [
++    { "value": "A", "name": "Chimney", "brand": "Inhabit", "collection": "Kitchen", "model": "Concept K-X1", "label": "Wall chimney hood, stepped canopy", "mount": "Wall, ducted", "image": "/assets/thumb-hood-A.png" },
++    { "value": "B", "name": "Slim Canopy", "brand": "Inhabit", "collection": "Kitchen", "model": "Concept K-X2", "label": "Slim flat hood", "mount": "Wall, ducted", "image": "/assets/thumb-hood-B.png" }
++  ],
++  "fridge": [
++    { "value": "A", "name": "Top Freezer", "brand": "Inhabit", "collection": "Kitchen", "model": "Concept K-F1", "label": "Tall fridge with a freezer on top", "mount": "Free-standing, 600 mm slot", "image": "/assets/thumb-fridge-A.png" },
++    { "value": "B", "name": "Bottom Freezer", "brand": "Inhabit", "collection": "Kitchen", "model": "Concept K-F2", "label": "Tall fridge with a freezer drawer below", "mount": "Free-standing, 600 mm slot", "image": "/assets/thumb-fridge-B.png" },
++    { "value": "C", "name": "Side by Side", "brand": "Inhabit", "collection": "Kitchen", "model": "Concept K-F3", "label": "Two tall doors, fridge and freezer", "mount": "Free-standing, 600 mm slot", "image": "/assets/thumb-fridge-C.png" }
++  ],
++  "oven": [
++    { "value": "A", "name": "Single Oven Tower", "brand": "Inhabit", "collection": "Kitchen", "model": "Concept K-O1", "label": "Built-in oven at eye level, drawers below", "mount": "Tall unit, 600 mm slot", "image": "/assets/thumb-oven-A.png" },
++    { "value": "B", "name": "Oven and Microwave", "brand": "Inhabit", "collection": "Kitchen", "model": "Concept K-O2", "label": "Built-in oven with a microwave above", "mount": "Tall unit, 600 mm slot", "image": "/assets/thumb-oven-B.png" },
++    { "value": "C", "name": "Smeg Pyrolytic Oven", "brand": "Smeg", "collection": "Linea", "model": "SFPA6925N2", "label": "60 cm built-in pyrolytic oven, black glass (real model, BIM&CO)", "mount": "Tall unit, 600 mm slot", "image": "/assets/thumb-oven-C.png" }
++  ],
++  "doorfinish": [
++    { "value": "White", "name": "Cloud White", "label": "Cloud white, satin", "swatch": "#ecebe6" },
++    { "value": "Sage", "name": "Sage", "label": "Sage green, satin", "swatch": "#6f8a6a" },
++    { "value": "Walnut", "name": "Walnut", "label": "Walnut veneer", "swatch": "linear-gradient(135deg,#8a6040,#5c3d27)" },
++    { "value": "Navy", "name": "Navy", "label": "Deep navy, satin", "swatch": "#1c2d4d" },
++    { "value": "Charcoal", "name": "Charcoal", "label": "Charcoal, matt", "swatch": "#3a3b3e" },
++    { "value": "Clay", "name": "Clay", "label": "Terracotta clay, matt", "swatch": "#a4553c" }
++  ],
++  "hardwarefinish": [
++    { "value": "Brass", "name": "Brushed Brass", "label": "Brushed brass", "swatch": "linear-gradient(135deg,#d9bd7f,#a8803f)" },
++    { "value": "Black", "name": "Matte Black", "label": "Matte black", "swatch": "#1d1c1b" },
++    { "value": "Chrome", "name": "Polished Chrome", "label": "Polished chrome", "swatch": "linear-gradient(135deg,#f4f5f6,#9ea3a8 60%,#e6e8ea)" },
++    { "value": "Bronze", "name": "Brushed Bronze", "label": "Brushed bronze", "swatch": "linear-gradient(135deg,#8a6a4e,#4f3a2a)" }
++  ],
++  "worktop": [
++    { "value": "Quartz", "name": "White Quartz", "label": "White quartz, polished", "swatch": "#e3e2dd" },
++    { "value": "Granite", "name": "Black Granite", "label": "Black granite, polished", "swatch": "#1b1b1d" },
++    { "value": "Oak", "name": "Oak", "label": "Solid oak, oiled", "swatch": "linear-gradient(135deg,#d3a771,#b98a55)" },
++    { "value": "Concrete", "name": "Concrete", "label": "Cast concrete, honed", "swatch": "#8f8f8c" }
++  ],
++  "appliancefinish": [
++    { "value": "Steel", "name": "Stainless Steel", "label": "Stainless steel", "swatch": "linear-gradient(135deg,#f0f1f2,#9fa4a9 60%,#dfe1e3)" },
++    { "value": "Black", "name": "Black", "label": "Black steel", "swatch": "#1d1d1f" },
++    { "value": "White", "name": "White", "label": "White enamel", "swatch": "#f1f1ee" }
++  ],
++  "splashback": [
++    { "value": "White", "name": "White Metro", "label": "Gloss white metro tile, 15 x 7.5 cm", "swatch": "#ededea" },
++    { "value": "Sage", "name": "Sage Metro", "label": "Gloss sage metro tile", "swatch": "#6b8664" },
++    { "value": "Navy", "name": "Navy Metro", "label": "Gloss navy metro tile", "swatch": "#1d3158" },
++    { "value": "Beige", "name": "Beige Marble", "label": "Beige marble tile", "swatch": "#d9c4a3" },
++    { "value": "Grey", "name": "Grey Marble", "label": "Grey marble tile", "swatch": "#b8b9b6" },
++    { "value": "Calacatta", "name": "Calacatta White Marble", "label": "White marble with grey veins", "swatch": "linear-gradient(135deg,#f4f2ee 60%,#9b9893 62%,#f4f2ee 66%)" },
++    { "value": "Emerald", "name": "Emerald Green", "label": "Deep green marble", "swatch": "linear-gradient(135deg,#22503f 55%,#7fae98 58%,#22503f 62%)" },
++    { "value": "BlackGold", "name": "Black & Gold Mosaic", "label": "Black glass mosaic with gold inlay", "swatch": "repeating-linear-gradient(45deg,#0c0c0d 0 6px,#d4a04c 6px 8px)" }
++  ],
++  "kitchenwall": [
++    { "value": "Cream", "name": "Warm Cream", "label": "Warm cream paint", "swatch": "#ede6d6" },
++    { "value": "Sage", "name": "Sage", "label": "Sage paint", "swatch": "#8a9a7f" },
++    { "value": "Clay", "name": "Clay", "label": "Clay paint", "swatch": "#b97156" },
++    { "value": "Mist", "name": "Blue Mist", "label": "Blue-grey paint", "swatch": "#8fa0ad" },
++    { "value": "Slate", "name": "Slate", "label": "Slate paint", "swatch": "#3e4246" }
++  ],
++  "kitchenfloor": [
++    { "value": "Stone", "name": "Honed Stone", "label": "Honed stone, 600 x 600", "swatch": "#c9bfae" },
++    { "value": "Oak", "name": "Oak Boards", "label": "Oak boards", "swatch": "linear-gradient(135deg,#c9955e,#a8763f)" },
++    { "value": "Slate", "name": "Dark Slate", "label": "Dark slate tile", "swatch": "#4a4b4d" },
++    { "value": "Ash", "name": "Pale Ash", "label": "Pale ash stone", "swatch": "#d7d6d3" }
++  ],
++  "kitchenlighting": [
++    { "value": "Warm", "name": "Warm", "label": "Warm light (~2700 K)", "swatch": "#FFE5C5", "hex": "#FFE5C5" },
++    { "value": "Daylight", "name": "Daylight", "label": "Daylight (~5000 K), bright", "swatch": "#FFFCF8", "hex": "#FFFCF8" },
++    { "value": "Evening", "name": "Evening", "label": "Evening: panel low, strips and downlights glow", "swatch": "#FFDDB8", "hex": "#FFDDB8" },
++    { "value": "Night", "name": "Night", "label": "Night light: every light low", "swatch": "#FFCEA6", "hex": "#FFCEA6" }
+   ]
+ }

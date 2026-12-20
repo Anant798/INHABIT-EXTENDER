@@ -1,0 +1,128 @@
+# Cleans BlenderKit props for the real-time kitchen: one mesh per material, decimated, real size, origin at the middle of the base,
+# colour maps shrunk into blender/textures/P_*.jpg. Writes blender/props/<name>.blend (read by build_kitchen.py).
+#   blender -b --python blender/prep_props.py
+# The source files are BlenderKit downloads in ~/blenderkit_data/models (free assets, downloaded in Blender with BlenderKit).
+import bpy, bmesh, os, json, glob
+from mathutils import Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+HOME = os.path.expanduser("~/blenderkit_data/models")
+TEXOUT = os.path.join(HERE, "textures")
+# name: (folder prefix in blenderkit_data, triangles wanted, scale)
+PROPS = {
+    "oilbottles": ("kitchen-set-7-oi", 9000, 1.0),
+    "fruitbowl": ("simple-fruit-bow", 24000, 1.0),
+    "basil": ("potted-plant-bas", 30000, 0.6),
+}
+
+
+def upstream_image(sock, seen=None):
+    """The first image texture feeding a socket, looking back through colour mixing."""
+    for l in sock.links:
+        n = l.from_node
+        if n.type == "TEX_IMAGE" and n.image:
+            return n.image
+        for i in n.inputs:
+            if i.type == "RGBA" and i.links:
+                r = upstream_image(i)
+                if r:
+                    return r
+    return None
+
+
+def describe(mat, name):
+    b = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None) if mat.use_nodes else None
+    if not b:
+        return {"color": [0.75, 0.8, 0.76], "rough": 0.05, "metal": 0.0, "glass": True, "img": None}  # a glass shader (no Principled): clear glass
+    col = list(b.inputs["Base Color"].default_value)[:3]
+    trans = b.inputs["Transmission Weight"].default_value if "Transmission Weight" in b.inputs else 0
+    img = upstream_image(b.inputs["Base Color"])
+    metal = b.inputs["Metallic"].default_value
+    if metal > 0.5:
+        img = None   # a metal is a flat steel; its colour map was a projected texture
+        col = [0.6, 0.6, 0.62]
+    return {"color": col, "rough": b.inputs["Roughness"].default_value, "metal": metal, "glass": trans > 0.5, "img": img}
+
+
+for prop, (prefix, tris, scale) in PROPS.items():
+    src = glob.glob(os.path.join(HOME, prefix + "*", "*.blend"))[0]
+    bpy.ops.wm.open_mainfile(filepath=src)
+    meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+    info = {}
+    # bake each object's world transform into its mesh, then group the faces by material
+    groups = {}
+    for o in meshes:
+        me = o.data
+        for k, m in enumerate(me.materials):
+            if m and m.name not in info:
+                info[m.name] = describe(m, m.name)
+        bm = bmesh.new(); bm.from_mesh(me)
+        bm.transform(o.matrix_world)
+        bmesh.ops.triangulate(bm, faces=bm.faces)
+        for f in bm.faces:
+            mn = me.materials[f.material_index].name if f.material_index < len(me.materials) and me.materials[f.material_index] else "none"
+            groups.setdefault(mn, []).append((bm, f))
+        o["_bm"] = None
+        groups.setdefault("__keep", []).append(bm)
+    out = {}
+    for mn, items in groups.items():
+        if mn == "__keep":
+            continue
+        nb = bmesh.new()
+        uvs = nb.loops.layers.uv.new("UVMap")
+        for bm, f in items:
+            suv = bm.loops.layers.uv.active
+            vs = [nb.verts.new(v.co) for v in f.verts]
+            try:
+                nf = nb.faces.new(vs)
+            except ValueError:
+                continue
+            if suv:
+                for lo, ln in zip(f.loops, nf.loops):
+                    ln[uvs].uv = lo[suv].uv
+        bmesh.ops.remove_doubles(nb, verts=nb.verts, dist=1e-5)
+        out[mn] = nb
+    for j, (mn, d) in enumerate(info.items()):  # colour maps out now: the scene is reset below
+        d["tex"] = None
+        if d["img"] is not None:
+            d["tex"] = f"P_{prop}_{j}_D"
+            img = d["img"]
+            w, h = img.size
+            if max(w, h) > 512:
+                img.scale(int(w * 512 / max(w, h)), int(h * 512 / max(w, h)))
+            img.file_format = "JPEG"
+            img.filepath_raw = os.path.join(TEXOUT, d["tex"] + ".jpg")
+            img.save()
+            d["img"] = None
+    # real size, origin at the middle of the base
+    lo = Vector((1e9,) * 3); hi = Vector((-1e9,) * 3)
+    for nb in out.values():
+        for v in nb.verts:
+            for i in range(3):
+                lo[i] = min(lo[i], v.co[i]); hi[i] = max(hi[i], v.co[i])
+    ctr = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))
+    total = sum(len(nb.faces) for nb in out.values())
+    ratio = min(1.0, tris / max(total, 1))
+    for nb in out.values():
+        bmesh.ops.translate(nb, verts=nb.verts, vec=-ctr)
+        bmesh.ops.scale(nb, verts=nb.verts, vec=Vector((scale,) * 3), space=__import__("mathutils").Matrix.Identity(4))
+    # fresh scene holding the cleaned objects
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    coll = bpy.context.scene.collection
+    meta = {}
+    for k, (mn, nb) in enumerate(out.items()):
+        me = bpy.data.meshes.new(f"{prop}_{k}")
+        nb.to_mesh(me); nb.free()
+        ob = bpy.data.objects.new(f"{prop}__{k}", me); coll.objects.link(ob)
+        bpy.context.view_layer.objects.active = ob
+        if ratio < 1:
+            md = ob.modifiers.new("d", "DECIMATE"); md.ratio = ratio
+            bpy.ops.object.modifier_apply(modifier=md.name)
+        d = info[mn] if mn in info else {"color": [0.5, 0.5, 0.5], "rough": 0.5, "metal": 0, "glass": False, "img": None}
+        tex = d["tex"]
+        mat = bpy.data.materials.new(f"M_P_{prop}_{k}")
+        meta[mat.name] = {"tex": tex, "color": [round(c, 4) for c in d["color"]], "rough": round(d["rough"], 3), "metal": round(d["metal"], 3), "glass": bool(d["glass"])}
+        mat["inhabit"] = json.dumps(meta[mat.name])
+        me.materials.append(mat)
+        print("PROP", prop, k, mn, len(me.polygons), meta[mat.name])
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "props", prop + ".blend"))

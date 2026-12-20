@@ -1,0 +1,93 @@
+diff --git a/control-server/src/plan.test.ts b/control-server/src/plan.test.ts
+--- a/control-server/src/plan.test.ts
++++ b/control-server/src/plan.test.ts
+@@ -66,14 +66,17 @@ test("2D moves: an offset moves the item's box and changes its clear-in-front fi
+   assert.equal(swapped.off.dx, 300);
+   // Dropped 30 mm off the ledge it backs onto: snaps flush. Dragged past the walls: kept inside.
+   assert.equal(JSON.stringify(P.place(plan, {}, {}, "commode", { dx: 30, dy: 0 })), JSON.stringify({ dx: 0, dy: 0, r: 0 })); // objects from the sandbox: compare values
+   const far = P.place(plan, {}, {}, "commode", { dx: -900, dy: 9000 })!;
+   const b = P.prepare(plan, {}, { commode: far }).items.find((i) => i.category === "commode")!.box;
+   assert.ok(b.x0 >= 0 && b.y1 <= plan.room.d);
+-  // A wall item only slides along its wall; a tap goes with the basin.
+-  assert.equal(P.place(plan, {}, {}, "warmer", { dx: 100, dy: 400 })!.dy, 0);
++  // A wall item dropped near another wall goes onto that wall, turned to face the room, flush; a tap goes with the basin.
++  const wm = P.place(plan, {}, {}, "warmer", { dx: 1500, dy: 400 })!;
++  const wb = P.prepare(plan, {}, { warmer: wm }).items.find((i) => i.key === "warmer")!;
++  assert.ok(wb.box.x1 >= plan.room.w - 1 || wb.box.x0 <= 1 || wb.box.y0 <= 1 || wb.box.y1 >= plan.room.d - 1, "flush with a wall");
++  assert.ok(wm.r >= 0 && wm.r < 4);
+   const tap = P.prepare(plan, {}, { washbasin: { dx: -200, dy: 100 } }).items.find((i) => i.category === "tap")!;
+   assert.equal(JSON.stringify(tap.off), JSON.stringify({ dx: -200, dy: 100 }));
+   // The basin stands on the vanity: moving the vanity takes the basin and the tap with it.
+   const withVanity = P.prepare(plan, {}, { vanity: { dx: -300, dy: 0 } }).items;
+   for (const c of ["washbasin", "tap"]) assert.equal(withVanity.find((i) => i.category === c)!.off.dx, -300, c);
+ });
+@@ -168,6 +171,69 @@ test("a room from an uploaded plan: walls, floor and ceiling fit the new size; f
+   // The door: on the west wall, 1300 mm from its south end.
+   const o = (P as unknown as { doorLayout(p: unknown, d: object): { dx: number; dy: number } }).doorLayout(R, { wall: "W", at: 1300 });
+   const door = P.prepare(R, {}, { "door-0": o }).doors[0] as unknown as { wall: string; opening: { from: number; to: number } };
+   assert.equal(door.wall, "W");
+   assert.equal((door.opening.from + door.opening.to) / 2, 1300);
+ });
++
++test("the mirror hangs above the basin: it follows the basin along the wall and slides on its own; the roll holder goes with the commode", () => {
++  const plan = JSON.parse(fs.readFileSync(path.join(ASSETS, "plan.json"), "utf8"));
++  const mirror0 = P.prepare(plan, {}, {}).items.find((i) => i.id === "mirror")!;
++  assert.ok(mirror0, "the mirror is an item of the plan");
++  // the basin moved 200 mm along the east wall: the mirror goes the same 200 mm, and no further
++  const basin = P.prepare(plan, {}, { washbasin: { dx: 0, dy: 200 } }).items.find((i) => i.category === "washbasin")!;
++  const wide = P.prepare(plan, {}, { washbasin: { dx: 0, dy: 200 } }).items.find((i) => i.id === "mirror")!;
++  assert.equal(Math.round(basin.off.dy), 200);
++  assert.equal(Math.round(wide.box.y0 - mirror0.box.y0), 200);
++  // its own shift adds to that
++  const own = P.prepare(plan, {}, { washbasin: { dx: 0, dy: 200 }, mirror: { dx: 0, dy: -50 } }).items.find((i) => i.id === "mirror")!;
++  assert.equal(Math.round(own.box.y0 - mirror0.box.y0), 150);
++  // the basin turned to another wall takes the mirror with it: the mirror turns too (long side now across x)
++  const turned = P.prepare(plan, {}, { washbasin: { dx: 0, dy: 0, r: 1 } }).items.find((i) => i.id === "mirror")!;
++  assert.ok(turned.box.x1 - turned.box.x0 > turned.box.y1 - turned.box.y0, "turned with the basin");
++  // a mirror dropped near the west wall hangs on it, flush, turned round
++  const drop = P.place(plan, {}, {}, "mirror", { dx: -2000, dy: 0, r: 0 })!;
++  const dm = P.prepare(plan, {}, { mirror: drop }).items.find((i) => i.id === "mirror")!;
++  assert.equal(drop.r, 2);
++  assert.ok(dm.box.x0 <= 1, "flush with the west wall");
++  // 3D: the mirror's glass, its ring of lights and its reflection move together; the holder and roll move with the commode
++  const m = P.moves3d(plan, {}, { commode: { dx: 0, dy: -300, r: 0 }, washbasin: { dx: 0, dy: 200 } });
++  const at = (name: string) => m.find((x) => x.objects.includes(name))!;
++  for (const n of ["MirrorReflection", "L_Mirror_Back_3"]) assert.equal(Math.round(at(n).ty), Math.round(at("SM_Mirror").ty), n);
++  assert.equal(Math.round(at("SM_Mirror").ty), 200);
++  for (const n of ["SM_RollHolder_Arm", "SM_RollHolder_Rose", "SM_ToiletRoll"]) assert.equal(Math.round(at(n).ty), Math.round(at("SM_Commode_A").ty), n);
++  assert.equal(Math.round(at("SM_Commode_A").ty), -300);
++});
++
++test("the floor tile has the wall tile's options, with the honed stone first", () => {
++  assert.deepEqual(OPTIONS.floortile, ["Stone", ...OPTIONS.walltile]);
++  const cat = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "src", "catalogue.json"), "utf8"));
++  assert.deepEqual(cat.floortile.map((o: { value: string }) => o.value), OPTIONS.floortile);
++});
++
++test("the hand towel hook rides with the basin and the mirror, across walls, and the towel bar and warmer turn", () => {
++  const plan = JSON.parse(fs.readFileSync(path.join(ASSETS, "plan.json"), "utf8"));
++  const at = (L: Record<string, { dx: number; dy: number; r?: number }>, id: string) => P.prepare(plan, {}, L).items.find((i) => i.id === id)!;
++  assert.equal(Math.round(at({ washbasin: { dx: 0, dy: 200 } }, "hook").box.y0 - at({}, "hook").box.y0), 200);
++  const L = { washbasin: { dx: 0, dy: 0, r: 1 } }; // the basin turned onto another wall: all three turn with it
++  for (const id of ["mirror", "hook"]) {
++    const a = at({}, id).box, b = at(L, id).box;
++    assert.ok(Math.abs(b.x1 - b.x0 - (a.y1 - a.y0)) < 2, id + " turned with the basin");
++  }
++  for (const key of ["warmer", "towelbar"]) {
++    const t = P.place(plan, {}, {}, key, { dx: 0, dy: 0, r: 1 })!;
++    assert.equal(t.r, 1, key + " turns");
++  }
++});
++
++test("a basin dropped near another wall hangs on it, turned, and the mirror and hook come along parallel to that wall", () => {
++  const plan = JSON.parse(fs.readFileSync(path.join(ASSETS, "plan.json"), "utf8"));
++  const drop = P.place(plan, {}, {}, "washbasin", { dx: -1500, dy: 900, r: 0 })!;
++  const it = P.prepare(plan, {}, { washbasin: drop }).items;
++  const box = (id: string) => it.find((i) => i.id === id || i.category === id)!.box;
++  assert.ok(box("washbasin").y1 >= plan.room.d - 1, "flush with the north wall");
++  for (const id of ["mirror", "hook"]) {
++    const b = box(id);
++    assert.ok(id === "hook" ? b.y1 - b.y0 > b.x1 - b.x0 : b.x1 - b.x0 > b.y1 - b.y0, id + " faces the room from the north wall"); // the hook sticks out 60 mm, 24 wide
++    assert.ok(b.y1 >= plan.room.d - 80, id + " is on the north wall");
++  }
++});

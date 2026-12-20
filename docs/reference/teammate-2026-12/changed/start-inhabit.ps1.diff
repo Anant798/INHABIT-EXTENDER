@@ -1,0 +1,27 @@
+diff --git a/package/start-inhabit.ps1 b/package/start-inhabit.ps1
+--- a/package/start-inhabit.ps1
++++ b/package/start-inhabit.ps1
+@@ -18,17 +18,22 @@ Write-Host ''
+ Write-Host '  inhabit' -ForegroundColor White
+ Write-Host '  Starting... (about a minute)' -ForegroundColor Gray
+ 
+ & (Join-Path $app 'stop-inhabit.ps1') -Quiet  # anything left from an earlier run
+ 
+ $node = Join-Path $app 'node\node.exe'
++# The picture server's web port: 8080, or the next free one when something else on this PC already uses it (a dev web
++# server on 8080 took it once, and the room never showed). The control server proxies the room's picture from it.
++$playerPort = 8080
++while (Get-NetTCPConnection -State Listen -LocalPort $playerPort -ErrorAction SilentlyContinue) { $playerPort++ }
++$env:STREAM_PORT = $playerPort
+ $env:INHABIT_TOOLS = Join-Path $app 'tools'
+ $env:FFMPEG_BIN = Join-Path $app 'ffmpeg\ffmpeg.exe'
+ Start-Process $node -ArgumentList 'dist/server.js' -WorkingDirectory (Join-Path $app 'control-server') -WindowStyle Hidden `
+     -RedirectStandardOutput (Join-Path $logs 'server.log') -RedirectStandardError (Join-Path $logs 'server-errors.log')
+-Start-Process $node -ArgumentList "dist/index.js --serve --http_root www --player_port 8080 --streamer_port 8888 --peer_options_file `"$app\tools\stream-peer-options.json`"" `
++Start-Process $node -ArgumentList "dist/index.js --serve --http_root www --player_port $playerPort --streamer_port 8888 --peer_options_file `"$app\tools\stream-peer-options.json`"" `
+     -WorkingDirectory (Join-Path $app 'tools\bin\ps-web\SignallingWebServer') -WindowStyle Hidden `
+     -RedirectStandardOutput (Join-Path $logs 'stream.log') -RedirectStandardError (Join-Path $logs 'stream-errors.log')
+ function Start-Room {
+     Start-Process (Join-Path $app 'unreal\Inhabit.exe') -ArgumentList @(
+         '-RenderOffscreen', '-ResX=1920', '-ResY=1080', '-PixelStreamingConnectionURL=ws://localhost:8888', '-nosplash', '-unattended',
+         '-PixelStreamingEncoderCodec=AV1')  # H.264 (the default) leaked ~1.4 GB a minute while watched, until Windows ran out of memory

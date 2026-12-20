@@ -1,0 +1,168 @@
+// The kitchen's 2D floor plan (PC display, "2D Floor Plan" while the kitchen shows): the room, door, every unit in its slot with
+// its size, the aisle, and the work triangle (sink - hob - fridge). Units that may move are tapped, then the slot they go to
+// (the one there swaps places); handlers.pick(unit, slot) is told. Geometry from tablet/assets/kitchen.json.
+// A unit can also be dragged onto a slot (handlers.drop), the camera dragged (handlers.camera), a furniture set picked (handlers.preset).
+// aside may be null (the tablet draws only the plan). Drawn in millimetres, north up. Uses plan.css for the side panel.
+window.InhabitKitchenPlan = (function () {
+  const NS = "http://www.w3.org/2000/svg";
+  const COLOURS = { SK: "#cfe3ee", HB: "#f1d3ae", F: "#d9dcdf", OV: "#d9dcdf", DW: "#cfd3d7" };
+  const NAMES = { F: "Fridge", SK: "Sink", HB: "Hob + hood", DW: "Dishwasher", OV: "Oven tower" };
+  const el = (tag, attrs, text) => {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+
+  const CAM = { x: 300, y: 1219, margin: 150 }; // the kitchen camera: plan mm from the south-west corner, looking east
+  const sameSet = (a, b) => Object.keys(a).every((u) => a[u] === b[u]);
+  // The ready-made furniture sets of a layout, each flagged when it is what stands now.
+  function sets(K, layoutName, arrangement) {
+    const lay = K.layouts[layoutName] || K.layouts[Object.keys(K.layouts)[0]];
+    const arr = arrangement && Object.keys(arrangement).every((u) => u in lay.assign) ? arrangement : lay.assign;
+    return ((K.presets || {})[layoutName] || []).map((p) => ({ ...p, current: sameSet(p.assign, arr) }));
+  }
+
+  // opts: { camera: {dx,dy} offset, yaw: view turn in degrees }
+  function render(svg, aside, K, layoutName, arrangement, picked, handlers, opts) {
+    opts = opts || {};
+    const lay = K.layouts[layoutName] || K.layouts[Object.keys(K.layouts)[0]];
+    const arr = arrangement && Object.keys(arrangement).every((u) => u in lay.assign) ? arrangement : lay.assign;
+    const W = K.room.w, D = K.room.d, x0 = K.origin[0] * 1000, M = 400;
+    svg.setAttribute("viewBox", `${-M} ${-M} ${W + 2 * M} ${D + 2 * M}`);
+    svg.replaceChildren();
+    svg._k = { W, D, M };
+    svg.style.touchAction = "pan-y";
+    const X = (m) => m * 1000 - x0, Y = (m) => D - m * 1000;     // Blender metres -> plan mm, north up
+    const kids = [];
+    kids.push(el("rect", { x: -200, y: -200, width: W + 400, height: D + 400, fill: "#2B2927" }));
+    kids.push(el("rect", { x: 0, y: 0, width: W, height: D, fill: "#fff" }));
+    // the door, west wall: a gap and its swing
+    const d0 = Y(1.669), d1 = Y(0.769);
+    kids.push(el("rect", { x: -205, y: d0, width: 210, height: d1 - d0, fill: "#fff" }));
+    kids.push(el("path", { d: `M 0 ${d1} L 900 ${d1} A 900 900 0 0 0 0 ${d1 - 900}`, fill: "none", stroke: "#8C857B", "stroke-width": 8, "stroke-dasharray": "30 24" }));
+    kids.push(el("text", { x: 60, y: (d0 + d1) / 2 + 30, "font-size": 70, fill: "#8C857B" }, "door"));
+    // units
+    const byUnit = {};
+    for (const [unit, slot] of Object.entries(arr)) {
+      const s = K.slots[slot], flat = s.theta === 0 || s.theta === 180;
+      const w = (flat ? K.slotWidth : K.slotDepth) * 1000, h = (flat ? K.slotDepth : K.slotWidth) * 1000;
+      const cx = X(s.c[0]), cy = Y(s.c[1]);
+      byUnit[unit] = { cx, cy, slot };
+      const movable = unit in K.movable;
+      if ((K.needsFront || []).includes(unit)) { // the floor its door needs: 600 mm in front
+        const th = (s.theta * Math.PI) / 180, reach = K.slotDepth * 500 + 300; // from the slot's centre to the middle of the zone
+        const zx = cx - Math.sin(th) * reach, zy = cy - Math.cos(th) * reach, zw = flat ? w : 600, zh = flat ? 600 : h; // plan y is down
+        kids.push(el("rect", { x: zx - zw / 2, y: zy - zh / 2, width: zw, height: zh, fill: "rgba(176,141,87,.10)", stroke: "#B08D57", "stroke-width": 6, "stroke-dasharray": "24 18", "pointer-events": "none" }));
+      }
+      const g = el("g", { class: movable ? "kunit movable" : "kunit", "data-unit": unit, "data-slot": slot, style: movable ? "cursor:grab;touch-action:none" : "" });
+      g.appendChild(el("rect", { x: cx - w / 2, y: cy - h / 2, width: w, height: h, rx: 14, fill: COLOURS[unit] || "#ece7df",
+        stroke: unit === picked ? "#B08D57" : "#2B2927", "stroke-width": unit === picked ? 22 : 8 }));
+      g.appendChild(el("text", { x: cx, y: cy - 10, "text-anchor": "middle", "font-size": 62, "font-weight": 600, fill: "#2B2927" }, movable ? NAMES[unit] : "Cabinet"));
+      g.appendChild(el("text", { x: cx, y: cy + 62, "text-anchor": "middle", "font-size": 50, fill: "#6B655C" }, `${Math.round((flat ? w : h))} mm`));
+      if (movable) g.addEventListener("pointerdown", (e) => startDrag(e, g, unit, slot));
+      else g.onclick = () => handlers && handlers.pick && handlers.pick(unit, slot);
+      kids.push(g);
+    }
+    // the work triangle
+    const tri = ["SK", "HB", "F"].filter((u) => byUnit[u]);
+    let legs = [];
+    if (tri.length === 3) {
+      for (let i = 0; i < 3; i++) {
+        const a = byUnit[tri[i]], b = byUnit[tri[(i + 1) % 3]];
+        const len = Math.hypot(a.cx - b.cx, a.cy - b.cy);
+        legs.push({ a: tri[i], b: tri[(i + 1) % 3], len });
+        kids.push(el("line", { x1: a.cx, y1: a.cy, x2: b.cx, y2: b.cy, stroke: "#9a7a45", "stroke-width": 9, "stroke-dasharray": "40 30", "pointer-events": "none" }));
+      }
+    }
+    // overall dimensions
+    const dim = (x1, y1, x2, y2, label, rot) => {
+      kids.push(el("line", { x1, y1, x2, y2, stroke: "#9a7a45", "stroke-width": 6 }));
+      kids.push(el("text", { x: (x1 + x2) / 2, y: (y1 + y2) / 2 - 24, "text-anchor": "middle", "font-size": 62, fill: "#9a7a45", transform: rot ? `rotate(-90 ${(x1 + x2) / 2 - 24} ${(y1 + y2) / 2})` : "" }, label));
+    };
+    dim(0, -290, W, -290, `${W} mm`);
+    kids.push(el("text", { x: -290, y: D / 2, "text-anchor": "middle", "font-size": 62, fill: "#9a7a45", transform: `rotate(-90 -290 ${D / 2})` }, `${D} mm`));
+    // the 3D view's camera (drag it; it faces where the view looks)
+    const cc = { dx: (opts.camera && opts.camera.dx) || 0, dy: (opts.camera && opts.camera.dy) || 0 };
+    const cx0 = Math.max(CAM.margin, Math.min(W - CAM.margin, CAM.x + cc.dx)), cy0 = Math.max(CAM.margin, Math.min(D - CAM.margin, CAM.y + cc.dy));
+    const cam = el("g", { class: "movable cam", style: "cursor:grab;touch-action:none" });
+    cam.appendChild(el("title", {}, "3D view: drag to stand somewhere else"));
+    const at = el("g", { transform: `translate(${cx0} ${D - cy0})` });
+    const turned = el("g", { class: "cam-turn", transform: `rotate(${opts.yaw || 0})` });
+    const R = 800, h = (50 * Math.PI) / 180;
+    turned.appendChild(el("path", { class: "cam-cone", d: `M0,0 L${R * Math.cos(h)},${-R * Math.sin(h)} A${R},${R} 0 0 1 ${R * Math.cos(h)},${R * Math.sin(h)} Z` }));
+    turned.appendChild(el("rect", { class: "cam-body", x: -130, y: -95, width: 190, height: 190, rx: 30 }));
+    turned.appendChild(el("path", { class: "cam-body", d: "M60,-60 L150,-110 L150,110 L60,60 Z" }));
+    turned.appendChild(el("circle", { class: "cam-dot", cx: -35, cy: 0, r: 42 }));
+    at.appendChild(turned); cam.appendChild(at);
+    cam.addEventListener("pointerdown", (e) => startDrag(e, cam, "camera", null));
+    kids.push(cam);
+    svg.append(...kids);
+
+    function toPlan(e) { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; }
+    function startDrag(e, g, unit, slot) {
+      e.preventDefault();
+      try { g.setPointerCapture(e.pointerId); } catch (_) { /* pointer already gone */ }
+      const start = toPlan(e), sx = e.clientX, sy = e.clientY, base = g.getAttribute("transform") || "";
+      let d = null;
+      const move = (ev) => {
+        if (!d && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; // a tap is not a drag
+        const [x, y] = toPlan(ev);
+        d = [x - start[0], y - start[1]];
+        g.setAttribute("transform", `translate(${d[0]} ${d[1]})`);
+        g.style.cursor = "grabbing";
+        if (unit !== "camera") { // light the slot it would land on
+          const t = nearest(x, y);
+          for (const r of svg.querySelectorAll(".kdrop")) r.remove();
+          const bad = t && shut(unit, t.slot);
+          if (t) svg.insertBefore(el("rect", { class: "kdrop", x: t.cx - t.w / 2, y: t.cy - t.h / 2, width: t.w, height: t.h, rx: 14, fill: "none", stroke: bad ? "#B3402F" : "#B08D57", "stroke-width": 18, "pointer-events": "none" }), g);
+        }
+      };
+      const end = (ev) => {
+        g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", end); g.removeEventListener("pointercancel", end);
+        for (const r of svg.querySelectorAll(".kdrop")) r.remove();
+        g.setAttribute("transform", base); g.style.cursor = "grab";
+        if (ev.type === "pointercancel") return;
+        if (!d) { if (unit !== "camera" && handlers && handlers.pick) handlers.pick(unit, slot); return; }
+        const [x, y] = toPlan(ev);
+        if (unit === "camera") {
+          const nx = Math.max(CAM.margin, Math.min(W - CAM.margin, cx0 + d[0])), ny = Math.max(CAM.margin, Math.min(D - CAM.margin, cy0 - d[1]));
+          if (handlers && handlers.camera) handlers.camera({ dx: Math.round(nx - CAM.x), dy: Math.round(ny - CAM.y) });
+        } else {
+          const t = nearest(x, y);
+          if (t && t.slot !== slot && handlers && handlers.drop && !shut(unit, t.slot)) handlers.drop(unit, t.slot);
+        }
+      };
+      g.addEventListener("pointermove", move); g.addEventListener("pointerup", end); g.addEventListener("pointercancel", end);
+    }
+    function shut(unit, slot) { return (K.needsFront || []).includes(unit) && ((K.blocked || {})[layoutName] || []).includes(slot); } // a door with no room to open
+    function nearest(x, y) { // the slot a point is over (by centre distance, within one unit)
+      let best = null;
+      for (const [name, s] of Object.entries(K.slots)) {
+        const flat = s.theta === 0 || s.theta === 180, w = (flat ? K.slotWidth : K.slotDepth) * 1000, h = (flat ? K.slotDepth : K.slotWidth) * 1000;
+        const cx = X(s.c[0]), cy = Y(s.c[1]), dd = Math.hypot(x - cx, y - cy);
+        if (Math.abs(x - cx) <= w / 2 + 150 && Math.abs(y - cy) <= h / 2 + 150 && (!best || dd < best.dd)) best = { slot: name, cx, cy, w, h, dd };
+      }
+      return best;
+    }
+
+    if (!aside) return;
+    // side panel
+    const runs = lay.runs;
+    const depth = K.slotDepth * 1000;
+    const aisle = runs.includes("N") && runs.includes("S") ? D - 2 * depth : runs.includes("E") ? W - depth : null;
+    const total = legs.reduce((n, l) => n + l.len, 0) / 1000;
+    const rows = Object.entries(arr).map(([u, s]) => `<tr><td>${u in K.movable ? K.movable[u] : "Cabinet"}</td><td class="n">${s}</td></tr>`).join("");
+    aside.innerHTML = `<h1>Kitchen</h1><p class="sub">${lay.label}: ${lay.note}. ${W} x ${D} mm, ceiling ${K.room.ceiling} mm.</p>
+      <dl><dt>Units</dt><dd>${Object.keys(arr).length} of ${K.slotWidth * 1000 | 0} mm</dd>
+      ${aisle ? `<dt>Clear aisle</dt><dd>${Math.round(aisle)} mm</dd>` : ""}
+      ${legs.length ? `<dt>Work triangle</dt><dd>${total.toFixed(1)} m<small>${total >= 3.6 && total <= 7.9 ? "comfortable (3.6 to 7.9 m)" : total < 3.6 ? "tight (under 3.6 m)" : "long (over 7.9 m)"}</small></dd>` : ""}</dl>
+      ${legs.length ? `<table><thead><tr><th>Leg</th><th>Length</th></tr></thead><tbody>${legs.map((l) => `<tr><td>${NAMES[l.a]} to ${NAMES[l.b]}</td><td class="n">${(l.len / 1000).toFixed(2)} m</td></tr>`).join("")}</tbody></table>` : ""}
+      <table><thead><tr><th>Unit</th><th>Slot</th></tr></thead><tbody>${rows}</tbody></table>
+      ${sets(K, layoutName, arr).length ? `<div class="ksets"><b>Furniture sets</b>${sets(K, layoutName, arr).map((p) => `<button type="button" class="kset${p.current ? " on" : ""}" data-set="${p.name}" title="${p.note}">${p.name}</button>`).join("")}</div>` : ""}
+      <p class="foot">Drag a fridge, sink, hob, dishwasher or oven onto the slot where it should stand (or tap it, then tap the slot): the one there swaps places, and the 3D room follows. The dashed floor in front of a fridge, dishwasher or oven is where its door opens: it must stay clear. Drag the camera to change where the 3D view stands.
+      ${picked ? `<br><b>${NAMES[picked]} picked.</b>` : ""}</p>`;
+    for (const b of aside.querySelectorAll(".kset")) b.onclick = () => handlers && handlers.preset && handlers.preset(b.dataset.set);
+  }
+  return { render, sets, look(svg, yaw) { const t = svg.querySelector(".cam-turn"); if (t) t.setAttribute("transform", `rotate(${yaw || 0})`); } };
+})();

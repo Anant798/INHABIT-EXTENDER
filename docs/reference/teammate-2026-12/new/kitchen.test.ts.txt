@@ -1,0 +1,153 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as path from "path";
+import WebSocket from "ws";
+import { createServer } from "./server";
+import { loadKitchen, slotMove, kitchenMoves, arrange, defaultArrangement, Kitchen } from "./kitchen";
+import { handle, addressed, OPTIONS } from "./intent";
+
+const K = loadKitchen(path.join(__dirname, "..", "..", "tablet", "assets")) as Kitchen;
+
+test("every unit's move puts its slot's centre on the target slot's centre, turned to face the same way", () => {
+  assert.ok(K, "tablet/assets/kitchen.json (blender/build_kitchen.py)");
+  for (const [layout, lay] of Object.entries(K.layouts)) {
+    for (const [unit, slot] of Object.entries(lay.assign)) {
+      const m = slotMove(K, unit, slot);
+      const a = K.slots[K.built[unit]], b = K.slots[slot];
+      // Unreal: x east, y flipped; yaw turns x toward y
+      const px = a.c[0] * 100, py = -a.c[1] * 100, r = (m.yaw * Math.PI) / 180;
+      const x = px * Math.cos(r) - py * Math.sin(r) + m.x, y = px * Math.sin(r) + py * Math.cos(r) + m.y;
+      assert.ok(Math.abs(x - b.c[0] * 100) < 0.05 && Math.abs(y + b.c[1] * 100) < 0.05, `${layout} ${unit}`);
+      assert.equal(((m.yaw + 360) % 360), ((-(b.theta - a.theta) + 360) % 360), `${layout} ${unit} turn`);
+    }
+  }
+  assert.ok(kitchenMoves(K, defaultArrangement(K, "Galley")).every((m) => m.x === 0 && m.y === 0 && m.yaw === 0), "the galley is the built state");
+});
+
+test("arranging: a movable unit takes a slot of the layout and the one there swaps; anything else is refused", () => {
+  const now = defaultArrangement(K, "Galley");
+  const next = arrange(K, "Galley", now, "SK", "S2")!; // the sink onto the hob's slot
+  assert.equal(next.SK, "S2");
+  assert.equal(next.HB, now.SK);
+  assert.equal(arrange(K, "Galley", now, "P1", "S2"), undefined, "a plain cabinet isn't movable");
+  assert.equal(arrange(K, "Wall", defaultArrangement(K, "Wall"), "SK", "S2"), undefined, "no south run in the single wall layout");
+  assert.equal(arrange(K, "Galley", now, "SK", 5), undefined);
+});
+
+test("voice: naming the room switches it, a kitchen sentence needs the kitchen", () => {
+  assert.deepEqual(handle("go to the kitchen", null, {}, "bathroom").action, { type: "module", value: "kitchen" });
+  assert.deepEqual(handle("back to the bathroom", null, {}, "kitchen").action, { type: "module", value: "bathroom" });
+  assert.equal(handle("show me the kitchen", null, {}, "kitchen").action, undefined, "already there");
+  assert.deepEqual(handle("sage cabinets", null, {}, "kitchen").action, { type: "set", category: "doorfinish", value: "Sage" });
+  assert.deepEqual(handle("induction hob", null, {}, "kitchen").action, { type: "set", category: "hob", value: "B" });
+  assert.deepEqual(handle("black handles", null, {}, "kitchen").action, { type: "set", category: "hardwarefinish", value: "Black" });
+  assert.deepEqual(handle("black fridge", null, {}, "kitchen").action, { type: "set", category: "appliancefinish", value: "Black" });
+  assert.deepEqual(handle("oak worktop", null, {}, "kitchen").action, { type: "set", category: "worktop", value: "Oak" });
+  assert.deepEqual(handle("L-shape layout", null, {}, "kitchen").action, { type: "set", category: "kitchenlayout", value: "LShape" });
+  assert.deepEqual(handle("brass tap", null, {}, "bathroom").action, { type: "set", category: "tapfinish", value: "Brass" }, "the bathroom still means its own tap");
+  assert.equal(addressed("go to the kitchen", null, false, "bathroom"), true);
+  assert.equal(OPTIONS.kitchenlayout[0], "Galley");
+});
+
+function open(port: number) {
+  const ws = new WebSocket(`ws://localhost:${port}`);
+  const queue: Array<{ type: string } & Record<string, unknown>> = [];
+  const waiters: Array<(m: { type: string } & Record<string, unknown>) => void> = [];
+  ws.on("message", (raw) => { const m = JSON.parse(raw.toString()); if (waiters.length) waiters.shift()!(m); else queue.push(m); });
+  const next = () => (queue.length ? Promise.resolve(queue.shift()!) : new Promise<(typeof queue)[number]>((r) => waiters.push(r)));
+  const until = async (type: string) => { for (;;) { const m = await next(); if (m.type === type) return m; } };
+  return new Promise<{ ws: WebSocket; next: typeof next; until: typeof until }>((res) => ws.once("open", () => res({ ws, next, until })));
+}
+
+test("the room switch: sent to every screen, kept for new ones, the shower is ignored in the kitchen, end-session goes back", async () => {
+  const server = createServer().listen(0);
+  const port = (server.address() as { port: number }).port;
+  const a = await open(port), b = await open(port);
+  await a.until("state"); await b.until("state");
+  a.ws.send(JSON.stringify({ type: "module", value: "pantry" }));
+  assert.equal((await a.next()).type, "error");
+  a.ws.send(JSON.stringify({ type: "module", value: "kitchen" }));
+  assert.deepEqual(await b.until("module"), { type: "module", value: "kitchen" });
+  a.ws.send(JSON.stringify({ type: "water", on: true })); // ignored in the kitchen
+  a.ws.send(JSON.stringify({ type: "set", category: "doorfinish", value: "Navy" }));
+  assert.deepEqual(await b.until("set"), { type: "set", category: "doorfinish", value: "Navy" });
+  const c = await open(port);
+  const first = await c.until("state");
+  assert.equal(first.module, "kitchen");
+  assert.equal(first.water, false);
+  assert.deepEqual((first.state as Record<string, string>).doorfinish, "Navy");
+  a.ws.send(JSON.stringify({ type: "end-session" }));
+  assert.deepEqual(await c.until("module"), { type: "module", value: "bathroom" });
+  for (const x of [a, b, c]) x.ws.close();
+  server.close();
+});
+
+test("kitchen units: a layout puts everything where that layout has it, arranging swaps two units, a reset puts them back, new screens are told", async () => {
+  const server = createServer().listen(0);
+  const port = (server.address() as { port: number }).port;
+  const a = await open(port);
+  await a.until("state");
+  a.ws.send(JSON.stringify({ type: "set", category: "kitchenlayout", value: "LShape" }));
+  const arr = (await a.until("arrange")).arrangement as Record<string, string>;
+  assert.equal(arr.HB, "E0");
+  const moves = (await a.until("moves")).moves as Array<{ objects: string[]; yaw: number }>;
+  assert.ok(moves.length >= 10 && moves.some((m) => m.objects.includes("SM_K_HB_Plate_A") && m.yaw !== 0), "the hob turns to the east wall");
+  a.ws.send(JSON.stringify({ type: "arrange", unit: "SK", slot: "N0" }));
+  const swapped = (await a.until("arrange")).arrangement as Record<string, string>;
+  assert.equal(swapped.SK, "N0");
+  assert.equal(swapped.F, "N1"); // the fridge was at N0 (the L-shape keeps it off the corner N4)
+  a.ws.send(JSON.stringify({ type: "arrange", unit: "SK", slot: "S3" })); // not a slot of the L-shape
+  assert.equal((await a.until("error")).reason, "bad_command");
+  const b = await open(port);
+  const state = await b.until("state");
+  assert.equal((state.arrangement as Record<string, string>).SK, "N0");
+  assert.ok(Array.isArray(state.moves));
+  a.ws.send(JSON.stringify({ type: "arrange", reset: true }));
+  assert.equal(((await a.until("arrange")).arrangement as Record<string, string>).SK, "N1");
+  a.ws.close(); b.ws.close();
+  server.close();
+});
+
+test("furniture sets: each is a full arrangement of its layout; the server applies one by name and rejects an unknown name", async () => {
+  for (const [layout, list] of Object.entries(K.presets ?? {})) {
+    assert.equal(list.length, 4, layout);
+    for (const p of list) assert.deepEqual(Object.keys(p.assign).sort(), Object.keys(K.layouts[layout].assign).sort(), `${layout} ${p.name}`);
+  }
+  const server = createServer().listen(0);
+  const port = (server.address() as { port: number }).port;
+  const a = await open(port);
+  await a.until("state");
+  a.ws.send(JSON.stringify({ type: "arrange", preset: K.presets!.Galley[1].name }));
+  assert.deepEqual((await a.until("arrange")).arrangement, K.presets!.Galley[1].assign);
+  a.ws.send(JSON.stringify({ type: "arrange", preset: "No such set" }));
+  assert.equal((await a.until("error")).reason, "bad_command");
+  a.ws.close();
+  server.close();
+});
+
+test("kitchen camera: in the kitchen a layout camera message moves only the kitchen camera and is echoed to every screen", async () => {
+  const server = createServer().listen(0);
+  const port = (server.address() as { port: number }).port;
+  const a = await open(port), b = await open(port);
+  await a.until("state"); await b.until("state");
+  a.ws.send(JSON.stringify({ type: "module", value: "kitchen" }));
+  await b.until("module");
+  a.ws.send(JSON.stringify({ type: "layout", layout: { camera: { dx: 200, dy: -100 } } }));
+  let got = await b.until("layout"); // the module switch sends the kitchen's (empty) layout first
+  if (!(got.layout as { camera?: unknown }).camera) got = await b.until("layout");
+  assert.deepEqual(got.layout, { camera: { dx: 200, dy: -100 } });
+  a.ws.close(); b.ws.close();
+  server.close();
+});
+
+test("doors need room: the fridge, dishwasher and oven tower are refused a slot whose front another slot stands in", () => {
+  assert.ok(K.blocked && K.needsFront, "kitchen.json has blocked slots");
+  for (const [layout, shut] of Object.entries(K.blocked!)) {
+    const now = defaultArrangement(K, layout);
+    for (const u of K.needsFront!) if (u in now) assert.ok(!shut.includes(now[u]), `${layout} ${u} starts with room to open`);
+    for (const s of shut) assert.equal(arrange(K, layout, now, "F", s), undefined, `${layout} fridge to ${s}`);
+  }
+  const u = defaultArrangement(K, "UShape");
+  assert.equal(arrange(K, "UShape", u, "F", "N4"), undefined);   // the corner faces the east run
+  assert.ok(arrange(K, "UShape", u, "F", "N0"), "the fridge may go to a free slot");
+});

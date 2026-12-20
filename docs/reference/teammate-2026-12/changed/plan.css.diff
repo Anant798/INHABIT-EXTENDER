@@ -1,0 +1,18 @@
+diff --git a/tablet/assets/plan.css b/tablet/assets/plan.css
+--- a/tablet/assets/plan.css
++++ b/tablet/assets/plan.css
+@@ -134,6 +134,14 @@
+ @media (max-width: 520px) { .inhabit-upload .up-form { grid-template-columns: 1fr 1fr; } .inhabit-upload .up-field:nth-child(3) { grid-column: 1 / -1; } }
+ /* The PC plan's upload button (bottom left, over the drawing). */
+ .inhabit-plan .plan-upload { position: absolute; left: 24px; bottom: 24px; z-index: 2; padding: 10px 18px; border-radius: 999px;
+   border: 0; background: #B08D57; color: #fff; font: 600 15px Inter, "Helvetica Neue", Arial, sans-serif; cursor: pointer;
+   box-shadow: 0 2px 8px rgba(43, 41, 39, .25); }
+ .inhabit-plan .plan-upload:focus-visible { outline: 3px solid #2B2927; outline-offset: 2px; }
++/* kitchen plan: camera, furniture-set chips */
++.ksets { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; align-items: center; }
++.ksets b { width: 100%; font-size: 13px; }
++.kset { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid #d8d2c6; background: #fff; color: #2B2927; cursor: pointer; }
++.kset.on { background: #2B2927; color: #fff; border-color: #2B2927; }
++svg .cam-cone { fill: rgba(176, 141, 87, .14); stroke: #B08D57; stroke-width: 6; stroke-dasharray: 24 16; pointer-events: none; }
++svg .cam-body { fill: #2B2927; stroke: #fff; stroke-width: 12; }
++svg .cam-dot { fill: #B08D57; }

@@ -1,0 +1,651 @@
+# Builds the kitchen module: room/kitchen_shell.blend, export/kitchen_shell.fbx (-> unreal/Scripts/build_level.py) and
+# ../tablet/assets/kitchen.json (slots, layouts, what each movable unit is made of: read by the control server and the tablet).
+#   blender -b --python build_kitchen.py
+# The kitchen is the bathroom's size (3.048 x 2.438 m, ceiling 2.8 m) standing KX metres east of it in the same level.
+# Everything is procedural and free of any maker's CAD files; real appliance models can replace a unit's objects later
+# (keep the object names, or edit UNITS below). Vertices are written in world space, object transforms stay identity
+# (like the bathroom), so a unit moves to another slot by a placement the control server works out (server.ts kitchenMoves).
+#
+# Frame of a slot (a 2 ft wide, 0.6 m deep module of a run): local u across, v out from the wall, z up; origin at the
+# slot's centre on the floor. world = centre + R(theta) (u, v). North run theta 180, south run 0, east run 90.
+import bpy, bmesh, math, json, os
+from mathutils import Vector, Matrix
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+BLEND = os.path.join(HERE, "room", "kitchen_shell.blend")
+FBX = os.path.join(HERE, "export", "kitchen_shell.fbx")
+JSON_OUT = os.path.abspath(os.path.join(HERE, "..", "tablet", "assets", "kitchen.json"))
+
+KX = 8.0                      # the kitchen's west wall, in the level (the bathroom spans x 0 to 3.05)
+W, D, H = 3.048, 2.438, 2.8   # inside width (x), depth (y), ceiling
+SW, DEP = 0.6096, 0.60        # a slot: 2 ft wide, 0.6 m deep
+TOP = 0.90                    # worktop height
+WALL_Z0, WALL_Z1 = 1.45, 2.20 # wall cabinets
+HOB_FRONT, OVEN_FRONT = -1, -1   # which way the real models' OBJ faces (checked by a render)
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+O = bpy.data.objects
+
+# ------------------------------------------------------------------ materials (colours only matter for renders; Unreal has its own)
+MATS = {  # name: (rgb, roughness, metallic, emission)
+    "M_K_Door": ((0.86, 0.86, 0.84), 0.35, 0, 0), "M_K_Carcass": ((0.72, 0.71, 0.68), 0.6, 0, 0),
+    "M_K_Kick": ((0.02, 0.02, 0.02), 0.5, 0, 0), "M_K_Handle": ((0.80, 0.60, 0.33), 0.3, 1, 0),
+    "M_K_Top": ((0.84, 0.84, 0.82), 0.2, 0, 0), "M_K_App": ((0.62, 0.63, 0.65), 0.3, 0.9, 0),
+    "M_K_Black": ((0.012, 0.012, 0.014), 0.12, 0, 0), "M_K_Sink": ((0.60, 0.61, 0.62), 0.28, 1, 0),
+    "M_K_Wall": ((0.85, 0.82, 0.76), 0.9, 0, 0), "M_K_Floor": ((0.50, 0.46, 0.42), 0.4, 0, 0),
+    "M_K_SplashX": ((0.88, 0.88, 0.86), 0.1, 0, 0), "M_K_SplashY": ((0.88, 0.88, 0.86), 0.1, 0, 0),
+    "M_Ceramic_White": ((0.92, 0.92, 0.90), 0.15, 0, 0), "M_Plaster": ((0.9, 0.9, 0.88), 0.9, 0, 0),
+    "M_Oak": ((0.5, 0.36, 0.22), 0.55, 0, 0),
+    "M_K_Wood": ((0.55, 0.38, 0.2), 0.6, 0, 0), "M_K_Tomato": ((0.75, 0.08, 0.05), 0.35, 0, 0), "M_K_Orange": ((0.9, 0.42, 0.06), 0.45, 0, 0),
+    "M_K_Lemon": ((0.9, 0.78, 0.12), 0.45, 0, 0), "M_K_Leaf": ((0.12, 0.38, 0.1), 0.6, 0, 0), "M_K_Terracotta": ((0.62, 0.3, 0.18), 0.8, 0, 0),
+    "M_K_Bottle": ((0.1, 0.18, 0.06), 0.15, 0, 0), "M_K_Cream": ((0.8, 0.76, 0.66), 0.5, 0, 0),
+    "M_LED_Warm": ((1.0, 0.78, 0.56), 1, 0, 8),
+}
+for name, (rgb, rough, metal, emit) in MATS.items():
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (*rgb, 1)
+    b.inputs["Roughness"].default_value = rough
+    b.inputs["Metallic"].default_value = metal
+    if emit:
+        b.inputs["Emission Color"].default_value = (*rgb, 1)
+        b.inputs["Emission Strength"].default_value = emit
+
+# ------------------------------------------------------------------ geometry helpers
+PARTS = {}      # object name -> [material, bmesh]
+OWNER = {}      # object name -> unit id (None: the room)
+SLOT = None     # (cx, cy, theta) of the slot being built, UNIT its id
+
+
+def part(name, mat):
+    if name not in PARTS:
+        PARTS[name] = [mat, bmesh.new()]
+        OWNER[name] = UNIT
+    assert PARTS[name][0] == mat, (name, mat)
+    return PARTS[name][1]
+
+
+def L(u, v, z):
+    cx, cy, th = SLOT
+    c, s = math.cos(math.radians(th)), math.sin(math.radians(th))
+    return Vector((cx + u * c - v * s, cy + u * s + v * c, z))
+
+
+def hexa(bm, p):
+    vs = [bm.verts.new(q) for q in p]
+    for f in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+        bm.faces.new([vs[i] for i in f])
+
+
+def lbox(name, mat, u0, u1, v0, v1, z0, z1):
+    hexa(part(name, mat), [L(u0, v0, z0), L(u1, v0, z0), L(u1, v1, z0), L(u0, v1, z0),
+                           L(u0, v0, z1), L(u1, v0, z1), L(u1, v1, z1), L(u0, v1, z1)])
+
+
+def wbox(name, mat, x0, x1, y0, y1, z0, z1):  # world box (the room)
+    hexa(part(name, mat), [Vector(p) for p in ((x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
+                                                (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1))])
+
+
+def cyl(name, mat, a, b, r, seg=20, r2=None):
+    """A cylinder between two local points a and b."""
+    pa, pb = L(*a), L(*b)
+    ax = (pb - pa).normalized()
+    ref = Vector((0, 0, 1)) if abs(ax.z) < 0.9 else Vector((1, 0, 0))
+    e1 = ax.cross(ref).normalized()
+    e2 = ax.cross(e1)
+    bm = part(name, mat)
+    ra, rb = [], []
+    for i in range(seg):
+        t = 2 * math.pi * i / seg
+        d = e1 * math.cos(t) + e2 * math.sin(t)
+        ra.append(bm.verts.new(pa + d * r)); rb.append(bm.verts.new(pb + d * (r if r2 is None else r2)))
+    for i in range(seg):
+        j = (i + 1) % seg
+        bm.faces.new((ra[i], ra[j], rb[j], rb[i]))
+    bm.faces.new(ra[::-1]); bm.faces.new(rb)
+
+
+def tube(name, mat, pts, r, seg=14):
+    for a, b in zip(pts, pts[1:]):
+        cyl(name, mat, a, b, r, seg)
+
+
+def arc(cu, cv, cz, radius, a0, a1, n=10, plane="vz"):
+    """Points on an arc in the (v, z) plane (or (u, z)) from angle a0 to a1 degrees."""
+    out = []
+    for i in range(n + 1):
+        t = math.radians(a0 + (a1 - a0) * i / n)
+        out.append((cu, cv + radius * math.cos(t), cz + radius * math.sin(t)) if plane == "vz" else (cu + radius * math.cos(t), cv, cz + radius * math.sin(t)))
+    return out
+
+
+# ------------------------------------------------------------------ real models (BIM&CO IFC -> OBJ by tools/ifc_to_obj.py, metres, Z up)
+SMEG = os.path.join(os.path.dirname(os.path.dirname(HERE)), "3d files", "Smeg")   # E:\Projects\Inhabit\3d files\Smeg (outside git)
+
+
+def real(path, light_role, dark_role, u=0.0, vf=0.3, zref=("min", 0.0), front=1, mats=("M_K_App", "M_K_Black")):
+    """A real model into the unit being built, centred across at u, its front (front = 1: the OBJ's +Y is the front; -1: -Y) at local v = vf,
+    its bottom (zref min) or top (zref max) at the given height. Light-coloured faces go to light_role, dark ones to dark_role."""
+    if not os.path.exists(path):
+        return False
+    vs, groups, cur = [], {}, None
+    for line in open(path):
+        if line.startswith("v "):
+            vs.append(tuple(float(x) for x in line.split()[1:4]))
+        elif line.startswith("g "):
+            c = [int(x) / 255 for x in line.split()[1].split("_")[1:4]]
+            cur = "light" if sum(c) / 3 >= 0.2 else "dark"
+        elif line.startswith("f ") and cur:
+            groups.setdefault(cur, []).append([int(x.split("/")[0]) - 1 for x in line.split()[1:4]])
+    xs, ys, zs = [p[0] for p in vs], [p[1] for p in vs], [p[2] for p in vs]
+    cx, y0, y1, z0, z1 = (min(xs) + max(xs)) / 2, min(ys), max(ys), min(zs), max(zs)
+    dz = (zref[2] - zref[1]) if zref[0] == "ref" else (zref[1] - z0) if zref[0] == "min" else (zref[1] - z1)   # "ref": model height zref[1] goes to zref[2]
+    def at(p):
+        depth = (y1 - y0)
+        vv = (p[1] - y1) if front > 0 else (y0 - p[1])      # 0 at the front, negative behind it
+        return L(u + (p[0] - cx) * front, vf + vv, p[2] + dz)
+    for kind, role, mat in (("light", light_role, mats[0]), ("dark", dark_role, mats[1])):
+        if kind not in groups:
+            continue
+        bm = part(role, mat)
+        verts = {}
+        for tri in groups[kind]:
+            ids = []
+            for i in tri:
+                if i not in verts:
+                    verts[i] = bm.verts.new(at(vs[i]))
+                ids.append(verts[i])
+            try:
+                bm.faces.new(ids)
+            except ValueError:
+                pass
+    return True
+
+
+KOHLER = os.path.join(os.path.dirname(os.path.dirname(HERE)), "3d files", "Kohler", "kitchen")   # E:\Projects\Inhabit\3d files\Kohler\kitchen (outside git)
+
+
+def real_mesh(path, role, mat, M, u=0.0, v=0.0, z=0.0):
+    """A Kohler OBJ (inches) into the unit being built. M turns the model's axes into local (u across, v to the front, z up):
+    rows are the three axes in terms of the model's x, y, z. Its base (the lowest centimetre) is centred at (u, v) and stands at z."""
+    if not os.path.exists(path):
+        return False
+    vs, tris = [], []
+    for line in open(path):
+        if line.startswith("v "):
+            p = [float(x) * 0.0254 for x in line.split()[1:4]]
+            vs.append(tuple(sum(M[r][c] * p[c] for c in range(3)) for r in range(3)))
+        elif line.startswith("f "):
+            ids = [int(x.split("/")[0]) - 1 for x in line.split()[1:]]
+            tris += [(ids[0], ids[i], ids[i + 1]) for i in range(1, len(ids) - 1)]
+    zmin = min(p[2] for p in vs)
+    base = [p for p in vs if p[2] < zmin + 0.01]
+    bu, bv = sum(p[0] for p in base) / len(base), sum(p[1] for p in base) / len(base)
+    bm = part(role, mat)
+    made = {}
+    for t in tris:
+        ids = []
+        for i in t:
+            if i not in made:
+                p = vs[i]
+                made[i] = bm.verts.new(L(u + p[0] - bu, v + p[1] - bv, z + p[2] - zmin))
+            ids.append(made[i])
+        try:
+            bm.faces.new(ids)
+        except ValueError:
+            pass
+    return True
+
+
+# ------------------------------------------------------------------ slots, layouts
+def slot_table():
+    s = {}
+    for k in range(5):
+        s[f"N{k}"] = (KX + SW * (k + 0.5), D - DEP / 2, 180)
+        s[f"S{k}"] = (KX + SW * (k + 0.5), DEP / 2, 0)
+    for j in range(3):
+        s[f"E{j}"] = (KX + W - DEP / 2, D - DEP - SW * (j + 0.5), 90)
+    return s
+
+
+SLOTS = slot_table()
+# Where each unit is built (the galley). F fridge, SK sink, HB hob and hood, DW dishwasher, OV oven tower, P1..P5 plain.
+GALLEY = {"P1": "N0", "SK": "N1", "DW": "N2", "P2": "N3", "F": "N4", "P3": "S0", "P4": "S1", "HB": "S2", "P5": "S3", "OV": "S4"}
+BUILT = {**GALLEY, "P6": "E0", "P7": "E1"}   # P6 and P7 only exist in the U-shape (hidden in the others)
+LAYOUTS = {
+    "Galley": {"label": "Galley", "note": "two runs facing each other", "runs": ["N", "S"],
+               "assign": dict(GALLEY)},
+    "LShape": {"label": "L-shape", "note": "one long wall and one short", "runs": ["N", "E"],
+               "assign": {"F": "N0", "SK": "N1", "DW": "N2", "P2": "N3", "P1": "N4", "HB": "E0", "P3": "E1", "OV": "E2"}},  # the fridge is not at N4: the east run stands in front of it,
+    "Wall": {"label": "Single wall", "note": "everything on the long wall", "runs": ["N"],
+             "assign": {"P1": "N0", "SK": "N1", "HB": "N2", "OV": "N3", "F": "N4"}},
+    "UShape": {"label": "U-shape", "note": "three walls: the most worktop", "runs": ["N", "S", "E"],
+               "assign": {**GALLEY, "F": "N3", "P2": "N4", "OV": "S3", "P5": "S4", "P6": "E0", "P7": "E1"}},  # the corner slots N4 and S4 face the east run: no tall units there
+}
+
+
+def preset(layout, name, note, *swaps):
+    """A furniture set: the layout's own arrangement with some units swapped."""
+    a = dict(LAYOUTS[layout]["assign"])
+    for x, y in swaps:
+        a[x], a[y] = a[y], a[x]
+    return {"name": name, "note": note, "assign": a}
+
+
+PRESETS = {
+    "Galley": [preset("Galley", "Classic", "Sink and hob face each other"),
+               preset("Galley", "Fridge by the door", "Fridge first, easy to reach", ("F", "P1")),
+               preset("Galley", "Cooking side", "Hob and oven side by side", ("OV", "P5")),
+               preset("Galley", "Sink by the door", "Wash up near the entrance", ("SK", "P1"))],
+    "LShape": [preset("LShape", "Classic", "Hob and oven on the short wall"),
+               preset("LShape", "Sink by the door", "Wash up near the entrance", ("SK", "F")),
+               preset("LShape", "Hob on the long wall", "Cook with your back to the room", ("HB", "P2")),
+               preset("LShape", "Sink at the corner", "Sink near the turn", ("SK", "P2"))],
+    "Wall": [preset("Wall", "Classic", "Sink, hob, oven, fridge in a row"),
+             preset("Wall", "Fridge first", "Fridge by the door", ("F", "P1")),
+             preset("Wall", "Sink in the middle", "Sink and hob swapped", ("SK", "HB")),
+             preset("Wall", "Cook's end", "Hob first, by the door", ("HB", "P1"))],
+    "UShape": [preset("UShape", "Classic", "Sink and hob face each other, a free end wall"),
+               preset("UShape", "Fridge by the door", "Fridge first, easy to reach", ("F", "P1")),
+               preset("UShape", "Hob on the end wall", "Cook facing the door", ("HB", "P6")),
+               preset("UShape", "Sink on the end wall", "Wash up facing the door", ("SK", "P7"))],
+}
+NEEDS_FRONT = ["F", "DW", "OV"]   # doors that open into the room: the fridge, the dishwasher's drop-down door, the oven tower's door
+SWING = 0.6                       # clear floor wanted in front of them, m
+
+
+def slot_rect(name):
+    cx, cy, th = SLOTS[name]
+    flat = th in (0, 180)
+    return (cx - (SW if flat else DEP) / 2, cx + (SW if flat else DEP) / 2, cy - (DEP if flat else SW) / 2, cy + (DEP if flat else SW) / 2)
+
+
+def blocked_slots(layout):
+    """Slots of a layout whose front (where a door must swing) is taken by another slot of the same layout."""
+    used = set(LAYOUTS[layout]["assign"].values())
+    out = []
+    for n in sorted(used):
+        cx, cy, th = SLOTS[n]
+        fx, fy = -math.sin(math.radians(th)), math.cos(math.radians(th))
+        zc = (cx + fx * (DEP / 2 + SWING / 2), cy + fy * (DEP / 2 + SWING / 2))
+        flat = abs(fx) < 0.5
+        zone = (zc[0] - (SW if flat else SWING) / 2, zc[0] + (SW if flat else SWING) / 2, zc[1] - (SWING if flat else SW) / 2, zc[1] + (SWING if flat else SW) / 2)
+        for m in used - {n}:
+            r = slot_rect(m)
+            if zone[0] < r[1] - 0.01 and r[0] < zone[1] - 0.01 and zone[2] < r[3] - 0.01 and r[2] < zone[3] - 0.01:
+                out.append(n); break
+    return out
+
+
+BLOCKED = {l: blocked_slots(l) for l in LAYOUTS}
+print("BLOCKED", BLOCKED)
+for _l in LAYOUTS:   # no ready-made arrangement may leave a door without room to open
+    for _a in [LAYOUTS[_l]["assign"]] + [p["assign"] for p in PRESETS[_l]]:
+        for _u in NEEDS_FRONT:
+            if _u in _a:
+                assert _a[_u] not in BLOCKED[_l], (_l, _u, _a[_u])
+MOVABLE = {"F": "Fridge", "SK": "Sink", "HB": "Hob and hood", "DW": "Dishwasher", "OV": "Oven tower"}
+
+
+def unit(uid):
+    global SLOT, UNIT
+    UNIT = uid
+    SLOT = (*SLOTS[BUILT[uid]][:2], SLOTS[BUILT[uid]][2])
+
+
+def prefix(role, opt=None):
+    return f"SM_K_{UNIT}_{role}" + (f"_{opt}" if opt else "")
+
+
+# ------------------------------------------------------------------ the pieces of a unit
+U = SW / 2 - 0.0008   # half width of a front
+
+
+def base_carcass(plinth=True):
+    lbox(prefix("Body"), "M_K_Carcass", -SW / 2, SW / 2, -0.30, 0.27, 0.10, TOP - 0.03)
+    if plinth:
+        lbox(prefix("Kick"), "M_K_Kick", -SW / 2, SW / 2, -0.30, 0.22, 0.0, 0.10)
+
+
+def worktop(name=None):
+    lbox(name or prefix("Top"), "M_K_Top", -SW / 2, SW / 2, -0.30, 0.31, TOP - 0.03, TOP)
+
+
+def bar_v(name, u, z0, z1, v=0.31):   # a vertical bar handle standing off the front
+    cyl(name, "M_K_Handle", (u, v, z0), (u, v, z1), 0.006)
+    for z in (z0 + 0.012, z1 - 0.012):
+        lbox(name, "M_K_Handle", u - 0.005, u + 0.005, v - 0.02, v, z - 0.005, z + 0.005)
+
+
+def bar_u(name, z, u0, u1, v=0.31, mat="M_K_Handle"):  # a horizontal bar
+    cyl(name, mat, (u0, v, z), (u1, v, z), 0.006)
+    for u in (u0 + 0.012, u1 - 0.012):
+        lbox(name, mat, u - 0.005, u + 0.005, v - 0.02, v, z - 0.005, z + 0.005)
+
+
+def doors_base(two=False, z0=0.105, z1=0.865):
+    if two:
+        for a, b in ((-U, -0.001), (0.001, U)):
+            lbox(prefix("Door"), "M_K_Door", a, b, 0.272, 0.290, z0, z1)
+        bar_v(prefix("Handle"), -0.03, z1 - 0.14, z1 - 0.02)
+        bar_v(prefix("Handle"), 0.03, z1 - 0.14, z1 - 0.02)
+    else:
+        lbox(prefix("Door"), "M_K_Door", -U, U, 0.272, 0.290, z0, z1)
+        bar_v(prefix("Handle"), U - 0.05, z1 - 0.15, z1 - 0.02)
+
+
+def drawers_base(z0=0.105, z1=0.865, n=3):
+    gap = 0.004
+    h = (z1 - z0 - gap * (n - 1)) / n
+    for i in range(n):
+        a = z0 + i * (h + gap)
+        lbox(prefix("Door"), "M_K_Door", -U, U, 0.272, 0.290, a, a + h)
+        bar_u(prefix("Handle"), a + h - 0.035, -0.09, 0.09)
+
+
+def wall_cabinet(with_led=True):
+    lbox(prefix("WBody"), "M_K_Carcass", -SW / 2, SW / 2, -0.30, 0.05, WALL_Z0, WALL_Z1)
+    lbox(prefix("WDoor"), "M_K_Door", -U, U, 0.052, 0.070, WALL_Z0 + 0.003, WALL_Z1 - 0.003)
+    bar_v(prefix("WHandle"), U - 0.05, WALL_Z0 + 0.03, WALL_Z0 + 0.17, v=0.09)
+    if with_led:
+        lbox(prefix("LED"), "M_LED_Warm", -0.24, 0.24, -0.06, 0.03, WALL_Z0 - 0.012, WALL_Z0)
+
+
+# -- plain units
+def build_plain(drawers, uid=None):
+    base_carcass(); worktop()
+    drawers_base() if drawers else doors_base()
+    wall_cabinet()
+    if uid in PROPS:
+        PROPS[uid](uid)
+
+
+# -- small things to make it lived in (they belong to a plain unit, so they travel with it and hide with it)
+def ball(name, mat, c, rx, ry=None, rz=None, seg=10):
+    """An ellipsoid centred on local point c."""
+    cx, cy, th = SLOT
+    p = L(*c)
+    m = Matrix.Translation(p) @ Matrix.Rotation(math.radians(th), 4, "Z") @ Matrix.Diagonal((rx, ry or rx, rz or rx, 1))
+    bmesh.ops.create_uvsphere(part(name, mat), u_segments=seg, v_segments=max(5, seg - 3), radius=1.0, matrix=m)
+
+
+def board(name_suffix, u, v, w=0.40, d=0.26, turn=0.0):
+    z = TOP
+    lbox(prefix("Prop_Board" + name_suffix), "M_K_Wood", u - w / 2, u + w / 2, v - d / 2, v + d / 2, z, z + 0.018)
+
+
+PROP_META = {}     # material name -> how Unreal should make it (written to kitchen.json as propMaterials)
+SMOOTH = set()     # parts shaded smooth (the real props)
+PROPS_DIR = os.path.join(HERE, "props")
+
+
+def real_prop(name, u, v, yaw=0.0, z=TOP):
+    """A cleaned BlenderKit prop (blender/prep_props.py) standing at local (u, v) on the worktop, turned by yaw degrees."""
+    with bpy.data.libraries.load(os.path.join(PROPS_DIR, name + ".blend")) as (src, dst):
+        dst.objects = list(src.objects)
+    c, s_ = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    for k, ob in enumerate(dst.objects):
+        mat = ob.data.materials[0]
+        meta = json.loads(mat["inhabit"])
+        PROP_META[mat.name] = meta
+        mat.use_nodes = True  # (colours only matter for renders here; Unreal builds its own from propMaterials)
+        b = mat.node_tree.nodes["Principled BSDF"]
+        b.inputs["Base Color"].default_value = (*meta["color"], 1); b.inputs["Roughness"].default_value = meta["rough"]; b.inputs["Metallic"].default_value = meta["metal"]
+        if meta["glass"]:
+            b.inputs["Alpha"].default_value = 0.3
+        pname = f"SM_K_{UNIT}_Prop_{name}_{k}"
+        bm = part(pname, mat.name)
+        bm.from_mesh(ob.data)
+        for vt in bm.verts:
+            x, y, zz = vt.co
+            vt.co = L(u + x * c - y * s_, v + x * s_ + y * c, z + zz)
+        SMOOTH.add(pname)
+
+
+def prop_chopping(uid):  # a plain wooden board
+    board("", -0.04, 0.0)
+
+
+def prop_fruit(uid):  # BlenderKit fruit bowl (blender/props, made by prep_props.py)
+    real_prop("fruitbowl", 0.0, 0.0, 20)
+
+
+def prop_crock(uid):  # a crock of cooking spoons
+    cyl(prefix("Prop_Crock"), "M_K_Cream", (-0.12, -0.15, TOP), (-0.12, -0.15, TOP + 0.15), 0.06, 20)
+    for k, (du, dv) in enumerate(((-0.02, 0.0), (0.02, 0.015), (0.0, -0.02), (0.025, -0.012))):
+        top = TOP + 0.29 - 0.03 * (k % 2)
+        cyl(prefix("Prop_Spoon"), "M_K_Wood", (-0.12, -0.15, TOP + 0.05), (-0.12 + du * 2, -0.15 + dv * 2, top), 0.006, 8)
+        ball(prefix("Prop_SpoonHead"), "M_K_Wood", (-0.12 + du * 2, -0.15 + dv * 2, top + 0.02), 0.019, 0.007, 0.03, 8)
+
+
+def prop_herbs(uid):  # three oil bottles and a pot of basil (BlenderKit)
+    real_prop("oilbottles", -0.13, -0.15, 10)
+    real_prop("basil", 0.19, -0.08, 0)
+
+
+def prop_rail(uid):  # a rail on the splashback with a ladle, a whisk and a spatula hanging from it
+    v = -0.285
+    cyl(prefix("Prop_Rail"), "M_K_Handle", (-0.24, v, 1.30), (0.24, v, 1.30), 0.007, 10)
+    for u, ln, head in ((-0.14, 0.22, "ladle"), (0.0, 0.24, "whisk"), (0.14, 0.2, "spatula")):
+        cyl(prefix("Prop_Hook"), "M_K_Sink", (u, v, 1.30), (u, v + 0.03, 1.30), 0.003, 6)
+        cyl(prefix("Prop_Utensil"), "M_K_Sink", (u, v + 0.03, 1.30), (u, v + 0.03, 1.30 - ln), 0.005, 8)
+        ball(prefix("Prop_UtensilHead"), "M_K_Sink", (u, v + 0.03, 1.30 - ln - 0.025), 0.03 if head == "whisk" else 0.022, 0.008 if head != "whisk" else 0.03, 0.04, 9)
+
+
+PROPS = {"P1": prop_chopping, "P2": prop_fruit, "P3": prop_crock, "P4": prop_herbs, "P5": prop_rail}  # P6, P7 stay clear
+
+
+# -- sink unit: 3 sinks (A single bowl, B double bowl, C farmhouse), 3 taps
+def build_sink():
+    base_carcass()
+    doors_base(two=True)
+    wall_cabinet()
+    # worktop with a hole: four strips around it, for each sink
+    holes = {"A": (-0.23, 0.23, -0.10, 0.22), "B": (-0.27, 0.27, -0.10, 0.22), "C": (-0.24, 0.24, -0.10, 0.20)}
+    for o, (h0, h1, g0, g1) in holes.items():
+        n = prefix("Top", o)
+        lbox(n, "M_K_Top", -SW / 2, SW / 2, -0.30, g0, TOP - 0.03, TOP)
+        lbox(n, "M_K_Top", -SW / 2, SW / 2, g1, 0.31, TOP - 0.03, TOP)
+        lbox(n, "M_K_Top", -SW / 2, h0, g0, g1, TOP - 0.03, TOP)
+        lbox(n, "M_K_Top", h1, SW / 2, g0, g1, TOP - 0.03, TOP)
+    t = 0.003
+    def bowl(name, mat, u0, u1, v0, v1, z0):
+        lbox(name, mat, u0, u1, v0, v1, z0, z0 + t)                        # bottom
+        lbox(name, mat, u0, u1, v0, v0 + t, z0, TOP - 0.004)               # walls
+        lbox(name, mat, u0, u1, v1 - t, v1, z0, TOP - 0.004)
+        lbox(name, mat, u0, u0 + t, v0, v1, z0, TOP - 0.004)
+        lbox(name, mat, u1 - t, u1, v0, v1, z0, TOP - 0.004)
+    def rim(name, mat, u0, u1, v0, v1):                                    # a 2 cm lip on the worktop
+        for a, b, c, d in ((u0 - 0.02, u1 + 0.02, v0 - 0.02, v0), (u0 - 0.02, u1 + 0.02, v1, v1 + 0.02),
+                           (u0 - 0.02, u0, v0, v1), (u1, u1 + 0.02, v0, v1)):
+            lbox(name, mat, a, b, c, d, TOP, TOP + 0.004)
+    h = holes["A"]; n = prefix("Bowl", "A"); bowl(n, "M_K_Sink", h[0], h[1], h[2], h[3], 0.70); rim(n, "M_K_Sink", h[0], h[1], h[2], h[3])
+    h = holes["B"]; n = prefix("Bowl", "B")
+    bowl(n, "M_K_Sink", h[0], -0.012, h[2], h[3], 0.72); bowl(n, "M_K_Sink", 0.012, h[1], h[2], h[3], 0.72)
+    rim(n, "M_K_Sink", h[0], h[1], h[2], h[3])
+    h = holes["C"]; n = prefix("Bowl", "C"); bowl(n, "M_Ceramic_White", h[0], h[1], h[2], h[3], 0.62)
+    rim(n, "M_Ceramic_White", h[0], h[1], h[2], h[3])
+    lbox(prefix("Bowl", "C"), "M_Ceramic_White", -0.27, 0.27, 0.20, 0.335, 0.60, TOP + 0.004)   # the apron front, stands proud
+    # taps: A gooseneck, B pull-out (low arch with a spray head), C straight lever with an angled spout
+    z0, v0 = TOP, -0.215
+    lbox(prefix("Tap", "A"), "M_K_Handle", -0.022, 0.022, v0 - 0.022, v0 + 0.022, z0, z0 + 0.08)
+    tube(prefix("Tap", "A"), "M_K_Handle", [(0, v0, z0 + 0.08), (0, v0, z0 + 0.30)] + arc(0, v0 + 0.11, z0 + 0.30, 0.11, 180, 20, 12)[:], 0.012)
+    cyl(prefix("Tap", "A"), "M_K_Handle", (0.045, v0, z0), (0.045, v0, z0 + 0.10), 0.008)
+    # B: Kohler Purist K-7505 pull-out (real model, Z up, spout toward -Y); C: Kohler Simplice K-596 pull-down (real, height along Y, spout toward +X)
+    if not real_mesh(os.path.join(KOHLER, "7505.obj"), prefix("Tap", "B"), "M_K_Handle", [[-1, 0, 0], [0, -1, 0], [0, 0, 1]], 0, v0, z0):
+        lbox(prefix("Tap", "B"), "M_K_Handle", -0.025, 0.025, v0 - 0.025, v0 + 0.025, z0, z0 + 0.06)
+        tube(prefix("Tap", "B"), "M_K_Handle", [(0, v0, z0 + 0.06), (0, v0, z0 + 0.20)] + arc(0, v0 + 0.09, z0 + 0.20, 0.09, 180, 30, 10), 0.013)
+        cyl(prefix("Tap", "B"), "M_K_Handle", (0, v0 + 0.16, z0 + 0.21), (0, v0 + 0.16, z0 + 0.13), 0.020)
+    if not real_mesh(os.path.join(KOHLER, "596.obj"), prefix("Tap", "C"), "M_K_Handle", [[0, 0, 1], [1, 0, 0], [0, 1, 0]], 0, v0, z0):
+        lbox(prefix("Tap", "C"), "M_K_Handle", -0.02, 0.02, v0 - 0.02, v0 + 0.02, z0, z0 + 0.05)
+        tube(prefix("Tap", "C"), "M_K_Handle", [(0, v0, z0 + 0.05), (0, v0, z0 + 0.26), (0, v0 + 0.14, z0 + 0.20)], 0.011)
+        cyl(prefix("Tap", "C"), "M_K_Handle", (0.04, v0, z0 + 0.05), (0.07, v0, z0 + 0.16), 0.007)
+
+
+# -- hob unit: 2 hobs (A gas, B induction), 2 hoods (A chimney, B slim)
+def build_hob():
+    base_carcass(); worktop(); drawers_base()
+    pa, pb = prefix("Plate", "A"), prefix("Plate", "B")
+    for p in (pa, pb):
+        lbox(p, "M_K_Black", -0.29, 0.29, -0.24, 0.24, TOP, TOP + 0.008)
+    xs = [(-0.14, -0.08), (0.14, -0.08), (-0.14, 0.10), (0.14, 0.10)]
+    for u, v in xs:   # gas: a burner ring and cap, and a grate bar
+        cyl(prefix("Parts", "A"), "M_K_App", (u, v, TOP + 0.008), (u, v, TOP + 0.022), 0.045, 28)
+        cyl(prefix("Caps", "A"), "M_K_Black", (u, v, TOP + 0.022), (u, v, TOP + 0.030), 0.028, 24)
+        cyl(prefix("Parts", "B"), "M_K_App", (u, v, TOP + 0.008), (u, v, TOP + 0.0095), 0.095 if u < 0 else 0.085, 32)
+        cyl(prefix("Caps", "B"), "M_K_Black", (u, v, TOP + 0.0095), (u, v, TOP + 0.0105), 0.088 if u < 0 else 0.078, 32)
+    for u, v in xs:   # a cross of grate bars over each burner
+        lbox(prefix("Caps", "A"), "M_K_Black", u - 0.075, u + 0.075, v - 0.004, v + 0.004, TOP + 0.030, TOP + 0.036)
+        lbox(prefix("Caps", "A"), "M_K_Black", u - 0.004, u + 0.004, v - 0.075, v + 0.075, TOP + 0.030, TOP + 0.036)
+    for i in range(4):  # knobs along the front edge
+        cyl(prefix("Parts", "A"), "M_K_App", (-0.20 + i * 0.133, 0.24, TOP + 0.004), (-0.20 + i * 0.133, 0.30, TOP + 0.004), 0.013)
+    lbox(prefix("Parts", "B"), "M_K_App", -0.10, 0.10, 0.205, 0.225, TOP + 0.008, TOP + 0.0095)  # touch strip
+    # hoods
+    lbox(prefix("Hood", "A"), "M_K_App", -0.30, 0.30, -0.30, 0.25, 1.52, 1.60)
+    lbox(prefix("Hood", "A"), "M_K_App", -0.22, 0.22, -0.30, 0.10, 1.60, 1.78)
+    lbox(prefix("Hood", "A"), "M_K_App", -0.15, 0.15, -0.30, -0.08, 1.78, H)
+    lbox(prefix("HoodK", "A"), "M_K_Black", -0.27, 0.27, -0.27, 0.22, 1.515, 1.52)
+    lbox(prefix("Hood", "B"), "M_K_App", -0.30, 0.30, -0.30, 0.28, 1.50, 1.545)
+    lbox(prefix("HoodK", "B"), "M_K_Black", -0.28, 0.28, -0.28, 0.26, 1.495, 1.50)
+    lbox(prefix("Hood", "B"), "M_K_App", -0.30, 0.30, -0.30, 0.05, 1.545, 1.62)
+    lbox(prefix("Hood", "B"), "M_K_App", -0.10, 0.10, -0.30, -0.10, 1.62, H)
+    for o in "AB":
+        lbox(prefix("LED", o), "M_LED_Warm", -0.20, 0.20, -0.20, 0.0, 1.49, 1.495) if o == "B" else lbox(prefix("LED", o), "M_LED_Warm", -0.20, 0.20, -0.20, 0.0, 1.508, 1.514)
+
+
+
+    # option C: Smeg SE364ETBM, 60 cm ceramic hob (BIM&CO): the glass top (model height 0.004) a few mm above the worktop
+    real(os.path.join(SMEG, "hob_SE364ETBM.obj"), prefix("Parts", "C"), prefix("Plate", "C"), u=0, vf=0.25, zref=("ref", 0.004, TOP + 0.004), front=HOB_FRONT)
+
+
+# -- dishwasher
+def build_dishwasher():
+    base_carcass(); worktop(); wall_cabinet()
+    lbox(prefix("App"), "M_K_App", -U, U, 0.272, 0.290, 0.105, 0.865)
+    lbox(prefix("Black"), "M_K_Black", -0.27, 0.27, 0.290, 0.294, 0.78, 0.855)
+    bar_u(prefix("App"), 0.745, -0.22, 0.22, v=0.30, mat="M_K_App")
+
+
+# -- fridge: 3 kinds (A top freezer, B bottom freezer, C side by side); a cupboard above
+def build_fridge():
+    lbox(prefix("Body"), "M_K_App", -0.298, 0.298, -0.30, 0.34, 0.02, 1.86)
+    lbox(prefix("Kick"), "M_K_Kick", -0.29, 0.29, -0.28, 0.30, 0.0, 0.02)
+    def door(o, u0, u1, z0, z1):
+        lbox(prefix("Door", o), "M_K_App", u0, u1, 0.34, 0.362, z0, z1)
+    door("A", -0.296, 0.296, 1.40, 1.84); door("A", -0.296, 0.296, 0.04, 1.385)
+    cyl(prefix("Door", "A"), "M_K_App", (0.24, 0.40, 1.50), (0.24, 0.40, 1.78), 0.008); cyl(prefix("Door", "A"), "M_K_App", (0.24, 0.40, 0.90), (0.24, 0.40, 1.34), 0.008)
+    door("B", -0.296, 0.296, 0.70, 1.84); door("B", -0.296, 0.296, 0.04, 0.685)
+    cyl(prefix("Door", "B"), "M_K_App", (0.24, 0.40, 0.95), (0.24, 0.40, 1.70), 0.008); cyl(prefix("Door", "B"), "M_K_App", (-0.18, 0.40, 0.62), (0.18, 0.40, 0.62), 0.008)
+    door("C", -0.296, -0.002, 0.04, 1.84); door("C", 0.002, 0.296, 0.04, 1.84)
+    cyl(prefix("Door", "C"), "M_K_App", (-0.035, 0.40, 0.90), (-0.035, 0.40, 1.60), 0.008); cyl(prefix("Door", "C"), "M_K_App", (0.035, 0.40, 0.90), (0.035, 0.40, 1.60), 0.008)
+    lbox(prefix("WBody"), "M_K_Carcass", -SW / 2, SW / 2, -0.30, 0.34, 1.90, WALL_Z1)
+    lbox(prefix("WDoor"), "M_K_Door", -U, U, 0.342, 0.360, 1.903, WALL_Z1 - 0.003)
+    bar_v(prefix("WHandle"), U - 0.05, 1.905, 2.015, v=0.38)
+
+
+# -- oven tower: 2 kinds (A single oven, B oven + microwave)
+def build_oven():
+    lbox(prefix("Body"), "M_K_Carcass", -SW / 2, SW / 2, -0.30, 0.27, 0.10, WALL_Z1)
+    lbox(prefix("Kick"), "M_K_Kick", -SW / 2, SW / 2, -0.30, 0.22, 0.0, 0.10)
+    def door(o, z0, z1, drawers=0):
+        if drawers:
+            gap, h = 0.004, (z1 - z0 - 0.004 * (drawers - 1)) / drawers
+            for i in range(drawers):
+                a = z0 + i * (h + gap)
+                lbox(prefix("Door", o), "M_K_Door", -U, U, 0.272, 0.290, a, a + h)
+                bar_u(prefix("Handle", o), a + h - 0.035, -0.09, 0.09)
+        else:
+            lbox(prefix("Door", o), "M_K_Door", -U, U, 0.272, 0.290, z0, z1)
+            bar_v(prefix("Handle", o), U - 0.05, z0 + 0.02, z0 + 0.16)
+    def oven(o, z0, z1):
+        lbox(prefix("App", o), "M_K_App", -U, U, 0.272, 0.292, z0, z1)
+        lbox(prefix("Glass", o), "M_K_Black", -0.24, 0.24, 0.292, 0.295, z0 + 0.09, z1 - 0.05)
+        bar_u(prefix("App", o), z1 - 0.035, -0.22, 0.22, v=0.31, mat="M_K_App")
+    door("A", 0.105, 0.88, 2); oven("A", 0.90, 1.50); door("A", 1.52, WALL_Z1 - 0.003)
+    door("B", 0.105, 0.62, 1); oven("B", 0.64, 1.20)
+    lbox(prefix("App", "B"), "M_K_App", -U, U, 0.272, 0.292, 1.22, 1.52)
+    lbox(prefix("Glass", "B"), "M_K_Black", -0.30 + 0.04, 0.12, 0.292, 0.295, 1.26, 1.48)
+    lbox(prefix("Glass", "B"), "M_K_Black", 0.15, 0.27, 0.292, 0.295, 1.30, 1.44)
+    door("B", 1.54, WALL_Z1 - 0.003)
+    # option C: Smeg SFPA6925N2, 60 cm pyrolytic oven (BIM&CO), at eye level; the cabinet pieces as in A
+    door("C", 0.105, 0.88, 2); door("C", 1.52, WALL_Z1 - 0.003)
+    real(os.path.join(SMEG, "oven_SFPA6925N2.obj"), prefix("App", "C"), prefix("Glass", "C"), u=0, vf=0.34, zref=("min", 0.90), front=OVEN_FRONT)
+
+
+# ------------------------------------------------------------------ build every unit
+UNIT = None
+for uid in BUILT:
+    unit(uid)
+    {"F": build_fridge, "SK": build_sink, "HB": build_hob, "DW": build_dishwasher, "OV": build_oven}.get(uid, lambda: build_plain(uid in ("P2", "P4", "P7"), uid))()
+
+# ------------------------------------------------------------------ the room
+UNIT = None
+SLOT = (KX, 0, 0)
+wbox("SM_K_Floor", "M_K_Floor", KX, KX + W, 0, D, -0.05, 0)
+wbox("SM_K_Ceiling", "M_Plaster", KX - 0.2, KX + W + 0.2, -0.2, D + 0.2, H, H + 0.15)
+wbox("SM_K_Wall_N", "M_K_Wall", KX - 0.2, KX + W + 0.2, D, D + 0.2, -0.05, H + 0.15)
+wbox("SM_K_Wall_S", "M_K_Wall", KX - 0.2, KX + W + 0.2, -0.2, 0, -0.05, H + 0.15)
+wbox("SM_K_Wall_E", "M_K_Wall", KX + W, KX + W + 0.2, 0, D, -0.05, H + 0.15)
+DOOR_Y0, DOOR_Y1, DOOR_H = 0.769, 1.669, 2.1
+wbox("SM_K_Wall_W", "M_K_Wall", KX - 0.2, KX, 0, DOOR_Y0, -0.05, H + 0.15)
+wbox("SM_K_Wall_W", "M_K_Wall", KX - 0.2, KX, DOOR_Y1, D, -0.05, H + 0.15)
+wbox("SM_K_Wall_W", "M_K_Wall", KX - 0.2, KX, DOOR_Y0, DOOR_Y1, DOOR_H, H + 0.15)
+wbox("SM_K_DoorLeaf", "M_Oak", KX - 0.12, KX - 0.08, DOOR_Y0 + 0.01, DOOR_Y1 - 0.01, 0, DOOR_H - 0.01)
+for y0, y1, z0, z1 in ((DOOR_Y0 - 0.07, DOOR_Y0, 0, DOOR_H + 0.07), (DOOR_Y1, DOOR_Y1 + 0.07, 0, DOOR_H + 0.07), (DOOR_Y0, DOOR_Y1, DOOR_H, DOOR_H + 0.07)):
+    wbox("SM_K_DoorFrame", "M_Plaster", KX, KX + 0.015, y0, y1, z0, z1)
+SPLASH = (TOP, WALL_Z0)
+wbox("SM_K_Splash_N", "M_K_SplashX", KX, KX + W, D - 0.01, D, *SPLASH)
+wbox("SM_K_Splash_S", "M_K_SplashX", KX, KX + W, 0, 0.01, *SPLASH)
+wbox("SM_K_Splash_E", "M_K_SplashY", KX + W - 0.01, KX + W, 0.0, D - DEP, *SPLASH)
+for i, (x, y) in enumerate(((0.55, 0.95), (1.50, 0.95), (2.45, 0.95), (0.55, 1.50), (1.50, 1.50), (2.45, 1.50))):
+    cyl(f"SM_K_Downlight_{i}", "M_LED_Warm", (x, y, H - 0.012), (x, y, H), 0.055, 20)  # (x is from the kitchen's west wall)
+
+# ------------------------------------------------------------------ objects
+MESH_MATS = {n: (m, None) for n, (m, _) in PARTS.items()}
+coll = bpy.data.collections.new("Kitchen"); bpy.context.scene.collection.children.link(coll)
+for name, (mat, bm) in PARTS.items():
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me); bm.free()
+    me.polygons.foreach_set("use_smooth", [name in SMOOTH] * len(me.polygons))
+    me.materials.append(bpy.data.materials[mat])
+    ob = bpy.data.objects.new(name, me)
+    coll.objects.link(ob)
+
+# ------------------------------------------------------------------ outputs
+def entity_objects(uid):
+    return sorted(n for n, u in OWNER.items() if u == uid)
+
+
+OPTION_PARTS = {  # category: (unit, roles, values)
+    "sink": ("SK", ["Top", "Bowl"], "ABC"), "kitchentap": ("SK", ["Tap"], "ABC"), "hob": ("HB", ["Plate", "Parts", "Caps"], "ABC"),
+    "hood": ("HB", ["Hood", "HoodK", "LED"], "AB"), "fridge": ("F", ["Door"], "ABC"),
+    "oven": ("OV", ["Door", "Handle", "App", "Glass"], "ABC"),
+}
+kitchen = {
+    "source": "blender/build_kitchen.py",
+    "origin": [KX, 0],
+    "room": {"w": round(W * 1000), "d": round(D * 1000), "ceiling": round(H * 1000)},
+    "slotWidth": SW, "slotDepth": DEP,
+    "slots": {k: {"c": [round(v[0], 4), round(v[1], 4)], "theta": v[2]} for k, v in SLOTS.items()},
+    "built": BUILT,
+    "layouts": LAYOUTS,
+    "presets": PRESETS,
+    "movable": MOVABLE,
+    "needsFront": NEEDS_FRONT, "blocked": BLOCKED, "propMaterials": PROP_META,
+    "units": {u: {"objects": entity_objects(u)} for u in BUILT},
+    "options": {cat: {o: sorted(n for n, u in OWNER.items() if u == unit_id and any(n == f"SM_K_{unit_id}_{r}_{o}" for r in roles))
+                      for o in vals}
+                for cat, (unit_id, roles, vals) in OPTION_PARTS.items()},
+    "materials": {m: sorted(n for n, (mm, _) in MESH_MATS.items() if mm == m) for m in sorted(set(v[0] for v in MESH_MATS.values()))},
+    "camera": {"x": KX + 0.30, "y": D / 2, "z": 1.50, "yaw": 0, "pitch": -8},
+}
+os.makedirs(os.path.dirname(BLEND), exist_ok=True)
+bpy.ops.wm.save_as_mainfile(filepath=BLEND)
+os.makedirs(os.path.dirname(FBX), exist_ok=True)
+bpy.ops.export_scene.fbx(filepath=FBX, object_types={'MESH'}, apply_scale_options='FBX_SCALE_UNITS', use_mesh_modifiers=True, mesh_smooth_type='FACE')
+with open(JSON_OUT, "w", encoding="utf8", newline="\n") as f:
+    json.dump(kitchen, f, indent=1)
+print("KITCHEN_OK objects=%d units=%d" % (len(PARTS), len(BUILT)))

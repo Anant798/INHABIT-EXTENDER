@@ -1,0 +1,305 @@
+diff --git a/unreal/Scripts/build_level.py b/unreal/Scripts/build_level.py
+--- a/unreal/Scripts/build_level.py
++++ b/unreal/Scripts/build_level.py
+@@ -3,12 +3,13 @@
+ # command-bus listener. Re-run it whenever the .blend changes; it replaces /Game/Inhabit and the map.
+ #   UnrealEditor.exe Inhabit.uproject -ExecutePythonScript=<abs path>/Scripts/build_level.py
+ # (full editor, it quits when done: the -run=pythonscript commandlet crashes in UE 5.7.4's FBX
+ # importer, and its legacy importer drops the towels as "degenerate".)
+ # Inputs: ../blender/export/room_shell.fbx (export it from room_shell.blend, see blender/README.md)
+ #         ../blender/textures/*.jpg
++import json
+ import math
+ import os
+ import unreal
+ 
+ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+ FBX = os.path.join(ROOT, "blender", "export", "room_shell.fbx")
+@@ -288,12 +289,72 @@ MATS.update({
+ MATS["M_WallTile_BlackGold"] = (M, dict(UseBaseTex=1, UseRoughTex=1, UseNormalTex=1, UseMetalTex=1),
+                                 dict(BaseTex="T_WallTile_BlackGold_D", RoughTex="T_WallTile_BlackGold_R", NormalTex="T_WallTile_BlackGold_N"), None)
+ for c in ("Beige", "Grey", "Calacatta", "Emerald", "BlackGold"):
+     parent, scalars, texs, col = MATS["M_WallTile_" + c]
+     for ax, axis in (("X", 0), ("Y", 1)):
+         MATS[f"M_WallTile{ax}_{c}"] = (parent, {**scalars, "UseWorldUV": 1, "WorldUVAxis": axis}, texs, col)
++# The bathroom floor: honed stone as built, or any of the wall tiles (laid in 120 cm repeats, the projection following the floor).
++for c in ("Beige", "Grey", "Calacatta", "Emerald", "BlackGold"):
++    parent, scalars, texs, col = MATS["M_WallTile_" + c]
++    MATS["M_FloorTile_" + c] = (parent, {**scalars, "UseWorldUV": 1, "AutoAxis": 1}, texs, col)
++# ---- the kitchen's finishes (blender/build_kitchen.py names the slots M_K_*; the variant sets below swap them)
++# Linear colours that match the catalogue swatches (sRGB hex in catalogue.json).
++K_DOOR = {"White": (0.84, 0.83, 0.79), "Sage": (0.16, 0.25, 0.145), "Navy": (0.011, 0.026, 0.074), "Charcoal": (0.042, 0.044, 0.048),
++          "Clay": (0.37, 0.09, 0.045)}
++for v, c in K_DOOR.items():
++    MATS["M_KDoor_" + v] = (M, dict(Roughness=0.36), {}, c)
++MATS["M_KDoor_Walnut"] = (M, dict(UseBaseTex=1, UseNormalTex=0.6, Roughness=0.5), dict(BaseTex="T_Walnut_D", NormalTex="T_Walnut_N"), (1.3, 1.05, 0.85))
++K_TOP = {"Quartz": ((0.77, 0.76, 0.72), 0.18), "Granite": ((0.011, 0.011, 0.012), 0.16), "Concrete": ((0.27, 0.27, 0.26), 0.7)}
++for v, (c, r) in K_TOP.items():
++    MATS["M_KTop_" + v] = (M, dict(Roughness=r), {}, c)
++MATS["M_KTop_Oak"] = (M, dict(UseBaseTex=1, Roughness=0.45), dict(BaseTex="T_Walnut_D"), (1.4, 1.12, 0.78))
++MATS["M_KApp_Steel"] = (M, dict(Roughness=0.28, Metallic=0.95), {}, (0.66, 0.67, 0.69))
++MATS["M_KApp_Black"] = (M, dict(Roughness=0.3, Metallic=0.3), {}, (0.016, 0.016, 0.017))
++MATS["M_KApp_White"] = (M, dict(Roughness=0.2), {}, (0.8, 0.8, 0.78))
++K_WALL = {"Cream": (0.66, 0.62, 0.54), "Sage": (0.25, 0.33, 0.21), "Clay": (0.48, 0.17, 0.093), "Mist": (0.27, 0.35, 0.42), "Slate": (0.048, 0.055, 0.06)}
++for v, c in K_WALL.items():
++    MATS["M_KWall_" + v] = (M, dict(Roughness=0.92), {}, c)
++MATS["M_KFloor_Stone"] = (M, dict(UseBaseTex=1, UseRoughTex=1, UseNormalTex=1, UseWorldUV=1, AutoAxis=1, TileW=60, TileH=60),
++                          dict(BaseTex="T_FloorStone_D", RoughTex="T_FloorStone_R", NormalTex="T_FloorStone_N"), None)
++MATS["M_KFloor_Oak"] = (M, dict(UseBaseTex=1, UseNormalTex=0.5, Roughness=0.5, UseWorldUV=1, AutoAxis=1, TileW=45, TileH=45),
++                        dict(BaseTex="T_Walnut_D", NormalTex="T_Walnut_N"), (1.8, 1.45, 1.05))
++MATS["M_KFloor_Slate"] = (M, dict(UseBaseTex=1, UseRoughTex=1, UseNormalTex=1, UseWorldUV=1, AutoAxis=1, TileW=60, TileH=60),
++                          dict(BaseTex="T_FloorStone_D", RoughTex="T_FloorStone_R", NormalTex="T_FloorStone_N"), (0.16, 0.16, 0.17))
++MATS["M_KFloor_Ash"] = (M, dict(UseBaseTex=1, UseRoughTex=1, UseNormalTex=1, UseWorldUV=1, AutoAxis=1, TileW=60, TileH=60),
++                        dict(BaseTex="T_FloorStone_D", RoughTex="T_FloorStone_R", NormalTex="T_FloorStone_N"), (1.15, 1.15, 1.15))
++# Splashbacks that are plain gloss tiles (metro: 15 x 7.5 cm with a thin grout line), north and south walls (X) and east (Y).
++K_SPLASH = {"White": (0.84, 0.84, 0.82), "Sage": (0.15, 0.24, 0.13), "Navy": (0.012, 0.03, 0.098)}
++for v, c in K_SPLASH.items():
++    for ax, axis in (("X", 0), ("Y", 1)):
++        MATS[f"M_KSplash{ax}_{v}"] = (M, dict(Roughness=0.08, UseWorldUV=1, WorldUVAxis=axis, TileW=15, TileH=7.5, GroutWidth=2), {}, c)
++# The slots as Blender names them: the first option of each finish (what the room starts with).
++MATS["M_K_Door"] = MATS["M_KDoor_White"]
++MATS["M_K_Handle"] = MATS["M_Metal_Brass"]
++MATS["M_K_Top"] = MATS["M_KTop_Quartz"]
++MATS["M_K_App"] = MATS["M_KApp_Steel"]
++MATS["M_K_Wall"] = MATS["M_KWall_Cream"]
++MATS["M_K_Floor"] = MATS["M_KFloor_Stone"]
++MATS["M_K_SplashX"] = MATS["M_KSplashX_White"]
++MATS["M_K_SplashY"] = MATS["M_KSplashY_White"]
++MATS["M_K_Carcass"] = (M, dict(Roughness=0.6), {}, (0.62, 0.61, 0.58))
++# small things on the worktops (blender/build_kitchen.py): a plain board and a crock, then the real BlenderKit props
++# (blender/prep_props.py; their materials are described in kitchen.json "propMaterials": a colour map or a flat colour, or glass)
++MATS["M_K_Wood"] = (M, dict(Roughness=0.55), {}, (0.26, 0.12, 0.045))
++MATS["M_K_Cream"] = (M, dict(Roughness=0.5), {}, (0.6, 0.55, 0.4))
++for n, d in json.load(open(os.path.join(ROOT, "tablet", "assets", "kitchen.json"), encoding="utf8")).get("propMaterials", {}).items():
++    if d["glass"]:  # clear glass, or a tinted liquid when the colour is clearly not grey
++        tinted = max(d["color"]) - min(d["color"]) > 0.2
++        MATS[n] = (MG, dict(Opacity=0.8 if tinted else 0.18, EdgeOpacity=0.9 if tinted else 0.6, Roughness=0.03), {}, tuple(d["color"]))
++    elif d["tex"]:
++        MATS[n] = (M, dict(UseBaseTex=1, Roughness=d["rough"]), dict(BaseTex=d["tex"]), None)
++    else:
++        MATS[n] = (M, dict(Roughness=d["rough"], Metallic=d["metal"]), {}, tuple(d["color"]))
++MATS["M_K_Kick"] = (M, dict(Roughness=0.5), {}, (0.02, 0.02, 0.02))
++MATS["M_K_Black"] = (M, dict(Roughness=0.1), {}, (0.012, 0.012, 0.014))
++MATS["M_K_Sink"] = (M, dict(Roughness=0.28, Metallic=1), {}, (0.6, 0.61, 0.62))
++
+ MI = {}
+ for name, (parent, scalars, texs, col) in MATS.items():
+     mi = tools.create_asset("MI" + name[1:], G + "/Materials", unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+     MEL.set_material_instance_parent(mi, parent)
+     for k, v in scalars.items():
+         MEL.set_material_instance_scalar_parameter_value(mi, k, v)
+@@ -310,21 +371,23 @@ ui = unreal.FbxImportUI()
+ ui.import_materials = ui.import_textures = ui.import_as_skeletal = False
+ ui.static_mesh_import_data.combine_meshes = False
+ ui.static_mesh_import_data.generate_lightmap_u_vs = False
+ ui.static_mesh_import_data.auto_generate_collision = False
+ MESH = {}
+ WATER_FBX = os.path.join(ROOT, "blender", "export", "water.fbx")  # blender/bake_water.py: shower and tap frames
+-for sm in import_file(FBX, G + "/Meshes", ui) + import_file(WATER_FBX, G + "/Meshes/Water", ui):
++KITCHEN_FBX = os.path.join(ROOT, "blender", "export", "kitchen_shell.fbx")  # blender/build_kitchen.py: the kitchen module
++KITCHEN = json.load(open(os.path.join(ROOT, "tablet", "assets", "kitchen.json"), encoding="utf8"))
++for sm in import_file(FBX, G + "/Meshes", ui) + import_file(WATER_FBX, G + "/Meshes/Water", ui) + import_file(KITCHEN_FBX, G + "/Meshes/Kitchen", ui):
+     if not isinstance(sm, unreal.StaticMesh):
+         continue
+-    name = sm.get_name().replace("room_shell_", "")
++    name = sm.get_name().replace("room_shell_", "").replace("kitchen_shell_", "")
+     for i, slot in enumerate(sm.static_materials):
+         sm.set_material(i, MI[str(slot.material_slot_name)])
+     EAL.save_loaded_asset(sm)
+     MESH[name] = sm
+-assert "SM_Towel_Bath" in MESH and "SM_Showerhead_B" in MESH, sorted(MESH)
++assert "SM_Towel_Bath" in MESH and "SM_Showerhead_B" in MESH and "SM_K_Floor" in MESH, sorted(MESH)
+ 
+ 
+ # ---------------------------------------------------------------- level
+ les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+ eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+ les.new_level(MAP)
+@@ -542,12 +605,13 @@ for k, v in dict(auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL,
+ ppv.set_editor_property("settings", pp)
+ 
+ # The mirror (east wall, faces west) gets a planar reflection: a true mirror image, where Lumen's
+ # traced reflection smeared and doubled the shower head. Fade distances keep it off the wall 2 cm behind.
+ mirror = spawn(unreal.PlanarReflection, ue(3.008, 1.05, 1.70), unreal.Rotator(roll=0, pitch=90, yaw=0), "MirrorReflection")
+ mirror.set_actor_scale3d(unreal.Vector(0.9, 0.9, 1))
++mirror.set_editor_property("tags", [unreal.Name("MirrorReflection")])  # CommandBusClient moves it with the mirror (plan.js)
+ prc = mirror.get_component_by_class(unreal.PlanarReflectionComponent)
+ prc.set_editor_property("distance_from_plane_fadeout_start", 0.5)
+ prc.set_editor_property("distance_from_plane_fadeout_end", 1.5)
+ prc.set_editor_property("normal_distortion_strength", 0)
+ prc.set_editor_property("screen_percentage", 100)  # default 50 renders the mirror image soft
+ 
+@@ -641,16 +705,173 @@ def setup_tile(v):
+         ACT[n].static_mesh_component.set_material(0, MI[m + v])
+ 
+ 
+ setup_tile("Beige")
+ variant_set("walltile", ["Beige", "Grey", "Calacatta", "Emerald", "BlackGold"], setup_tile, [(ACT[n], [material_prop(ACT[n])]) for n in WALLS])
+ 
++def setup_floor(v):
++    ACT["SM_Room_Floor"].static_mesh_component.set_material(0, MI["M_FloorStone" if v == "Stone" else "M_FloorTile_" + v])
++
++
++variant_set("floortile", ["Stone", "Beige", "Grey", "Calacatta", "Emerald", "BlackGold"], setup_floor, [(ACT["SM_Room_Floor"], [material_prop(ACT["SM_Room_Floor"])])])
++
+ apply_lighting("Warm")
+ leds = [ACT[n] for n in ACT if n.startswith(("SM_LED_", "SM_Downlight_"))]
+ variant_set("lighting", list(STATES), apply_lighting,
+             [(a, [prop(a, "/ Intensity"), prop(a, "/ Light Color")]) for a in LIGHTS.values()]
+             + [(a, [material_prop(a)]) for a in leds])
+ 
++# ---------------------------------------------------------------- the kitchen module (blender/build_kitchen.py)
++# It stands KX metres east of the bathroom, same size. C++ (CommandBusClient ApplyModule) shows one room and hides the other
++# (tags InhabitBath / InhabitKitchen) and moves the camera between Camera_TV and Camera_Kitchen.
++KX = KITCHEN["origin"][0]
++K_RECTS = {  # name: (x, y, z, size_x, size_y)
++    "L_K_Ceiling": (KX + 1.524, 1.219, 2.79, 2.4, 1.6),
++    "L_K_Under_N": (KX + 1.524, 2.14, 1.435, 2.8, 0.30),
++    "L_K_Under_S": (KX + 1.524, 0.30, 1.435, 2.8, 0.30),
++}
++K_SPOTS = {f"L_K_Down_{i}": (KX + x, y) for i, (x, y) in enumerate(((0.55, 0.95), (1.50, 0.95), (2.45, 0.95), (0.55, 1.50), (1.50, 1.50), (2.45, 1.50)))}
++K_STATES = {  # watts per group, like STATES above
++    "Warm": dict(color=WARM, ceil=65, under=18, down=22),
++    "Daylight": dict(color=DAY, ceil=110, under=8, down=24),
++    "Evening": dict(color=EVENING, ceil=12, under=16, down=15),
++    "Night": dict(color=NIGHT, ceil=3, under=12, down=6),
++}
++K_LIGHTS = {}
++for name, (x, y, z, sx, sy) in K_RECTS.items():
++    a = spawn(unreal.RectLight, ue(x, y, z), DOWN, name)
++    lc = a.rect_light_component
++    lc.set_editor_property("source_width", sy * 100)
++    lc.set_editor_property("source_height", sx * 100)
++    lc.set_editor_property("barn_door_angle", 88)
++    K_LIGHTS[name] = a
++for name, (x, y) in K_SPOTS.items():
++    a = spawn(unreal.SpotLight, ue(x, y, 2.79), DOWN, name)
++    lc = a.spot_light_component
++    lc.set_editor_property("outer_cone_angle", 35)
++    lc.set_editor_property("inner_cone_angle", 14)
++    lc.set_editor_property("source_radius", 3)
++    K_LIGHTS[name] = a
++for a in K_LIGHTS.values():
++    lc = a.light_component
++    lc.set_mobility(unreal.ComponentMobility.MOVABLE)
++    lc.set_editor_property("intensity_units", unreal.LightUnits.LUMENS)
++    lc.set_editor_property("attenuation_radius", 600)
++    if a.get_actor_label() != "L_K_Ceiling":
++        lc.set_editor_property("cast_shadows", a.get_actor_label().startswith("L_K_Down"))  # strips: no shadow cost
++
++
++def k_watts(name, s):
++    return s["ceil"] if name == "L_K_Ceiling" else s["under"] if name.startswith("L_K_Under") else s["down"]
++
++
++K_LEDS = [ACT[n] for n in ACT if n.startswith("SM_K_") and ("_LED" in n or "_Downlight_" in n)]
++
++
++def apply_k_lighting(state):
++    s = K_STATES[state]
++    for name, a in K_LIGHTS.items():
++        a.light_component.set_intensity(k_watts(name, s) * LM_PER_W)
++        a.light_component.set_light_color(unreal.LinearColor(*s["color"], 1))
++    led = MI["M_LED_Day" if state == "Daylight" else "M_LED_Warm"]
++    for a in K_LEDS:
++        a.static_mesh_component.set_material(0, MI["M_LED_Off"] if ("Downlight" in a.get_actor_label() and s["down"] <= 0) else led)
++
++
++apply_k_lighting("Warm")
++
++# Lighting schedule for the catalogue, like the bathroom's: design values.
++K_GROUPS = [("Ceiling panel", ["L_K_Ceiling"]), ("Under-cabinet strips", ["L_K_Under_N", "L_K_Under_S"]), ("Downlights", list(K_SPOTS))]
++ksched = {}
++for state, st in K_STATES.items():
++    c = srgb(st["color"])
++    rows = []
++    for label, names in K_GROUPS:
++        each = round(k_watts(names[0], st) * DESIGN_LM_PER_UNIT)
++        rows.append({"light": label, "qty": len(names), "lumens_each": each, "lumens_total": each * len(names)})
++    total = sum(r["lumens_total"] for r in rows)
++    ksched[state] = {"hex": "#%02X%02X%02X" % (c.r, c.g, c.b), "lumens": total, "lux": round(total * UTILISATION / FLOOR_M2), "lights": rows}
++with open(os.path.join(ROOT, "tablet", "assets", "lighting-kitchen.json"), "w", encoding="utf8", newline="\n") as f:
++    json.dump({"note": f"Design values: {DESIGN_LM_PER_UNIT} lm per scene unit; room lux = lumens x {UTILISATION} / {FLOOR_M2:.2f} m2 floor.",
++               "moods": ksched}, f, indent=1)
++
++kc = KITCHEN["camera"]
++kcam = spawn(unreal.CameraActor, ue(kc["x"], kc["y"], kc["z"]), unreal.Rotator(roll=0, pitch=kc["pitch"], yaw=-kc["yaw"]), "Camera_Kitchen")
++kcam.camera_component.set_editor_property("field_of_view", 100)
++kcam.camera_component.set_editor_property("constrain_aspect_ratio", False)
++kcam.set_editor_property("tags", [unreal.Name("Camera_Kitchen")])
++
++# Model options: each shows its own meshes. Options come from the Blender export (kitchen.json "options").
++for cat, by_opt in KITCHEN["options"].items():
++    acts = [(ACT[n], o) for o, names in by_opt.items() for n in names]
++
++    def setup(v, acts=acts):
++        for actor, o in acts:
++            actor.static_mesh_component.set_visibility(v == o)
++
++    variant_set(cat, list(by_opt), setup, [(actor, [prop(actor, "/ Visible")]) for actor, _ in acts])
++
++# Layout: which units exist (the others hide) and which splashbacks. Where a unit stands is a "moves" message (server.ts).
++K_TOGGLED = [u for u in KITCHEN["units"] if not all(u in l["assign"] for l in KITCHEN["layouts"].values())]
++K_LAYOUT_OBJS = [(u, n) for u in K_TOGGLED for n in KITCHEN["units"][u]["objects"]]
++K_SPLASHES = {"N": "SM_K_Splash_N", "S": "SM_K_Splash_S", "E": "SM_K_Splash_E"}
++
++
++def setup_layout(v):
++    lay = KITCHEN["layouts"][v]
++    for u, n in K_LAYOUT_OBJS:
++        ACT[n].static_mesh_component.set_visibility(u in lay["assign"])
++    for run, n in K_SPLASHES.items():
++        ACT[n].static_mesh_component.set_visibility(run in lay["runs"])
++
++
++variant_set("kitchenlayout", list(KITCHEN["layouts"]), setup_layout,
++            [(ACT[n], [prop(ACT[n], "/ Visible")]) for _, n in K_LAYOUT_OBJS] + [(ACT[n], [prop(ACT[n], "/ Visible")]) for n in K_SPLASHES.values()])
++
++# Finishes: every object that wears a slot's material gets the chosen one.
++K_FINISH = {  # category: (Blender slot, values, material for a value)
++    "doorfinish": ("M_K_Door", ["White", "Sage", "Walnut", "Navy", "Charcoal", "Clay"], lambda v: "M_KDoor_" + v),
++    "hardwarefinish": ("M_K_Handle", ["Brass", "Black", "Chrome", "Bronze"], lambda v: "M_Metal_" + v),
++    "worktop": ("M_K_Top", ["Quartz", "Granite", "Oak", "Concrete"], lambda v: "M_KTop_" + v),
++    "appliancefinish": ("M_K_App", ["Steel", "Black", "White"], lambda v: "M_KApp_" + v),
++    "kitchenwall": ("M_K_Wall", list(K_WALL), lambda v: "M_KWall_" + v),
++    "kitchenfloor": ("M_K_Floor", ["Stone", "Oak", "Slate", "Ash"], lambda v: "M_KFloor_" + v),
++}
++for cat, (slot, values, mat_of) in K_FINISH.items():
++    acts = [ACT[n] for n in KITCHEN["materials"][slot]]
++
++    def setup(v, acts=acts, mat_of=mat_of):
++        for actor in acts:
++            actor.static_mesh_component.set_material(0, MI[mat_of(v)])
++
++    variant_set(cat, values, setup, [(actor, [material_prop(actor)]) for actor in acts])
++
++SPLASH_VALUES = ["White", "Sage", "Navy", "Beige", "Grey", "Calacatta", "Emerald", "BlackGold"]
++K_SPLASH_ACTS = [(ACT[n], "X") for n in KITCHEN["materials"]["M_K_SplashX"]] + [(ACT[n], "Y") for n in KITCHEN["materials"]["M_K_SplashY"]]
++
++
++def setup_splash(v):
++    for actor, ax in K_SPLASH_ACTS:
++        actor.static_mesh_component.set_material(0, MI[(f"M_KSplash{ax}_" if v in K_SPLASH else f"M_WallTile{ax}_") + v])
++
++
++variant_set("splashback", SPLASH_VALUES, setup_splash, [(a, [material_prop(a)]) for a, _ in K_SPLASH_ACTS])
++variant_set("kitchenlighting", list(K_STATES), apply_k_lighting,
++            [(a, [prop(a, "/ Intensity"), prop(a, "/ Light Color")]) for a in K_LIGHTS.values()] + [(a, [material_prop(a)]) for a in K_LEDS])
++
++# Which room each actor belongs to (C++ ApplyModule shows one and hides the other).
++for a in eas.get_all_level_actors():
++    label = a.get_actor_label()
++    if label.startswith(("SM_K_", "L_K_")):
++        tags = [unreal.Name(label), unreal.Name("InhabitKitchen")]
++    elif label.startswith(("SM_", "L_")) or label == "MirrorReflection":
++        if label.startswith(("SM_Water_", "SM_TapWater_")):
++            continue  # hidden frames the water player shows one at a time: never touched
++        tags = list(a.get_editor_property("tags")) + [unreal.Name("InhabitBath")]
++    else:
++        continue
++    a.set_editor_property("tags", tags)
++
+ les.save_current_level()
+ EAL.save_loaded_asset(lvs)
+ unreal.log("INHABIT_BUILD_OK meshes=%d lights=%d" % (len(MESH), len(LIGHTS)))
+ unreal.SystemLibrary.quit_editor()
