@@ -13,7 +13,7 @@ needs Blender, Unreal, binary files or the running room).
 
 | ID | Phase | Status | PR | Notes |
 |----|-------|--------|----|-------|
-| P1 | Get ready | in progress | | session, before the owner leaves |
+| P1 | Get ready | in review | | session, before the owner leaves |
 | P2 | Start-up port fix | not started | | orch, the trial run |
 | P3 | Bathroom changes in the 3D room | not started | | session |
 | P4 | Floor tiles | not started | | orch |
@@ -54,9 +54,15 @@ A phase named here doesn't start until its question is answered and moved to Dec
 
 ## Handoff
 
-P1 is in progress (2026-12-20): the phone tests are PR #28; this plan, the reference files, the kitchen's pictures and
-`orchestrator.yaml` are the `chore/kitchen-plan` pull request. Next: the owner merges both, the PC's `main` is updated, and
-P2 runs through orch as the trial.
+P1 (2026-12-20) is in review: the phone tests are PR #28; this plan, the reference files, the kitchen's pictures and
+`orchestrator.yaml` are the `chore/kitchen-plan` pull request. Both together passed orch's two tiers in a fresh worktree:
+285 server, 126 page and 36 whole-system tests. Run side by side the fast tier took 83 s and the full tier 79 s; orch runs
+the commands one after another, so it takes longer.
+
+Not verified: Chrome started by the `orch serve` service (it runs without a desktop; P2 shows whether the whole-system tests
+work there), orch's own push and pull request, and everything after a restart without signing in.
+
+Next: the owner merges both, the PC's `main` is updated, and P2 runs through orch as the trial.
 
 ## How it runs while the owner is away
 
