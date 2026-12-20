@@ -1,0 +1,141 @@
+diff --git a/tablet/assets/plan.js b/tablet/assets/plan.js
+--- a/tablet/assets/plan.js
++++ b/tablet/assets/plan.js
+@@ -164,14 +164,15 @@
+   // shower's walls: "shower-side" (the side glass, dx) and "shower-front" (the front glass, dy); the tray,
+   // drain and glass resize to match (showerFit). plan.json and the export never change.
+   const SHOWER_KEYS = { glass_fixed: "shower-side", glass_return: "shower-front" };
+   const keyOf = (i) => i.category || SHOWER_KEYS[i.id] || i.id;
+   // free: anywhere in the room, and turns. slide: along its wall only (the shower glass: across the shower).
+   // null: fixed (the shower tray and drain follow the glass; overhead items stay).
+-  const moveMode = (i) => (i.category === "tap" || i.kind === "wallitem" || SHOWER_KEYS[i.id] ? "slide"
+-    : i.kind === "fixture" || i.kind === "builtin" || (i.kind === "rug" && i.id !== "drain") ? "free" : null);
++  const isWallItem = (i) => i.kind === "wallitem" || i.id === "mirror" || i.id === "hook" || i.id === "vanity" || i.category === "washbasin"; // hangs on a wall: dropped near another wall it goes onto that wall, turned to face the room
++  const moveMode = (i) => (i.category === "tap" || SHOWER_KEYS[i.id] ? "slide"
++    : i.kind === "fixture" || i.kind === "builtin" || isWallItem(i) || (i.kind === "rug" && i.id !== "drain") ? "free" : null);
+   function wallOf(b, room) { // the room face an item's box is nearest to
+     const g = { W: b.x0, E: room.w - b.x1, S: b.y0, N: room.d - b.y1 };
+     return Object.keys(g).sort((a, c) => g[a] - g[c])[0];
+   }
+   const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+   // Where the 3D view stands (unreal/Scripts/build_level.py Camera_TV: Blender (1.05, 0.70) m, Unreal yaw -66).
+@@ -445,13 +446,13 @@
+   // 900 mm) only slides along its wall with where the basin went. Each item's back turns with it, so "clear
+   // in front" knows which way is front.
+   function prepare(plan, config, layout = {}) {
+     const room = plan.room;
+     const base = plan.items
+       .filter((i) => !i.category || (config[i.category] || "A") === i.option)
+-      .map((i) => ({ ...i, box: box(i.poly), key: keyOf(i), mode: moveMode(i) }));
++      .map((i) => ({ ...i, box: box(i.poly), key: keyOf(i), mode: moveMode(i), wallItem: isWallItem(i) }));
+     const baseOcc = base.filter((i) => OCCUPIES.has(i.kind));
+     const find = (k) => base.find((i) => i.key === k);
+     const SH = showerFit(base, layout, room);
+     const showerRole = (i) => SH && ({ shower: SH.tray, drain: SH.drain, glass_fixed: SH.side, glass_return: SH.front }[i.id]);
+     // An item's own move: turn about its centre, then whatever it stands on, then its own shift (world mm).
+     const moveOf = (i) => {
+@@ -471,17 +472,27 @@
+     const fullOf = (i) => {
+       const sf = showerRole(i);
+       if (sf) return { f: sf, r: 0, shower: true };
+       if (!i.mode) return null;
+       const m = moveOf(i);
+       if (i.category === "washbasin") return basinFull;
++      // The basin changed wall (turned, or its box now nearest another wall): what hangs above it goes with it.
++      const wallNow = (full) => wallOf(box(basinItem.poly.map(full.f)), room);
++      const rigid = basinItem && (basinFull.r % 4 !== 0 || wallNow(basinFull) !== wallOf(basinItem.box, room));
++      const alongBasin = (wall) => (p) => { // else only the along-the-wall part of where the basin went
++        const c = centre(basinItem.box), to = basinFull.f(c), d = along(wall, { dx: to[0] - c[0], dy: to[1] - c[1] });
++        return [p[0] + d.dx, p[1] + d.dy];
++      };
++      if (i.id === "mirror" || i.id === "hook") { // its own move (shift, turn about where it now hangs) comes after the ride
++        const o = ownOf(layout, i.key), ride = rigid ? basinFull.f : alongBasin(wallOf(i.box, room)), t = turn(o.r, ride(centre(i.box)));
++        return { f: (p) => { const q = t(ride(p)); return [q[0] + o.dx, q[1] + o.dy]; }, r: (rigid ? basinFull.r : 0) + o.r };
++      }
+       if (i.category === "tap") {
+-        if (i.z[0] > 900) { // wall tap: only the along-the-wall part of where the basin went
+-          const c = centre(basinItem ? basinItem.box : i.box), to = basinFull.f(c);
+-          const d = along(wallOf(i.box, room), { dx: to[0] - c[0], dy: to[1] - c[1] });
+-          return { f: (p) => { const q = m.f(p); return [q[0] + d.dx, q[1] + d.dy]; }, r: 0 };
++        if (i.z[0] > 900) { // wall tap
++          if (rigid) return { f: (p) => basinFull.f(m.f(p)), r: basinFull.r };
++          return { f: (p) => alongBasin(wallOf(i.box, room))(m.f(p)), r: 0 };
+         }
+         return { f: (p) => basinFull.f(m.f(p)), r: basinFull.r }; // deck tap: rides on the basin
+       }
+       return m;
+     };
+     const items = base.map((i) => {
+@@ -584,14 +595,25 @@
+     const r = ((Math.round(num(o.r)) % 4) + 4) % 4;
+     const p = prepare(plan, config, { ...layout, [key]: { ...o, r } });
+     const door = p.doors.find((d) => d.key === key);
+     if (door) return { dx: Math.round(door.s.dx), dy: Math.round(door.s.dy), r };
+     if (key === "shower-side" && p.shower) return { dx: Math.round(p.shower.sideDx), dy: 0, r: 0 };
+     if (key === "shower-front" && p.shower) return { dx: 0, dy: Math.round(p.shower.frontDy), r: 0 };
++    const room = p.room, p2 = (rr) => prepare(plan, config, { ...layout, [key]: { ...o, r: rr } });
+     const i = p.items.find((x) => x.key === key && x.mode);
+     if (!i) return null;
++    if (i.wallItem && o.r === ownOf(layout, key).r) { // moved (not turned by the button): onto the nearest wall, facing the room, flush
++      const c = centre(i.box), g = { W: c[0], E: room.w - c[0], S: c[1], N: room.d - c[1] };
++      const T = Object.keys(g).sort((a, b) => g[a] - g[b])[0], B = wallOf(i.baseBox, room);
++      const ride = p.items.find((x) => x.key === key).turned - ownOf(layout, key).r; // turn the basin gave it (the mirror)
++      let k = 0; while (turnDir(B, k) !== T) k++;
++      const r2 = (((k - ride) % 4) + 4) % 4;
++      const b2 = p2(r2).items.find((x) => x.key === key).box;
++      const s2 = { W: [-b2.x0, 0], E: [room.w - b2.x1, 0], S: [0, -b2.y0], N: [0, room.d - b2.y1] }[T];
++      return { dx: Math.round(o.dx + s2[0]), dy: Math.round(o.dy + s2[1]), r: r2 };
++    }
+     const asked = i.mode === "slide" ? along(i.wall, o) : o;
+     let res = { dx: asked.dx + i.fix.dx, dy: asked.dy + i.fix.dy }; // what prepare had to pull back into the room
+     if (i.mode === "free") { // snap the back (or, with no back, the nearest side) flush within 50 mm
+       const dirs = i.back ? [i.back] : Object.keys(DIRS);
+       let best = null;
+       for (const d of dirs) {
+@@ -679,14 +701,14 @@
+       if (!drag || e.pointerId !== drag.id || !drag.item) return;
+       if (!drag.d && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 4) return; // a tap is not a move
+       const [x, y] = toPlan(e);
+       let d = { dx: x - drag.start[0], dy: y - drag.start[1] };
+       if (drag.item.mode === "slide") d = along(drag.item.wall, d);
+       drag.d = d;
+-      const keys = [drag.key, ...({ vanity: ["washbasin", "tap"], washbasin: ["tap"] }[drag.key] || [])]; // what stands on it
+-      for (const k of keys) for (const g of svg.querySelectorAll(`[data-key="${k}"]`)) g.setAttribute("transform", `translate(${d.dx} ${-d.dy})`);
++      const keys = [drag.key, ...({ vanity: ["washbasin", "tap", "mirror", "hook"], washbasin: ["tap", "mirror", "hook"] }[drag.key] || [])]; // what stands on it or hangs above it
++      for (const k of keys) for (const g of svg.querySelectorAll(`[data-key="${k}"]`)) { const t = (k === "mirror" || k === "hook") && drag.key !== k ? along("E", d) : d; g.setAttribute("transform", `translate(${t.dx} ${-t.dy})`); } // the mirror only follows along its wall
+       if (drag.el === handle) handle.style.transform = `translate(${e.clientX - drag.sx}px, ${e.clientY - drag.sy}px)`;
+     };
+     const dragEnd = (e) => {
+       if (!drag || e.pointerId !== drag.id) return;
+       const dr = drag;
+       drag = null;
+@@ -798,13 +820,13 @@
+       el("polygon", { points: pts(i.poly), class: "glass" + (i.clash ? " clash" : "") + (svg._sel === i.key && i.mode ? " selected" : "") }, svg);
+       if (!i.mode) continue;
+       const b = i.box, thin = b.x1 - b.x0 < b.y1 - b.y0, g = 90; // a wider band to grab the thin glass by
+       const hb = thin ? { x0: b.x0 - g, x1: b.x1 + g, y0: b.y0, y1: b.y1 } : { x0: b.x0, x1: b.x1, y0: b.y0 - g, y1: b.y1 + g };
+       el("polygon", { points: pts([[hb.x0, hb.y0], [hb.x1, hb.y0], [hb.x1, hb.y1], [hb.x0, hb.y1]]), class: "doorhit movable" + (svg._sel === i.key ? " selected" : ""), "data-key": i.key }, svg);
+     }
+-    for (const i of items.filter((i) => i.kind === "above")) el("polygon", { points: pts(i.poly), class: "above" }, svg);
++    for (const i of items.filter((i) => i.kind === "above")) el("polygon", attrs(i, "above"), svg);
+ 
+     // Walls: solid poché, cut at the door opening.
+     const W = room.wall;
+     el("path", { d: `M${-W},${W} H${room.w + W} V${-(room.d + W)} H${-W} Z M0,0 V${-room.d} H${room.w} V0 Z`, class: "wall", "fill-rule": "evenodd" }, svg);
+     for (const o of prep.openings) { // the gap in whichever wall the door is in, and its jambs
+       const n = o.to - o.from;
+@@ -950,13 +972,13 @@
+     side.innerHTML = `
+       <h1>Floor plan</h1>
+       <p class="sub">Measured from the 3D room · updates with every change</p>
+       <dl>
+         <dt>Room (inside)</dt><dd>${room.w} × ${room.d} mm<small>${ftin(room.w)} × ${ftin(room.d)} · ceiling ${room.ceiling}</small></dd>
+         <dt>Floor area</dt><dd>${stats.total.toFixed(2)} m²</dd>
+-        <dt>Floor</dt><dd>Honed stone<small>600 × 600 tiles</small></dd>
++        <dt><i class="sw" style="background-image:url(${assets}tile-${config.floortile && config.floortile !== "Stone" ? config.floortile : "Beige"}.jpg)"></i>Floor</dt><dd>${name("floortile", config.floortile || "Stone").name || "Honed Stone"}</dd>
+         <dt><i class="sw" style="background-image:url(${assets}tile-${tile}.jpg)"></i>Wall tile</dt><dd>${(name("walltile", tile).name || tile)}</dd>
+         <dt><i class="sw floor"></i>Clear walking floor</dt><dd>${stats.free.toFixed(2)} m² <small>${pct(stats.free)}% · widest open spot ${Math.round(stats.width / 10) * 10} mm</small></dd>
+         <dt><i class="sw occ"></i>Fixtures &amp; built-ins</dt><dd>${stats.taken.toFixed(2)} m² <small>${pct(stats.taken)}%</small></dd>
+         <dt><i class="sw shower"></i>Shower</dt><dd>${stats.shower.toFixed(2)} m² <small>${pct(stats.shower)}%</small></dd>
+       </dl>
+       <table><thead><tr><th></th><th>Item</th><th>W × D</th><th>Height</th></tr></thead><tbody>${rows}</tbody></table>

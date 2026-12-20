@@ -1,0 +1,33 @@
+diff --git a/control-server/src/test.ts b/control-server/src/test.ts
+--- a/control-server/src/test.ts
++++ b/control-server/src/test.ts
+@@ -1,11 +1,14 @@
+ // shortcut: no auth/reconnect tests yet; add before the showroom demo, not before this.
+ import test from "node:test";
+ import assert from "node:assert/strict";
+ import WebSocket from "ws";
+ import { createServer } from "./server";
++import * as path from "path";
++import { loadKitchen, defaultArrangement } from "./kitchen";
++const KITCHEN_DEFAULT = defaultArrangement(loadKitchen(path.join(__dirname, "..", "..", "tablet", "assets"))!, "Galley");
+ 
+ // Queue messages from the moment the socket is created, not from when "open" resolves --
+ // the server sends its initial state message immediately on connect, and a listener
+ // attached after awaiting "open" can miss it (this bit command-bus/test.js before).
+ function openClient(port: number) {
+   const ws = new WebSocket(`ws://localhost:${port}`);
+@@ -290,13 +293,13 @@ test("camera look-around: turns all the way round (wraps), tilt limited, either
+   assert.deepEqual(await a.next(), { type: "camera", yaw: 45.3, pitch: -12 });
+   a.ws.send(JSON.stringify({ type: "camera", yaw: "left" }));
+   assert.equal(((await a.next()) as { type: string }).type, "error");
+   a.ws.send(JSON.stringify({ type: "camera", yaw: 10, pitch: "up" }));
+   assert.equal(((await a.next()) as { type: string }).type, "error");
+   const b = await openClient(port);
+-  assert.deepEqual(await b.next(), { type: "state", state: {}, camera: { yaw: 45.3, pitch: -12 }, view: "3d", layout: {}, room: null, headtrack: false, water: false, tap: false });
++  assert.deepEqual(await b.next(), { type: "state", state: {}, camera: { yaw: 45.3, pitch: -12 }, view: "3d", layout: {}, room: null, module: "bathroom", headtrack: false, water: false, tap: false, arrangement: KITCHEN_DEFAULT });
+   a.ws.close();
+   b.ws.close();
+   server.close();
+ });
+ 
+ test("the shower and the tap: on/off sent to every screen, a flush passed on, kept for new ones, bad values rejected, off after end-session", async () => {

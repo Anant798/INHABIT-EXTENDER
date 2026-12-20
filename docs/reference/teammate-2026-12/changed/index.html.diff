@@ -1,0 +1,518 @@
+diff --git a/tablet/index.html b/tablet/index.html
+--- a/tablet/index.html
++++ b/tablet/index.html
+@@ -162,34 +162,73 @@
+   #intro { position: fixed; inset: 0; z-index: 60; background: var(--charcoal); display: flex; align-items: center; justify-content: center; transition: opacity .6s; }
+   #intro video { width: 100%; height: 100%; object-fit: contain; }
+   #intro.gone { opacity: 0; pointer-events: none; }
+   #sound { position: absolute; left: 24px; bottom: 24px; padding: 10px 18px; font-size: 14px; letter-spacing: .1em; background: var(--brass); color: var(--charcoal); border: 0; border-radius: 999px; cursor: pointer; }
+   #skip { position: absolute; right: 24px; bottom: 24px; padding: 10px 18px; font-size: 14px; letter-spacing: .1em; background: transparent; color: var(--offwhite); border: 1px solid var(--muted); border-radius: 999px; cursor: pointer; }
+   @media (min-width: 760px) { main { grid-template-columns: 1fr 1fr; max-width: 1100px; margin: 0 auto; } #voice, header { max-width: 1100px; margin: 0 auto; } }
++  /* the room switch at the top of the catalogue */
++  #modules { position: sticky; top: 8px; z-index: 6; display: flex; gap: 4px; margin: 6px 16px 4px; padding: 4px; max-width: 440px;
++             background: var(--stone); border-radius: 999px; box-shadow: 0 2px 10px rgba(43,41,39,.12); }
++  #modules button { flex: 1; height: 46px; border: 0; border-radius: 999px; background: transparent; font: inherit; font-size: 16px; font-weight: 600;
++                    color: var(--ink-soft); cursor: pointer; }
++  #modules button[aria-pressed="true"] { background: var(--charcoal); color: #fff; }
++  body.kitchen [data-module="bathroom"], body:not(.kitchen) [data-module="kitchen"], body.kitchen .bathonly { display: none !important; }
++  .arrange { display: block; width: 100%; max-width: 560px; margin: 4px auto 0; touch-action: manipulation; user-select: none; }
++  .arrange { width: 100%; touch-action: pan-y; }
++  .arrange .cam-cone { fill: rgba(176,141,87,.16); stroke: var(--brass); stroke-width: 8; stroke-dasharray: 24 16; pointer-events: none; }
++  .arrange .cam-body { fill: var(--charcoal); stroke: #fff; stroke-width: 12; }
++  .arrange .cam-dot { fill: var(--brass); }
++  .arrange rect.slot { cursor: pointer; stroke: var(--charcoal); stroke-width: 1.5; }
++  .arrange rect.slot.fixed { cursor: default; opacity: .7; }
++  .arrange rect.slot.picked { stroke: var(--brass); stroke-width: 5; }
++  .arrange text { font-size: 11px; fill: var(--charcoal); pointer-events: none; text-anchor: middle; }
++  /* One page, no tabs: a strip of what is in the room (tap one to jump to it) with undo, bigger pictures, press feedback. */
++  #strip { display: flex; gap: 8px; padding: 8px 14px; overflow-x: auto; scrollbar-width: none; }
++  #strip::-webkit-scrollbar { display: none; }
++  #strip button { flex: none; display: grid; text-align: left; gap: 1px; min-height: 48px; padding: 6px 12px; border-radius: 12px; border: 1px solid var(--stone); background: #fff; font: inherit; cursor: pointer; color: var(--charcoal); }
++  #strip button small { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); }
++  #strip button span { font-size: 14px; font-weight: 600; white-space: nowrap; }
++  #strip button.undo { background: var(--charcoal); color: #fff; align-content: center; font-weight: 600; }
++  body.kitchen #strip .bathonly, body:not(.kitchen) #strip .kitonly { display: none; }
++  button.row { grid-template-columns: 72px 1fr auto; min-height: 84px; }
++  button.row img { width: 72px; height: 72px; }
++  button.row .model { display: none; }
++  button.row.selected .model { display: block; }
++  button.row.selected { background: #F3EFE8; }
++  .dot { width: 32px; height: 32px; }
++  button.chip { min-height: 46px; }
++  button.chip.selected { background: var(--charcoal); color: #fff; }
++  button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform .08s, background-color .15s; }
++  button:active { transform: scale(.97); }
+ </style>
+ </head>
+ <body>
+ <div id="intro">
+   <video playsinline aria-label="inhabit intro: see it change, confirm, feel the design come to life"></video>
+   <button id="sound" type="button" hidden>🔊 Sound on</button>
+   <button id="skip" type="button">Skip</button>
+ </div>
+ <header>
+   <img src="/assets/logo.svg" alt="inhabit" />
+   <div id="status">connecting…</div>
+ </header>
++<div id="modules" role="group" aria-label="Which room">
++  <button type="button" data-room="bathroom" aria-pressed="true">Bathroom</button>
++  <button type="button" data-room="kitchen" aria-pressed="false">Kitchen</button>
++</div>
+ <div id="voice">
+   <div class="voice-row">
+     <button type="button" id="mic" class="off" aria-live="polite">Turn on microphone</button>
+     <form id="typeForm">
+       <input id="typed" type="text" placeholder="Say it, or type: brass tap" aria-label="Type a request" autocomplete="off" enterkeyhint="send" />
+     </form>
+   </div>
+   <div id="heard" aria-live="polite"></div>
+   <div id="reply" aria-live="polite"></div>
+ </div>
++<div id="strip" aria-label="What is in the room now"></div>
+ <main id="panels">
+   <section class="card" aria-labelledby="viewTitle">
+     <h2 id="viewTitle">View</h2>
+     <div class="look">
+       <div class="dialBox">
+         <svg id="dial" viewBox="-30 -16 250 244" role="slider" tabindex="0" aria-label="Turn the view, all the way round (arrow keys turn it)"
+@@ -245,12 +284,13 @@
+     <button type="button" id="restart">Start a new session</button>
+   </div>
+ </div>
+ 
+ <script src="/assets/intro.js"></script>
+ <script src="/assets/plan.js"></script>
++<script src="/assets/kitchenplan.js"></script>
+ <script src="/assets/upload.js"></script>
+ <script>
+ // Every tap on this page is one control-server message, the same shape voice sends.
+ // The control server serves this page, so it lives at the same host (localhost, LAN or tunnel).
+ const HTTP_BASE = location.protocol.startsWith("http") ? location.origin : "http://localhost:8787";
+ const BUS_URL = HTTP_BASE.replace(/^http/, "ws");
+@@ -264,20 +304,28 @@ const FITTINGS = [
+   { key: "showerhead", label: "Shower head", finish: "showerheadfinish" },
+ ];
+ // "Tap 2": the item and its place in the catalogue (what voice understands as "tap 2").
+ const numbered = (f, opt) => `${f.label} ${CATALOGUE[f.key].indexOf(opt) + 1}`;
+ const CHIP_SECTIONS = [
+   { key: "walltile", label: "Wall tiles" },
++  { key: "floortile", label: "Floor tiles" },
+   { key: "lighting", label: "Lighting" },
+   { key: "screenfinish", label: "Shower screen frame" },
+ ];
+ 
+ // Four ready-made looks (docs/mockups/presets.json): one tap applies every item.
+ const MOCKUPS = [{"lighting":"Warm","tapfinish":"Brass","tap":"B","washbasinfinish":"White","screenfinish":"Brass","commode":"A","showerheadfinish":"Brass","showerhead":"C","walltile":"Calacatta","washbasin":"A","commodefinish":"White"},{"lighting":"Warm","tapfinish":"Brass","tap":"D","washbasinfinish":"Black","screenfinish":"Brass","commode":"C","showerheadfinish":"Brass","showerhead":"B","walltile":"BlackGold","washbasin":"C","commodefinish":"Black"},{"lighting":"Warm","tapfinish":"Bronze","tap":"A","washbasinfinish":"Biscuit","screenfinish":"Bronze","commode":"B","showerheadfinish":"Bronze","showerhead":"C","walltile":"Emerald","washbasin":"B","commodefinish":"Biscuit"},{"lighting":"Daylight","tapfinish":"Chrome","tap":"C","washbasinfinish":"White","screenfinish":"Chrome","commode":"B","showerheadfinish":"Chrome","showerhead":"A","walltile":"Grey","washbasin":"A","commodefinish":"White"}];
+-const mockupBtns = [];
+-const isMockup = (m) => Object.entries(m).every(([k, v]) => current[k] === v);
++const KMOCKUPS = [ // the kitchen's finished looks (every value is in catalogue.json)
++  { name: "Warm white", doorfinish: "White", hardwarefinish: "Brass", worktop: "Quartz", appliancefinish: "Steel", splashback: "White", kitchenwall: "Cream", kitchenfloor: "Stone", kitchenlighting: "Warm" },
++  { name: "Sage and oak", doorfinish: "Sage", hardwarefinish: "Brass", worktop: "Oak", appliancefinish: "Steel", splashback: "Beige", kitchenwall: "Cream", kitchenfloor: "Oak", kitchenlighting: "Warm" },
++  { name: "Midnight", doorfinish: "Navy", hardwarefinish: "Brass", worktop: "Granite", appliancefinish: "Black", splashback: "Calacatta", kitchenwall: "Slate", kitchenfloor: "Slate", kitchenlighting: "Evening" },
++  { name: "Urban grey", doorfinish: "Charcoal", hardwarefinish: "Black", worktop: "Concrete", appliancefinish: "Black", splashback: "Grey", kitchenwall: "Mist", kitchenfloor: "Ash", kitchenlighting: "Daylight" },
++];
++const mockupBtns = []; // { b, m }: a look's button and what it sets
++const TILE_PICTURES = new Set(["Beige", "Grey", "Calacatta", "Emerald", "BlackGold"]);
++const isMockup = (m) => Object.entries(m).every(([k, v]) => k === "name" || current[k] === v);
+ 
+ const panels = document.getElementById("panels");
+ const statusEl = document.getElementById("status");
+ const buttonsByCategory = {};
+ const DEFAULTS = {}; // first option = what the scene starts with
+ const current = {}; // category -> chosen option, as every screen sees it
+@@ -286,15 +334,17 @@ function dot(swatch, image) {
+   const d = document.createElement("span");
+   d.className = "dot";
+   d.style.background = image ? `url(${image}) center / cover` : swatch;
+   return d;
+ }
+ 
++let BUILD_MODULE = "bathroom"; // the room the cards being built belong to (the switch at the top shows one room's cards)
+ function card(title, note) {
+   const section = document.createElement("section");
+   section.className = "card";
++  section.dataset.module = BUILD_MODULE;
+   const h2 = document.createElement("h2");
+   h2.textContent = title;
+   if (note) { const s = document.createElement("small"); s.textContent = note; h2.appendChild(s); }
+   section.appendChild(h2);
+   panels.appendChild(section);
+   return section;
+@@ -307,35 +357,39 @@ function chipRow(category, options, labelOf) {
+   buttonsByCategory[category] = buttonsByCategory[category] || {};
+   for (const o of options) {
+     const b = document.createElement("button");
+     b.type = "button";
+     b.className = "chip";
+     b.title = o.code ? `Kohler ${o.label} (${o.code})` : o.label || o.name;
+-    b.append(dot(o.swatch, category === "walltile" ? `/assets/tile-${o.value}.jpg` : null), labelOf ? labelOf(o) : o.name);
++    b.append(dot(o.swatch, TILE_PICTURES.has(o.value) && (category === "walltile" || category === "splashback" || category === "floortile") ? `/assets/tile-${o.value}.jpg` : null), labelOf ? labelOf(o) : o.name);
+     b.onclick = () => send(category, o.value);
+     row.appendChild(b);
+     (buttonsByCategory[category][o.value] ||= []).push(b);
+   }
+   DEFAULTS[category] = options[0].value;
+   return row;
+ }
+ 
+-function build(catalogue) {
+-  const mc = card("Mockups", "four finished looks · tap one to apply it");
++function looksCard(list, nameOf) {
++  const mc = card("Mockups", `${list.length} finished looks · tap one to apply it`);
+   const mrow = document.createElement("div");
+   mrow.className = "chips";
+-  MOCKUPS.forEach((m, i) => {
++  list.forEach((m, i) => {
+     const b = document.createElement("button");
+     b.type = "button";
+     b.className = "chip";
+-    b.textContent = `Mockup ${i + 1}`;
+-    b.onclick = () => { for (const [k, v] of Object.entries(m)) send(k, v); };
++    b.textContent = nameOf(i);
++    b.onclick = () => { for (const [k, v] of Object.entries(m)) if (k !== "name") send(k, v); };
+     mrow.appendChild(b);
+-    mockupBtns.push(b);
++    mockupBtns.push({ b, m });
+   });
+   mc.appendChild(mrow);
++}
++
++function build(catalogue) {
++  looksCard(MOCKUPS, (i) => `Mockup ${i + 1}`);
+   for (const f of FITTINGS) {
+     const section = card(f.label, `${catalogue[f.key].length} models · tap one to see it in 3D`);
+     const rows = document.createElement("div");
+     rows.className = "rows";
+     buttonsByCategory[f.key] = {};
+     for (const opt of catalogue[f.key]) {
+@@ -364,17 +418,107 @@ function build(catalogue) {
+     }
+     if (f.key === "showerhead") section.appendChild(angleControls());
+   }
+   for (const c of CHIP_SECTIONS) {
+     const sec = card(c.label);
+     sec.appendChild(chipRow(c.key, catalogue[c.key]));
+-    if (c.key === "walltile") sec.appendChild(tileStudio());
+-    if (c.key === "lighting") lightingSchedule(sec, catalogue.lighting);
++    if (c.key === "walltile") { sec.appendChild(tileStudio()); tileHost.bathroom = sec; }
++    if (c.key === "lighting") lightingSchedule(sec, catalogue.lighting, "lighting", "lighting.json");
++  }
++  BUILD_MODULE = "kitchen";
++  buildKitchen(catalogue);
++  BUILD_MODULE = "bathroom";
++}
++
++// ---- The kitchen: a layout, the units a visitor may move, models, and finishes. Pictures: blender/thumb_kitchen.py.
++let KITCHEN = null, arrangementNow = null, pickedUnit = null;
++const tileHost = {}; // the one Tile studio lives in the showing room's card
++const UNIT_COLOURS = { SK: "#8fb4c9", HB: "#d9a066", F: "#b9bdc2", OV: "#b9bdc2", DW: "#a9aeb4" };
++function modelRows(cat, options, label) {
++  const rows = document.createElement("div");
++  rows.className = "rows";
++  buttonsByCategory[cat] = {};
++  options.forEach((opt, i) => {
++    const b = document.createElement("button");
++    b.type = "button";
++    b.className = "row";
++    b.innerHTML = `<img alt="" loading="lazy"><span class="t"><span class="name"></span><span class="model"></span></span><span class="go"></span>`;
++    b.querySelector("img").src = opt.image;
++    const nm = b.querySelector(".name");
++    if (label) nm.append(`${label} ${i + 1} `, Object.assign(document.createElement("span"), { className: "real", textContent: `(${opt.name})` }));
++    else nm.textContent = opt.name;
++    b.querySelector(".model").textContent = opt.brand ? `${opt.brand} ${opt.model} · ${opt.mount}` : opt.label;
++    b.onclick = () => send(cat, opt.value);
++    rows.appendChild(b);
++    (buttonsByCategory[cat][opt.value] ||= []).push(b);
++  });
++  DEFAULTS[cat] = options[0].value;
++  return rows;
++}
++function arrangePicker() {
++  const box = document.createElement("div");
++  box.className = "studio";
++  box.innerHTML = `<h3>Furniture sets</h3><div class="chips" id="ksets"></div>
++    <h3>Arrange <small>drag a unit onto a slot (or tap it, then the slot) · the one there swaps places · drag the camera to move the 3D view</small></h3>
++    <svg class="arrange" role="group" aria-label="Kitchen plan, door on the left"></svg>
++    <div class="viewBtns"><button type="button" class="pill" id="arrangeReset">Put the units back</button></div>`;
++  box.querySelector("#arrangeReset").onclick = () => { pickedUnit = null; busSend({ type: "arrange", reset: true }); };
++  return box;
++}
++function drawArrange() {
++  const svg = document.querySelector("svg.arrange");
++  if (!sheet.hidden && moduleNow === "kitchen") drawKitchenSheet();
++  if (!svg || !KITCHEN) return;
++  const layoutName = current.kitchenlayout || DEFAULTS.kitchenlayout;
++  InhabitKitchenPlan.render(svg, null, KITCHEN, layoutName, arrangementNow, pickedUnit, kitchenHandlers, { camera: planLayout.camera, yaw });
++  const box = document.getElementById("ksets");
++  if (box) box.replaceChildren(...InhabitKitchenPlan.sets(KITCHEN, layoutName, arrangementNow).map((p) => {
++    const b = document.createElement("button");
++    b.type = "button"; b.className = "chip" + (p.current ? " selected" : ""); b.title = p.note;
++    b.innerHTML = `<span></span>`; b.firstChild.textContent = p.name;
++    b.onclick = () => { pickedUnit = null; busSend({ type: "arrange", preset: p.name }); };
++    return b;
++  }));
++}
++function setArrangement(a) { arrangementNow = a || null; drawArrange(); }
++function buildKitchen(catalogue) {
++  fetch(`${HTTP_BASE}/assets/kitchen.json`).then((r) => r.json()).then((k) => { KITCHEN = k; drawArrange(); }).catch(() => {});
++  looksCard(KMOCKUPS, (i) => KMOCKUPS[i].name);
++  const layout = card("Layout", "the same room, four ways");
++  layout.appendChild(modelRows("kitchenlayout", catalogue.kitchenlayout));
++  layout.appendChild(arrangePicker());
++  const models = [["sink", "Sink"], ["kitchentap", "Tap"], ["hob", "Hob"], ["hood", "Hood"], ["fridge", "Fridge"], ["oven", "Oven"]];
++  for (const [cat, label] of models) {
++    const sec = card(label, `${catalogue[cat].length} models`);
++    sec.appendChild(modelRows(cat, catalogue[cat], label));
++    if (cat === "kitchentap") { sec.appendChild(chipRow("hardwarefinish", catalogue.hardwarefinish)); }
++  }
++  const chips = [["appliancefinish", "Appliance finish", "hob, hood, fridge, oven and dishwasher"], ["doorfinish", "Cabinet doors"], ["hardwarefinish", "Handles and tap finish"],
++    ["worktop", "Worktop"], ["splashback", "Splashback"], ["kitchenwall", "Wall colour"], ["kitchenfloor", "Floor"], ["kitchenlighting", "Lighting"]];
++  for (const [cat, label, note] of chips) {
++    const sec = card(label, note);
++    sec.appendChild(chipRow(cat, catalogue[cat]));
++    if (cat === "splashback") tileHost.kitchen = sec;
++    if (cat === "kitchenlighting") lightingSchedule(sec, catalogue.kitchenlighting, "kitchenlighting", "lighting-kitchen.json");
+   }
+ }
+ 
++// ---- The room switch: one room's cards and the room itself, from the control server (every screen follows).
++let moduleNow = "bathroom";
++function setModuleUI(m) {
++  if (m !== "bathroom" && m !== "kitchen") return;
++  const changed = m !== moduleNow;
++  moduleNow = m;
++  document.body.classList.toggle("kitchen", m === "kitchen");
++  document.querySelectorAll("#modules button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.room === m)));
++  if (tileUI.box && tileHost[m]) tileHost[m].appendChild(tileUI.box); // the Tile studio goes with the room
++  if (changed) { viewer.hidden = true; window.scrollTo({ top: 0 }); renderStrip(); }
++}
++document.querySelectorAll("#modules button").forEach((b) => { b.onclick = () => busSend({ type: "module", value: b.dataset.room }); });
++for (const id of ["shower", "tapRun", "flush", "upload"]) document.getElementById(id)?.classList.add("bathonly");
++
+ // ---- Shower head angle: tilt (down to up) and swivel (left to right), each +-30 degrees, from how it was placed.
+ const angleUI = {};
+ function angleControls() {
+   const box = document.createElement("div");
+   box.className = "studio";
+   box.innerHTML = `<h3>Angle <small>aim the shower head; the water follows</small></h3>
+@@ -471,45 +615,49 @@ function setTile(t) {
+   if (t && t.on) {
+     tileUI.ready = true;
+     $("tileW").value = t.w; $("tileH").value = t.h; $("tileGrout").value = t.grout; $("tileGroutColor").value = t.groutColor;
+     $("tileRough").value = t.roughness; $("tileLuster").value = t.luster; $("tileBright").value = t.brightness;
+     if (!tileUI.localPreview) { $("tilePreview").src = `${HTTP_BASE}/tile-image?v=${t.v}`; $("tilePreview").hidden = false; }
+     $("tileStatus").textContent = `Your tile is on the walls: ${t.w} × ${t.h} mm${t.grout ? `, ${t.grout} mm grout` : ""}.`;
+-    for (const list of Object.values(buttonsByCategory.walltile || {})) for (const b of list) { b.classList.remove("selected"); b.setAttribute("aria-pressed", "false"); }
++    for (const cat of ["walltile", "splashback"]) for (const list of Object.values(buttonsByCategory[cat] || {})) for (const b of list) { b.classList.remove("selected"); b.setAttribute("aria-pressed", "false"); }
+   } else {
+     $("tileStatus").textContent = tileUI.ready ? "The walls show the catalogue tile. Your picture is kept: tap Put on the walls to bring it back." : "Pick a picture, then set the real tile size: the walls repeat it from the floor up, the same on every wall.";
+     if (current.walltile || DEFAULTS.walltile) markSelected("walltile", current.walltile || DEFAULTS.walltile);
++    if (current.splashback || DEFAULTS.splashback) markSelected("splashback", current.splashback || DEFAULTS.splashback);
+   }
+   const m = tileUI.box.querySelector("#tileGroutOut"); m.textContent = +$("tileGrout").value ? `${$("tileGrout").value} mm` : "none";
+   $("tileRoughOut").textContent = (+$("tileRough").value).toFixed(2); $("tileLusterOut").textContent = (+$("tileLuster").value).toFixed(2); $("tileBrightOut").textContent = (+$("tileBright").value).toFixed(2);
+ }
+ 
+-// ---- Lighting: each mood's exact light colour, and a schedule of every light (tablet/assets/lighting.json, written by
+-// unreal/Scripts/build_level.py from the levels' own light values).
+-let LIGHTING = null, schedBox = null;
+-function lightingSchedule(sec, options) {
+-  for (const o of options) for (const b of buttonsByCategory.lighting[o.value] || []) {
++// ---- Lighting: each mood's exact light colour, and a schedule of every light (tablet/assets/lighting.json and
++// lighting-kitchen.json, written by unreal/Scripts/build_level.py from the levels' own light values).
++const SCHEDULES = {}; // category -> { data, box }
++function lightingSchedule(sec, options, cat, file) {
++  for (const o of options) for (const b of buttonsByCategory[cat][o.value] || []) {
+     b.classList.add("two-line");
+     b.querySelector(".dot").style.background = o.hex || o.swatch;
+     const sub = document.createElement("span");
+     sub.className = "sub";
+     sub.textContent = o.hex || "";
+-    sub.dataset.mood = o.value;
++    sub.dataset.mood = `${cat}:${o.value}`;
+     const t = document.createElement("span");
+     t.append(b.lastChild, sub);
+     b.append(t);
+   }
+-  schedBox = document.createElement("div");
+-  schedBox.className = "sched";
+-  sec.appendChild(schedBox);
+-  fetch(`${HTTP_BASE}/assets/lighting.json`).then((r) => r.json()).then((j) => { LIGHTING = j; renderSchedule(); }).catch(() => {});
+-}
+-function renderSchedule() {
+-  if (!LIGHTING || !schedBox) return;
+-  for (const [mood, d] of Object.entries(LIGHTING.moods)) document.querySelectorAll(`.sub[data-mood="${mood}"]`).forEach((e) => { e.textContent = `${d.hex} · ${d.lux} lx`; });
+-  const mood = current.lighting || DEFAULTS.lighting, d = LIGHTING.moods[mood];
++  const box = document.createElement("div");
++  box.className = "sched";
++  sec.appendChild(box);
++  SCHEDULES[cat] = { box, data: null };
++  fetch(`${HTTP_BASE}/assets/${file}`).then((r) => r.json()).then((j) => { SCHEDULES[cat].data = j; renderSchedule(cat); }).catch(() => {});
++}
++function renderSchedule(cat) {
++  const sch = SCHEDULES[cat];
++  if (!sch || !sch.data) return;
++  const data = sch.data, schedBox = sch.box;
++  for (const [mood, d] of Object.entries(data.moods)) document.querySelectorAll(`.sub[data-mood="${cat}:${mood}"]`).forEach((e) => { e.textContent = `${d.hex} · ${d.lux} lx`; });
++  const mood = current[cat] || DEFAULTS[cat], d = data.moods[mood];
+   if (!d) return;
+   const n = (v) => v.toLocaleString("en-US");
+   schedBox.replaceChildren();
+   const head = document.createElement("div");
+   head.className = "head";
+   const sw = document.createElement("span");
+@@ -531,30 +679,50 @@ function renderSchedule() {
+     }
+     body.appendChild(tr);
+   }
+   table.appendChild(body);
+   const foot = document.createElement("p");
+   foot.className = "foot";
+-  foot.textContent = `${LIGHTING.note} A downlight dimmed to 0 lm is off.`;
++  foot.textContent = `${data.note} A downlight dimmed to 0 lm is off.`;
+   schedBox.append(head, table, foot);
+ }
+ 
++// ---- The strip: what is in the room now (tap one to jump to its card), and undo.
++const STRIP = { bathroom: [["commode", "Commode"], ["washbasin", "Basin"], ["tap", "Tap"], ["showerhead", "Shower"], ["walltile", "Tiles"], ["lighting", "Light"]],
++  kitchen: [["kitchenlayout", "Layout"], ["sink", "Sink"], ["hob", "Hob"], ["doorfinish", "Doors"], ["worktop", "Worktop"], ["kitchenlighting", "Light"]] };
++function renderStrip() {
++  if (!CATALOGUE) return;
++  document.getElementById("strip").replaceChildren(...STRIP[moduleNow].map(([cat, label]) => {
++    const v = current[cat] || DEFAULTS[cat], o = (CATALOGUE[cat] || []).find((x) => x.value === v);
++    const b = document.createElement("button");
++    b.type = "button";
++    b.innerHTML = "<small></small><span></span>";
++    b.firstChild.textContent = label;
++    b.lastChild.textContent = o ? o.name || o.label : v || "";
++    b.onclick = () => { const first = Object.values(buttonsByCategory[cat] || {})[0]?.[0]; (first ? first.closest(".card") : null)?.scrollIntoView({ behavior: "smooth", block: "start" }); };
++    return b;
++  }), Object.assign(document.createElement("button"), { type: "button", className: "undo", textContent: "↶ Undo", onclick: () => busSend({ type: "undo" }) }));
++}
++
+ function markSelected(category, value) {
++  renderStrip();
+   current[category] = value;
+-  mockupBtns.forEach((b, i) => { const on = isMockup(MOCKUPS[i]); b.classList.toggle("selected", on); b.setAttribute("aria-pressed", String(on)); });
++  mockupBtns.forEach(({ b, m }) => { const on = isMockup(m); b.classList.toggle("selected", on); b.setAttribute("aria-pressed", String(on)); });
+   const buttons = buttonsByCategory[category];
+   if (buttons) for (const [opt, list] of Object.entries(buttons)) for (const btn of list) {
+     btn.classList.toggle("selected", opt === value);
+     btn.setAttribute("aria-pressed", String(opt === value));
+   }
+   if (viewerItem && (category === viewerItem.f.key || category === viewerItem.f.finish || (category === "commodelidfinish" && viewerItem.f.key === "commode"))) refreshViewer();
+-  if (category === "lighting") renderSchedule();
++  if (category === "lighting" || category === "kitchenlighting") renderSchedule(category);
++  if (category === "kitchenlayout") { pickedUnit = null; drawArrange(); }
+ }
+ 
+ function send(category, value) {
+   if (!ws || ws.readyState !== WebSocket.OPEN) return;
++  markSelected(category, value); // shown at once; the server's echo follows
+   ws.send(JSON.stringify({ type: "set", category, value }));
+ }
+ 
+ // ---- 3D view of one fitting: its real model (blender/export_models.py), turned and zoomed by a finger ----
+ // The viewer (three.js, tablet/assets/model3d.js) loads the first time it's opened.
+ const viewer = document.getElementById("viewer"), spin = document.getElementById("spin");
+@@ -641,13 +809,19 @@ function connect() {
+     } else if (msg.type === "tap") {
+       setTap(msg.on);
+     } else if (msg.type === "angle") {
+       setAngle(msg);
+     } else if (msg.type === "tile") {
+       setTile(msg);
++    } else if (msg.type === "module") {
++      setModuleUI(msg.value);
++    } else if (msg.type === "arrange") {
++      setArrangement(msg.arrangement);
+     } else if (msg.type === "state") {
++      setModuleUI(msg.module || "bathroom");
++      arrangementNow = msg.arrangement || null;
+       setAngle(msg.angle);
+       setTile(msg.tile);
+       if (msg.camera) setLook(msg.camera);
+       setPlanButton(msg.view || "3d");
+       setShower(!!msg.water);
+       setTap(!!msg.tap);
+@@ -684,13 +858,13 @@ function setTap(on) { tapBtn.setAttribute("aria-pressed", String(on)); tapBtn.te
+ showerBtn.onclick = () => busSend({ type: "water", on: showerBtn.getAttribute("aria-pressed") !== "true" });
+ tapBtn.onclick = () => busSend({ type: "tap", on: tapBtn.getAttribute("aria-pressed") !== "true" });
+ document.getElementById("flush").onclick = () => busSend({ type: "flush" });
+ 
+ fetch(HTTP_BASE + "/catalogue")
+   .then((r) => r.json())
+-  .then((catalogue) => { CATALOGUE = catalogue; build(catalogue); connect(); })
++  .then((catalogue) => { CATALOGUE = catalogue; build(catalogue); renderStrip(); connect(); })
+   .catch(() => { statusEl.textContent = "Can't reach the control server"; });
+ 
+ // ---- Look around: the camera turns all the way round (the dial) and tilts (the slider). ----
+ // The dial's top and the slider's 0 are the room's default view. Every screen shows the same view.
+ const dial = document.getElementById("dial");
+ const dialKnob = document.getElementById("dialKnob"), dialDeg = document.getElementById("dialDeg");
+@@ -710,12 +884,13 @@ let lookTimer = null;
+ 
+ function setLook({ yaw: turn, pitch }) {
+   if (typeof turn === "number") {
+     yaw = wrap(turn); // the dial's own angle (the outer yaw)
+     dialKnob.setAttribute("transform", `rotate(${yaw} 95 95)`);
+     InhabitPlan.look(document.querySelector("#planSheet svg"), yaw); // the plan's camera faces the same way
++    if (window.InhabitKitchenPlan) InhabitKitchenPlan.look(document.querySelector("#planSheet svg"), yaw);
+     const d = Math.round(Math.abs(yaw));
+     dialDeg.textContent = d === 0 ? "0°" : `${d}° ${yaw < 0 ? "L" : "R"}`;
+     dial.setAttribute("aria-valuenow", String(Math.round(yaw)));
+     dial.setAttribute("aria-valuetext", d === 0 ? "facing ahead" : `turned ${d} degrees ${yaw < 0 ? "left" : "right"}`);
+   }
+   if (typeof pitch === "number") {
+@@ -774,17 +949,34 @@ function setPlanButton(mode) {
+ let CATALOGUE = null, planData = null;
+ const planConfig = {}; // category -> chosen option; unset = the scene's default
+ let planLayout = {}; // positions moved on the 2D plan (shared with the PC display through the server)
+ let planRoom = null; // the room's size from an uploaded floor plan (null: as built)
+ const sheet = document.getElementById("planSheet");
+ function drawPhonePlan() {
++  if (!sheet.hidden && moduleNow === "kitchen") return drawKitchenSheet();
+   if (!sheet.hidden && planData && CATALOGUE)
+     InhabitPlan.render(sheet.querySelector("svg"), sheet.querySelector("aside"), InhabitPlan.resize(planData, planRoom), planConfig, CATALOGUE, `${HTTP_BASE}/assets/`, planLayout);
+ }
++const kitchenHandlers = {
++  pick(unit, slot) { // tap, then tap: the fallback to dragging
++    if (!pickedUnit) { pickedUnit = unit; drawArrange(); return; }
++    if (unit !== pickedUnit) busSend({ type: "arrange", unit: pickedUnit, slot });
++    pickedUnit = null;
++    drawArrange();
++  },
++  drop(unit, slot) { pickedUnit = null; busSend({ type: "arrange", unit, slot }); },
++  camera(c) { busSend({ type: "layout", layout: { camera: c } }); },
++  preset(name) { pickedUnit = null; busSend({ type: "arrange", preset: name }); },
++};
++function drawKitchenSheet() { // the kitchen's plan, full screen: drag a unit to a slot, drag the camera, pick a furniture set
++  if (!KITCHEN) return;
++  InhabitKitchenPlan.render(sheet.querySelector("svg"), sheet.querySelector("aside"), KITCHEN, current.kitchenlayout || DEFAULTS.kitchenlayout, arrangementNow, pickedUnit, kitchenHandlers, { camera: planLayout.camera, yaw });
++}
+ document.getElementById("planHere").onclick = async () => {
+   sheet.hidden = false;
++  if (moduleNow === "kitchen") { drawKitchenSheet(); document.getElementById("planClose").focus(); return; }
+   try { planData = await (await fetch(`${HTTP_BASE}/assets/plan.json?${Date.now()}`)).json(); } catch (e) { console.error("[plan]", e); }
+   drawPhonePlan();
+   document.getElementById("planClose").focus();
+ };
+ // Upload a floor plan (PDF): read by the server, checked here, then the room is rebuilt to its size everywhere.
+ document.getElementById("upload").onclick = () => InhabitUpload.open({ base: HTTP_BASE, current: planRoom,
+@@ -795,14 +987,14 @@ const planCtl = InhabitPlan.interact(sheet.querySelector("svg"), {
+   send(l) {
+     planLayout = l;
+     drawPhonePlan();
+     if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "layout", layout: l }));
+   },
+ });
+-document.getElementById("planUndo").onclick = () => planCtl.undo();
+-document.getElementById("planReset").onclick = () => planCtl.reset();
++document.getElementById("planUndo").onclick = () => (moduleNow === "kitchen" ? busSend({ type: "undo" }) : planCtl.undo());
++document.getElementById("planReset").onclick = () => { if (moduleNow === "kitchen") { busSend({ type: "arrange", reset: true }); busSend({ type: "layout", layout: {} }); } else planCtl.reset(); };
+ planBtn.onclick = () => {
+   const mode = planBtn.getAttribute("aria-pressed") === "true" ? "3d" : "plan";
+   if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "view", mode }));
+ };
+ 
+ // ---- Voice ----

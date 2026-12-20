@@ -1,0 +1,121 @@
+diff --git a/tablet/tv.html b/tablet/tv.html
+--- a/tablet/tv.html
++++ b/tablet/tv.html
+@@ -76,12 +76,13 @@
+           font-family: Inter, "Helvetica Neue", Arial, sans-serif; }
+   body.planview #plan { display: flex; }
+   #plan svg { flex: 1; height: 100%; padding: 70px 10px 20px 20px; box-sizing: border-box; }
+   #plan .plan-chip { left: 84px; top: 26px; } /* beside the full-screen button, clear of the drawing */
+   #plan .plan-rotate { left: 330px; right: auto; top: 26px; }
+   #plan aside { width: 460px; overflow: auto; background: #F7F4EF; padding: 90px 30px 24px; box-sizing: border-box; font-size: 14px; }
++  body.kitchen .plan-upload { display: none; }
+ </style>
+ </head>
+ <body>
+ <!-- The stream loads behind the intro, so the room is ready when it ends. Same host, Pixel Streaming port. -->
+ <iframe id="room" title="inhabit room, live" allow="autoplay; fullscreen; xr-spatial-tracking"></iframe>
+ <div id="lookpad" role="application" aria-label="Drag, or use the arrow keys, to look around the room" tabindex="0"></div>
+@@ -138,35 +139,38 @@
+       if (still >= 3) { still = 0; room.src = room.src; }
+     }, 10000);
+   })();
+ </script>
+ <script src="/assets/intro.js"></script>
+ <script src="/assets/plan.js"></script>
++<script src="/assets/kitchenplan.js"></script>
+ <script src="/assets/upload.js"></script>
+ <script>
+   // Look around from the PC: drag with the mouse (or a finger), or arrow keys; Home re-centres.
+   // Sends the same {"type":"camera"} message as the phone's sliders, so every screen stays in step.
+   const view = { yaw: 0, pitch: 0 };
+   let ws;
+   (function connect() {
+     ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`);
+     ws.onmessage = (ev) => {
+       const msg = JSON.parse(ev.data);
+       if (msg.type === "camera") Object.assign(view, { yaw: msg.yaw, pitch: msg.pitch });
+       if (msg.type === "state" && msg.camera) Object.assign(view, msg.camera);
+-      if (msg.type === "camera" || msg.type === "state") InhabitPlan.look(planSvg, view.yaw); // the plan's camera faces the same way
++      if (msg.type === "camera" || msg.type === "state") { InhabitPlan.look(planSvg, view.yaw); InhabitKitchenPlan.look(planSvg, view.yaw); } // the plan's camera faces the same way
+       // The plan follows the design: the same messages Unreal gets.
+       if (msg.type === "state") { Object.assign(config, msg.state); planLayout = msg.layout || {}; planRoom = msg.room || null; showView(msg.view || "3d"); }
+       if (msg.type === "room") { planRoom = msg.room || null; drawPlan(); }
+       if (msg.type === "layout") { planLayout = msg.layout || {}; drawPlan(); }
+       if (msg.type === "set") { config[msg.category] = msg.value; drawPlan(); }
+       if (msg.type === "view") showView(msg.mode);
+       if (msg.type === "headtrack" || msg.type === "state") setHeadButton(!!(msg.type === "state" ? msg.headtrack : msg.on), msg.error);
+       if (msg.type === "water" || msg.type === "state") setShower(!!(msg.type === "state" ? msg.water : msg.on));
+       if (msg.type === "tap" || msg.type === "state") setTap(!!(msg.type === "state" ? msg.tap : msg.on));
+       if (msg.type === "flush") sounds().flush();
++      if (msg.type === "arrange" || msg.type === "state") { kitchenArr = msg.arrangement || null; kitchenPicked = null; drawPlan(); }
++      if (msg.type === "module" || msg.type === "state") setModule((msg.type === "state" ? msg.module : msg.value) || "bathroom");
+       if (msg.type === "set" && msg.category === "showerhead" && audio) audio.showerHead(msg.value);
+       if (msg.type === "session-ended") {
+         const ended = document.getElementById("ended");
+         ended.hidden = false;
+         setTimeout(() => { ended.hidden = true; }, 4000);
+       }
+@@ -229,20 +233,42 @@
+   const config = {}; // category -> chosen option; unset = the scene's default (first option)
+   let mode = "3d", planData = null, catalogue = null;
+   let planLayout = {}; // positions moved on the 2D plan (the 3D room follows them)
+   let planRoom = null; // the room's size from an uploaded floor plan (null: as built)
+   const planSvg = document.querySelector("#plan svg"), planSide = document.querySelector("#plan aside");
+   const viewBtn = document.getElementById("viewToggle");
++  // The kitchen's own plan: units in their slots (tablet/assets/kitchen.json), tap one then a slot to move it.
++  let moduleNow = "bathroom", kitchenData = null, kitchenArr = null, kitchenPicked = null;
++  function drawKitchenPlan() {
++    if (!kitchenData) return;
++    const send = (m) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
++    InhabitKitchenPlan.render(planSvg, planSide, kitchenData, config.kitchenlayout || "Galley", kitchenArr, kitchenPicked, {
++      pick(unit, slot) {
++        if (!kitchenPicked) { if (unit in kitchenData.movable) { kitchenPicked = unit; drawPlan(); } return; }
++        if (unit !== kitchenPicked) send({ type: "arrange", unit: kitchenPicked, slot });
++        kitchenPicked = null;
++        drawPlan();
++      },
++      drop(unit, slot) { kitchenPicked = null; send({ type: "arrange", unit, slot }); },
++      camera(c) { send({ type: "layout", layout: { camera: c } }); },
++      preset(name) { kitchenPicked = null; send({ type: "arrange", preset: name }); },
++    }, { camera: planLayout.camera, yaw: view.yaw });
++  }
+   function drawPlan() {
++    if (moduleNow === "kitchen") { if (mode === "plan") drawKitchenPlan(); return; }
+     if (mode === "plan" && planData && catalogue) InhabitPlan.render(planSvg, planSide, InhabitPlan.resize(planData, planRoom), config, catalogue, "/assets/", planLayout);
+   }
+   async function showView(m) {
+     mode = m;
+     document.body.classList.toggle("planview", m === "plan");
+     viewBtn.textContent = m === "plan" ? "3D View" : "2D Floor Plan";
+     if (m !== "plan") return;
++    if (moduleNow === "kitchen") {
++      try { kitchenData = await fetch(`/assets/kitchen.json?${Date.now()}`).then((r) => r.json()); } catch (e) { console.error("[kitchen plan]", e); }
++      return drawPlan();
++    }
+     try {
+       [planData, catalogue] = await Promise.all([
+         fetch(`/assets/plan.json?${Date.now()}`).then((r) => r.json()),
+         catalogue || fetch("/catalogue").then((r) => r.json()),
+       ]);
+     } catch (e) { console.error("[plan]", e); }
+@@ -349,12 +375,20 @@
+     btn.setAttribute("aria-pressed", String(on));
+     btn.textContent = on ? onText : offText;
+   }
+   const showerBtn = document.getElementById("shower"), tapBtn = document.getElementById("tapRun"), flushBtn = document.getElementById("flush");
+   function setShower(on) { pressed(showerBtn, on, "Shower on", "Shower"); if (on || audio) sounds().shower.set(on); }
+   function setTap(on) { pressed(tapBtn, on, "Tap on", "Tap"); if (on || audio) sounds().tap.set(on); }
++  // The kitchen has no shower, basin tap or flush: those buttons go while it shows. Its floor plan is its own (kitchenplan.js).
++  function setModule(m) {
++    const changed = m !== moduleNow;
++    moduleNow = m;
++    document.body.classList.toggle("kitchen", m === "kitchen");
++    for (const b of [showerBtn, tapBtn, flushBtn]) b.hidden = m === "kitchen";
++    if (changed) { kitchenPicked = null; if (mode === "plan") showView("plan"); }
++  }
+   const sendWs = (m) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
+   const toggleShower = () => sendWs({ type: "water", on: showerBtn.getAttribute("aria-pressed") !== "true" });
+   const toggleTap = () => sendWs({ type: "tap", on: tapBtn.getAttribute("aria-pressed") !== "true" });
+   showerBtn.onclick = toggleShower;
+   tapBtn.onclick = toggleTap;
+   flushBtn.onclick = () => sendWs({ type: "flush" });

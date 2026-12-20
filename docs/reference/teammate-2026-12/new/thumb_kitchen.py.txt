@@ -1,0 +1,58 @@
+# Catalogue pictures of the kitchen's models (transparent 480 x 480): ../tablet/assets/thumb-<category>-<option>.png
+#   blender -b room/kitchen_shell.blend --python thumb_kitchen.py [-- sink hob ...]     (the .blend is not saved)
+# Cycles, each model seen from the front of its run, a little from the side and above.
+import bpy, os, sys, math, json
+from mathutils import Vector
+
+HERE = os.path.dirname(bpy.data.filepath)
+OUT = os.path.abspath(os.path.join(HERE, "..", "..", "tablet", "assets"))
+K = json.load(open(os.path.join(OUT, "kitchen.json"), encoding="utf8"))
+only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+O = bpy.data.objects
+base = lambda u, *roles: [f"SM_K_{u}_{r}" for r in roles]
+SINK_BASE = base("SK", "Body", "Kick", "Door", "Handle")
+THUMBS = {  # category: (unit, {option: objects})
+    "sink": ("SK", {o: SINK_BASE + base("SK", f"Top_{o}", f"Bowl_{o}") + base("SK", "Tap_A") for o in "ABC"}),
+    "kitchentap": ("SK", {o: base("SK", f"Tap_{o}", "Top_A", "Bowl_A") for o in "ABC"}),
+    "hob": ("HB", {o: base("HB", "Body", "Kick", "Door", "Handle", "Top", f"Plate_{o}", f"Parts_{o}", f"Caps_{o}") for o in "ABC"}),
+    "hood": ("HB", {o: base("HB", f"Hood_{o}", f"HoodK_{o}") for o in "AB"}),
+    "fridge": ("F", {o: base("F", "Body", "Kick", f"Door_{o}") for o in "ABC"}),
+    "oven": ("OV", {o: base("OV", "Body", "Kick") + [f"SM_K_OV_{r}_{o}" for r in ("Door", "Handle", "App", "Glass")] for o in "ABC"}),
+}
+sc = bpy.context.scene
+sc.render.engine = "CYCLES"; sc.cycles.samples = 64; sc.cycles.use_denoising = True
+sc.render.film_transparent = True
+sc.render.resolution_x = sc.render.resolution_y = 480
+sc.view_settings.view_transform = "Standard"
+w = bpy.data.worlds.new("TW"); w.use_nodes = True
+w.node_tree.nodes["Background"].inputs[0].default_value = (0.85, 0.85, 0.87, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 1.0
+sc.world = w
+cam = bpy.data.objects.new("TC", bpy.data.cameras.new("TC")); sc.collection.objects.link(cam)
+cam.data.type = "ORTHO"; sc.camera = cam
+sun = bpy.data.objects.new("TS", bpy.data.lights.new("TS", "SUN")); sc.collection.objects.link(sun)
+sun.data.energy = 2.6
+for ob in O:
+    if ob.type == "MESH": ob.hide_render = True
+for cat, (unit, opts) in THUMBS.items():
+    if only and cat not in only: continue
+    slot = K["slots"][K["built"][unit]]
+    th = math.radians(slot["theta"])
+    out = Vector((-math.sin(th), math.cos(th), 0))          # the way the front faces
+    side = Vector((math.cos(th), math.sin(th), 0))
+    for val, names in opts.items():
+        objs = [O[n] for n in names if n in O]  # an option may lack a part (hob C has no caps)
+        for ob in objs: ob.hide_render = False
+        pts = [ob.matrix_world @ Vector(c) for ob in objs for c in ob.bound_box]
+        lo = Vector([min(p[i] for p in pts) for i in range(3)]); hi = Vector([max(p[i] for p in pts) for i in range(3)])
+        mid = (lo + hi) / 2
+        d = (out * 0.85 + side * 0.45 + Vector((0, 0, 0.55))).normalized()
+        cam.location = mid + d * 6
+        cam.rotation_euler = (mid - cam.location).to_track_quat("-Z", "Y").to_euler()
+        bpy.context.view_layer.update()  # the camera's matrix, before it is read below
+        ext = [(Vector(p) - mid).dot(cam.matrix_world.to_quaternion() @ Vector(a)) for p in pts for a in ((1, 0, 0), (0, 1, 0))]
+        cam.data.ortho_scale = max(max(abs(e) for e in ext) * 2.25, 0.25)
+        sun.rotation_euler = (math.radians(50), math.radians(10), math.atan2(d.x, -d.y) + math.radians(-25))
+        sc.render.filepath = os.path.join(OUT, f"thumb-{cat}-{val}.png")
+        bpy.ops.render.render(write_still=True)
+        for ob in objs: ob.hide_render = True
+print("THUMBS_OK")

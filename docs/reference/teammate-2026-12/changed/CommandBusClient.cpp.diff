@@ -1,0 +1,195 @@
+diff --git a/unreal/Source/CommandBusClient/CommandBusClient.cpp b/unreal/Source/CommandBusClient/CommandBusClient.cpp
+--- a/unreal/Source/CommandBusClient/CommandBusClient.cpp
++++ b/unreal/Source/CommandBusClient/CommandBusClient.cpp
+@@ -16,12 +16,13 @@
+ #include "Components/StaticMeshComponent.h"
+ #include "Misc/CommandLine.h"
+ #include "Misc/Parse.h"
+ #include "ImageUtils.h"
+ #include "Engine/Texture2D.h"
+ #include "Materials/MaterialInstanceDynamic.h"
++#include "Components/LightComponent.h"
+ 
+ IMPLEMENT_MODULE(FDefaultModuleImpl, CommandBusClient);
+ 
+ UCommandBusClient::UCommandBusClient()
+ {
+ 	PrimaryComponentTick.bCanEverTick = true; // eases the camera towards the requested turn
+@@ -38,12 +39,13 @@ void UCommandBusClient::BeginPlay()
+ 	if (GEngine)
+ 	{
+ 		GEngine->SetMaxFPS(static_cast<float>(FMath::Clamp(Fps, 10, 120)));
+ 	}
+ 	Connect();
+ 	SyncInitialState();
++	ApplyModule(TEXT("bathroom")); // the kitchen stays hidden until someone asks for it
+ }
+ 
+ void UCommandBusClient::EndPlay(const EEndPlayReason::Type EndPlayReason)
+ {
+ 	if (Socket.IsValid() && Socket->IsConnected())
+ 	{
+@@ -130,12 +132,20 @@ void UCommandBusClient::OnMessage(const FString& Message)
+ 	else if (Type == TEXT("water") || Type == TEXT("tap"))
+ 	{
+ 		bool bOn = false;
+ 		Json->TryGetBoolField(TEXT("on"), bOn);
+ 		SetWater(Type == TEXT("water") ? Shower : Tap, bOn);
+ 	}
++	else if (Type == TEXT("module"))
++	{
++		FString Value;
++		if (Json->TryGetStringField(TEXT("value"), Value))
++		{
++			ApplyModule(Value);
++		}
++	}
+ 	else if (Type == TEXT("tile"))
+ 	{
+ 		ApplyTile(Json);
+ 	}
+ 	else if (Type == TEXT("angle"))
+ 	{
+@@ -156,12 +166,17 @@ void UCommandBusClient::OnMessage(const FString& Message)
+ 		{
+ 			ApplyMoves(*Moves);
+ 		}
+ 	}
+ 	else if (Type == TEXT("state"))
+ 	{
++		FString ModuleName;
++		if (Json->TryGetStringField(TEXT("module"), ModuleName))
++		{
++			ApplyModule(ModuleName);
++		}
+ 		const TSharedPtr<FJsonObject>* Camera;
+ 		if (Json->TryGetObjectField(TEXT("camera"), Camera))
+ 		{
+ 			ReadCamera(*Camera);
+ 		}
+ 		const TSharedPtr<FJsonObject>* Layout;
+@@ -430,12 +445,16 @@ static TArray<FString> TileActorNames()
+ 	{
+ 		for (const TCHAR* K : {TEXT("L"), TEXT("R"), TEXT("H")})
+ 		{
+ 			Names.Add(FString::Printf(TEXT("SM_WallPiece_%s_%s"), W, K));
+ 		}
+ 	}
++	for (const TCHAR* K : {TEXT("N"), TEXT("S"), TEXT("E")}) // the kitchen's splashbacks
++	{
++		Names.Add(FString::Printf(TEXT("SM_K_Splash_%s"), K));
++	}
+ 	return Names;
+ }
+ 
+ void UCommandBusClient::ApplyTile(const TSharedPtr<FJsonObject>& Tile)
+ {
+ 	bool bOn = false;
+@@ -445,12 +464,14 @@ void UCommandBusClient::ApplyTile(const TSharedPtr<FJsonObject>& Tile)
+ 		TileSettings.Reset();
+ 		if (TileMaterial)
+ 		{
+ 			TileMaterial = nullptr; // the walls get their catalogue tile back
+ 			const FString* Chosen_ = Chosen.Find(TEXT("walltile"));
+ 			ApplyCommand(TEXT("walltile"), Chosen_ ? *Chosen_ : TEXT("Beige"));
++			const FString* Splash = Chosen.Find(TEXT("splashback"));
++			ApplyCommand(TEXT("splashback"), Splash ? *Splash : TEXT("White"));
+ 		}
+ 		return;
+ 	}
+ 	TileSettings = Tile;
+ 	double Version = 0;
+ 	Tile->TryGetNumberField(TEXT("v"), Version);
+@@ -598,18 +619,20 @@ void UCommandBusClient::TickComponent(float DeltaTime, ELevelTick TickType, FAct
+ 		return;
+ 	}
+ 	if (!BaseRotation.IsSet())
+ 	{
+ 		BaseRotation = Camera->GetActorRotation();
+ 		BaseLocation = Camera->GetActorLocation();
++		PlaceBase(); // the module asked for before the camera was known
+ 	}
+-	if (CurrentOffset.Equals(TargetOffset, 0.1f) && CurrentHead.Equals(TargetHead, 0.05f) &&
++	if (!bCameraDirty && CurrentOffset.Equals(TargetOffset, 0.1f) && CurrentHead.Equals(TargetHead, 0.05f) &&
+ 		FMath::IsNearlyEqual(CurrentYaw, TargetYaw, 0.01f) && FMath::IsNearlyEqual(CurrentPitch, TargetPitch, 0.01f))
+ 	{
+ 		return;
+ 	}
++	bCameraDirty = false;
+ 	CurrentOffset = FMath::VInterpTo(CurrentOffset, TargetOffset, DeltaTime, CameraTurnSpeed);
+ 	CurrentHead = FMath::VInterpTo(CurrentHead, TargetHead, DeltaTime, 14.f); // quick: a head view that lags feels wrong
+ 	CurrentYaw = FMath::FInterpTo(CurrentYaw, TargetYaw, DeltaTime, CameraTurnSpeed);
+ 	CurrentPitch = FMath::FInterpTo(CurrentPitch, TargetPitch, DeltaTime, CameraTurnSpeed);
+ 	// The head moves the camera along the view's own right / up / (level) forward, and the camera turns back to
+ 	// the point it was looking at: the room seems to stay put behind the screen as the viewer moves.
+@@ -622,12 +645,70 @@ void UCommandBusClient::TickComponent(float DeltaTime, ELevelTick TickType, FAct
+ 	const FRotator Back(-FMath::RadiansToDegrees(FMath::Atan2(CurrentHead.Y, Focus)), -FMath::RadiansToDegrees(FMath::Atan2(CurrentHead.X, Focus)), 0.f);
+ 	FVector Eye = BaseLocation.GetValue() + CurrentOffset + Head;
+ 	Eye.Z = FMath::Clamp(Eye.Z, EyeLowest, EyeHighest); // standing up or crouching: still inside the room
+ 	Camera->SetActorLocationAndRotation(Eye, Look + Back);
+ }
+ 
++// Shows one room and hides the other; the camera's base spot follows. Lights are switched off too, so the hidden room
++// costs nothing. The water frames are never touched (the water player shows them), and mesh visibility (the variants)
++// is left alone: only whole actors are hidden.
++void UCommandBusClient::ApplyModule(const FString& Name)
++{
++	UWorld* World = GetWorld();
++	if (!World || (Name != TEXT("bathroom") && Name != TEXT("kitchen")))
++	{
++		return;
++	}
++	Module = Name;
++	const bool bKitchen = Name == TEXT("kitchen");
++	static const FName BathTag(TEXT("InhabitBath")), KitchenTag(TEXT("InhabitKitchen"));
++	for (TActorIterator<AActor> It(World); It; ++It)
++	{
++		const bool bIsKitchen = It->ActorHasTag(KitchenTag);
++		if (!bIsKitchen && !It->ActorHasTag(BathTag))
++		{
++			continue;
++		}
++		const bool bShow = bIsKitchen == bKitchen;
++		It->SetActorHiddenInGame(!bShow);
++		TArray<ULightComponent*> Lights;
++		It->GetComponents(Lights);
++		for (ULightComponent* Light : Lights)
++		{
++			Light->SetVisibility(bShow);
++		}
++	}
++	if (bKitchen)
++	{
++		SetWater(Shower, false);
++		SetWater(Tap, false);
++	}
++	TargetOffset = CurrentOffset = FVector::ZeroVector;
++	PlaceBase();
++	UE_LOG(LogTemp, Log, TEXT("[CommandBus] module = %s"), *Name);
++}
++
++// The camera's base spot and look: the bathroom's as it was placed, or Camera_Kitchen's.
++void UCommandBusClient::PlaceBase()
++{
++	if (!BaseRotation.IsSet() || !BaseLocation.IsSet())
++	{
++		return; // the first tick finds the camera, then calls this again
++	}
++	if (!bHomeSaved)
++	{
++		HomeLocation = BaseLocation.GetValue();
++		HomeRotation = BaseRotation.GetValue();
++		bHomeSaved = true;
++	}
++	const AActor* Kitchen = Module == TEXT("kitchen") ? FindActor(TEXT("Camera_Kitchen")) : nullptr;
++	BaseLocation = Kitchen ? Kitchen->GetActorLocation() : HomeLocation;
++	BaseRotation = Kitchen ? Kitchen->GetActorRotation() : HomeRotation;
++	bCameraDirty = true;
++}
++
+ // The 2D plan's layout; only its "camera" entry ({dx,dy}, plan mm, y north) is the camera's. Missing = back home.
+ // The plan keeps it inside the room; the clamp here only stops a bad message throwing the view far away.
+ void UCommandBusClient::ReadLayout(const TSharedPtr<FJsonObject>& Layout)
+ {
+ 	double Dx = 0, Dy = 0;
+ 	const TSharedPtr<FJsonObject>* Cam;

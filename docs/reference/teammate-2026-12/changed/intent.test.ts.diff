@@ -1,0 +1,17 @@
+diff --git a/control-server/src/intent.test.ts b/control-server/src/intent.test.ts
+--- a/control-server/src/intent.test.ts
++++ b/control-server/src/intent.test.ts
+@@ -293,6 +293,13 @@ test("commodes D and E: by name, and the lid has a colour of its own", () => {
+   assert.deepEqual(handle("the two piece toilet", none, {}).action, { type: "set", category: "commode", value: "D" });
+   assert.deepEqual(handle("commode 5", none, {}).action, { type: "set", category: "commode", value: "E" });
+   assert.deepEqual(handle("black lid", none, {}).action, { type: "set", category: "commodelidfinish", value: "Black" });
+   assert.deepEqual(handle("make the seat biscuit", none, {}).action, { type: "set", category: "commodelidfinish", value: "Biscuit" });
+   assert.deepEqual(handle("black commode", none, {}).action, { type: "set", category: "commodefinish", value: "Black" });
+ });
++
++test("the bathroom floor tile is reached by naming the floor", () => {
++  const t = handle("make the floor calacatta", null, {}, "bathroom");
++  assert.deepEqual(t.action, { type: "set", category: "floortile", value: "Calacatta" });
++  assert.deepEqual(handle("grey tiles", null, {}, "bathroom").action, { type: "set", category: "walltile", value: "Grey" });
++  assert.deepEqual(handle("honed stone floor", null, { floortile: "Beige" }, "bathroom").action, { type: "set", category: "floortile", value: "Stone" });
++});

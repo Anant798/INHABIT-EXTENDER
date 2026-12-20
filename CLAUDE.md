@@ -18,7 +18,7 @@ production foundations** (a modular monolith, tests, logging, config) **without 
 | What messages do the phone, TV, Unreal and server exchange? | [`docs/architecture/command-protocol.md`](docs/architecture/command-protocol.md) |
 | How do I write and change code here? | [`docs/rules/engineering-rules.md`](docs/rules/engineering-rules.md) |
 | Where is the product going (many client sites)? | [`docs/architecture/deployment-proposal.md`](docs/architecture/deployment-proposal.md): direction only, don't build from it unless asked |
-| What's being worked on now? | [`docs/plans/2026-12-e2e-tests.md`](docs/plans/2026-12-e2e-tests.md) (whole-system tests); earlier: [`docs/plans/2026-12-modular-refactor.md`](docs/plans/2026-12-modular-refactor.md) |
+| What's being worked on now? | [`docs/plans/2026-12-kitchen-and-bathroom.md`](docs/plans/2026-12-kitchen-and-bathroom.md) (bathroom changes, then the kitchen; partly unattended with orch); paused: [`docs/plans/2026-12-e2e-tests.md`](docs/plans/2026-12-e2e-tests.md) (whole-system tests) |
 | Which doc is which? | [`docs/README.md`](docs/README.md) |
 
 ## Folders and commands

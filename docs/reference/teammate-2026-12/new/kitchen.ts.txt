@@ -1,0 +1,72 @@
+// The kitchen module's units and slots (tablet/assets/kitchen.json, written by blender/build_kitchen.py).
+// Every run of the kitchen is a row of 2 ft slots. A unit (sink, hob, fridge, dishwasher, oven tower, plain cabinet) is built at
+// one slot; standing at another is a placement of its meshes: a turn about the vertical and a shift, in Unreal's units.
+import * as fs from "fs";
+import * as path from "path";
+
+export type Slot = { c: [number, number]; theta: number }; // centre (m, Blender: x east, y north), run direction (deg)
+export interface Layout { label: string; note: string; runs: string[]; assign: Record<string, string> }
+export interface Kitchen {
+  slots: Record<string, Slot>;
+  built: Record<string, string>;            // unit -> the slot it is built at
+  layouts: Record<string, Layout>;
+  presets?: Record<string, Array<{ name: string; note: string; assign: Arrangement }>>; // ready-made furniture sets per layout
+  movable: Record<string, string>;          // unit -> its name, for the units a visitor may move
+  units: Record<string, { objects: string[] }>;
+  needsFront?: string[];                    // units with a door that opens into the room (fridge, dishwasher, oven tower)
+  blocked?: Record<string, string[]>;       // per layout: slots whose front another slot stands in, so no such door may be there
+}
+export type Arrangement = Record<string, string>; // unit -> slot, for the layout showing
+export type KitchenMove = { objects: string[]; x: number; y: number; yaw: number; sx: number; sy: number };
+
+export function loadKitchen(assets: string): Kitchen | null {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(assets, "kitchen.json"), "utf8")) as Kitchen;
+  } catch {
+    return null; // not built yet: the kitchen module just has no moves
+  }
+}
+
+export const defaultArrangement = (k: Kitchen, layout: string): Arrangement => ({ ...(k.layouts[layout]?.assign ?? {}) });
+
+const r2 = (v: number) => Math.round(v * 100) / 100;
+
+// Where one unit goes: from the slot it was built at to `to`. A point p of the unit becomes R(d) (p - a) + b about the slots'
+// centres a and b, d the turn between the runs. Blender metres (y north) -> Unreal cm (y flipped, so the turn reverses).
+export function slotMove(k: Kitchen, unit: string, to: string): KitchenMove {
+  const a = k.slots[k.built[unit]], b = k.slots[to];
+  const d = (b.theta - a.theta) * (Math.PI / 180);
+  const c = Math.cos(d), s = Math.sin(d);
+  const tx = b.c[0] - (a.c[0] * c - a.c[1] * s);
+  const ty = b.c[1] - (a.c[0] * s + a.c[1] * c);
+  const yaw = r2(-(b.theta - a.theta));
+  return { objects: k.units[unit].objects, x: r2(tx * 100), y: r2(-ty * 100), yaw: yaw === 0 ? 0 : yaw, sx: 1, sy: 1 };
+}
+
+// Every unit's placement for the layout showing: units the layout doesn't use stay where they were built (they are hidden).
+export function kitchenMoves(k: Kitchen, arrangement: Arrangement): KitchenMove[] {
+  return Object.keys(k.units).map((u) => slotMove(k, u, arrangement[u] ?? k.built[u]));
+}
+
+// A movable unit sent to a slot of the layout: whoever stands there takes its old place. Else undefined (refused).
+export function arrange(k: Kitchen, layout: string, now: Arrangement, unit: unknown, slot: unknown): Arrangement | undefined {
+  if (typeof unit !== "string" || typeof slot !== "string" || !(unit in k.movable) || !(unit in now)) return undefined;
+  const lay = k.layouts[layout];
+  if (!lay || !Object.values(lay.assign).includes(slot)) return undefined;
+  const next = { ...now };
+  const other = Object.keys(next).find((u) => next[u] === slot);
+  if (other) next[other] = now[unit];
+  next[unit] = slot;
+  const shut = (k.blocked?.[layout] ?? []);
+  if ((k.needsFront ?? []).some((u) => u in next && shut.includes(next[u]))) return undefined; // a door with no room to open
+  return next;
+}
+
+export const isDefault = (k: Kitchen, layout: string, now: Arrangement) =>
+  JSON.stringify(Object.entries(now).sort()) === JSON.stringify(Object.entries(k.layouts[layout]?.assign ?? {}).sort());
+
+// A ready-made furniture set of the layout showing, by name; else undefined.
+export const presetArrangement = (k: Kitchen, layout: string, name: unknown): Arrangement | undefined => {
+  const p = typeof name === "string" ? k.presets?.[layout]?.find((x) => x.name === name) : undefined;
+  return p ? { ...p.assign } : undefined;
+};

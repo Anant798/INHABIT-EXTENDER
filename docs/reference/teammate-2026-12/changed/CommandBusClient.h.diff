@@ -1,0 +1,27 @@
+diff --git a/unreal/Source/CommandBusClient/CommandBusClient.h b/unreal/Source/CommandBusClient/CommandBusClient.h
+--- a/unreal/Source/CommandBusClient/CommandBusClient.h
++++ b/unreal/Source/CommandBusClient/CommandBusClient.h
+@@ -110,12 +110,23 @@ private:
+ 	// move on the floor plan and the angle compose: tilt first, then the placement.
+ 	float HeadPitch = 0.f, HeadYaw = 0.f;
+ 	TMap<TWeakObjectPtr<AActor>, FTransform> Placed; // where a floor-plan move put each actor (before any head angle)
+ 	TMap<TWeakObjectPtr<AActor>, FVector> HeadPivot; // showerhead actor -> its pivot (arm tip), built-space cm
+ 	void ApplyAngle(const TSharedPtr<FJsonObject>& Angle);
+ 	void Pose(AActor* Actor);
++
++	// Modules ({"type":"module","value":"bathroom"|"kitchen"}): both rooms are in the level; one shows and the other hides
++	// (actors tagged InhabitBath / InhabitKitchen by build_level.py), and the camera's base spot is that room's camera
++	// (Camera_TV as placed, Camera_Kitchen).
++	FString Module = TEXT("bathroom");
++	FVector HomeLocation = FVector::ZeroVector;
++	FRotator HomeRotation = FRotator::ZeroRotator;
++	bool bHomeSaved = false;
++	bool bCameraDirty = false; // the base spot changed: move the camera even if no slider did
++	void ApplyModule(const FString& Name);
++	void PlaceBase();
+ };
+ 
+ // Drop one in the level and it listens; the build script (unreal/Scripts) places it.
+ UCLASS(ClassGroup = (Inhabit))
+ class COMMANDBUSCLIENT_API ACommandBusActor : public AActor
+ {
