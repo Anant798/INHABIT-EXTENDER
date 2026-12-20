@@ -1,0 +1,45 @@
+# orch runs phases of the plans in docs/plans/ unattended (see "How it runs while the owner is away" in
+# docs/plans/2026-12-kitchen-and-bathroom.md). Its agents have no shell, so the fast tier also regenerates the schema
+# types and runs the formatters; what those change is committed with the step.
+project_name: inhabit
+base_branch: main
+instructions_file: CLAUDE.md
+tests:
+  fast:
+    timeout_minutes: 20
+    commands:
+      - npm ci --prefix control-server
+      - npm ci --prefix tablet
+      - npm ci --prefix e2e
+      - npm run schema:types --prefix control-server
+      - npm run format --prefix control-server
+      - npm run format --prefix tablet
+      - npm run format --prefix e2e
+      - uvx ruff@0.17.6 format .
+      - uvx ruff@0.17.6 check .
+      - npm run typecheck --prefix control-server
+      - npm run lint --prefix control-server
+      - npm test --prefix control-server
+      - npm run typecheck --prefix tablet
+      - npm run lint --prefix tablet
+      - npm test --prefix tablet
+      - npm run typecheck --prefix e2e
+      - npm run lint --prefix e2e
+      - uv run tools/run_python_tests.py
+  full:
+    commands:
+      - npm run check --prefix control-server
+      - npm run check --prefix tablet
+      - npm run check --prefix e2e
+      - uvx ruff@0.17.6 check .
+      - uvx ruff@0.17.6 format --check .
+      # The whole system: the built server and pages in the installed Chrome (check left both parts built).
+      - npm run e2e --prefix e2e
+  manual:
+    - "Unreal build and automation tests (unreal/README.md)"
+    - "Demo smoke test in the running room (docs/rules/engineering-rules.md, section 9)"
+protected_paths: # a change here asks the owner first
+  - "docs/rules/**"
+  - "docs/reference/**"
+  - "**/package.json"
+  - "unreal/Content/**"
