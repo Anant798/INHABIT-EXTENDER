@@ -32,7 +32,7 @@ $playerPort = 8080
 while (Get-NetTCPConnection -State Listen -LocalPort $playerPort -ErrorAction SilentlyContinue) { $playerPort++ }
 $env:STREAM_PORT = $playerPort
 Start-Process node -ArgumentList 'dist/main.js' -WorkingDirectory "$root\control-server" -WindowStyle Minimized
-Start-Process node -ArgumentList "dist/index.js --serve --http_root www --player_port $playerPort--streamer_port 8888 --peer_options_file `"$PSScriptRoot\stream-peer-options.json`"" `
+Start-Process node -ArgumentList "dist/index.js --serve --http_root www --player_port $playerPort --streamer_port 8888 --peer_options_file `"$PSScriptRoot\stream-peer-options.json`"" `
     -WorkingDirectory $web -WindowStyle Minimized
 $started = Get-Date
 $ueArgs = @("`"$root\unreal\Inhabit.uproject`"", '-game', '-RenderOffscreen', '-ResX=1920', '-ResY=1080',
