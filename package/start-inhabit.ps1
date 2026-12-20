@@ -24,9 +24,14 @@ Write-Host '  Starting... (about a minute)' -ForegroundColor Gray
 $node = Join-Path $app 'node\node.exe'
 $env:INHABIT_TOOLS = Join-Path $app 'tools'
 $env:FFMPEG_BIN = Join-Path $app 'ffmpeg\ffmpeg.exe'
+# The picture server's web port: 8080, or the next free one when another program on this PC already uses it (the room
+# would not show otherwise). The control server reads it from STREAM_PORT, so this comes before it starts.
+$playerPort = 8080
+while (Get-NetTCPConnection -State Listen -LocalPort $playerPort -ErrorAction SilentlyContinue) { $playerPort++ }
+$env:STREAM_PORT = $playerPort
 Start-Process $node -ArgumentList 'dist/main.js' -WorkingDirectory (Join-Path $app 'control-server') -WindowStyle Hidden `
     -RedirectStandardOutput (Join-Path $logs 'server.log') -RedirectStandardError (Join-Path $logs 'server-errors.log')
-Start-Process $node -ArgumentList "dist/index.js --serve --http_root www --player_port 8080 --streamer_port 8888 --peer_options_file `"$app\tools\stream-peer-options.json`"" `
+Start-Process $node -ArgumentList "dist/index.js --serve --http_root www --player_port $playerPort --streamer_port 8888 --peer_options_file `"$app\tools\stream-peer-options.json`"" `
     -WorkingDirectory (Join-Path $app 'tools\bin\ps-web\SignallingWebServer') -WindowStyle Hidden `
     -RedirectStandardOutput (Join-Path $logs 'stream.log') -RedirectStandardError (Join-Path $logs 'stream-errors.log')
 # AV1: Pixel Streaming's default, H.264, leaked ~1.4 GB a minute while the room was watched, until Windows ran out

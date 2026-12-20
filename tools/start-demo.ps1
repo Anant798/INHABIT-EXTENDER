@@ -26,8 +26,13 @@ foreach ($need in @("$root\control-server\dist\main.js", "$root\tablet\dist\inde
     if (-not (Test-Path $need)) { throw "missing $need (see README.md, Run it)" }
 }
 
+# The picture server's web port: 8080, or the next free one when another program on this PC already uses it (the room
+# would not show otherwise). The control server reads it from STREAM_PORT, so this comes before it starts.
+$playerPort = 8080
+while (Get-NetTCPConnection -State Listen -LocalPort $playerPort -ErrorAction SilentlyContinue) { $playerPort++ }
+$env:STREAM_PORT = $playerPort
 Start-Process node -ArgumentList 'dist/main.js' -WorkingDirectory "$root\control-server" -WindowStyle Minimized
-Start-Process node -ArgumentList "dist/index.js --serve --http_root www --player_port 8080 --streamer_port 8888 --peer_options_file `"$PSScriptRoot\stream-peer-options.json`"" `
+Start-Process node -ArgumentList "dist/index.js --serve --http_root www --player_port $playerPort--streamer_port 8888 --peer_options_file `"$PSScriptRoot\stream-peer-options.json`"" `
     -WorkingDirectory $web -WindowStyle Minimized
 $started = Get-Date
 $ueArgs = @("`"$root\unreal\Inhabit.uproject`"", '-game', '-RenderOffscreen', '-ResX=1920', '-ResY=1080',
@@ -49,7 +54,7 @@ for ($i = 0; $i -lt 40 -and -not $url; $i++) {
 
 Write-Host ''
 Write-Host 'Starting (Unreal takes ~30 s).'
-Write-Host '  Room (TV):        http://localhost:8787/tv  (intro, then the room; raw stream: http://localhost:8080)'
+Write-Host "  Room (TV):        http://localhost:8787/tv  (intro, then the room; raw stream: http://localhost:$playerPort)"
 Write-Host '  Tablet, this PC:  http://localhost:8787'
 if ($url) {
     try { Set-Clipboard $url } catch { }  # best effort: another program may be holding the clipboard

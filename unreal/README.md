@@ -98,12 +98,14 @@ Open http://localhost:8787; tapping an option or saying "change the tap" flips t
 - **Signalling server + player page:** the engine's `PixelStreaming2/Resources/WebServers`, copied
   to `../tools/bin/ps-web` and built by `../tools/setup.ps1`. Runs on the system Node 24; the
   engine's own `start.bat` is skipped because it downloads a private Node and asks an online
-  service for the public IP. Player page on port 8080, Unreal connects on 8888.
+  service for the public IP. Player page on port 8080 (or the next free port if 8080 is taken;
+  `start-demo.ps1` prints it), Unreal connects on 8888.
 - **Unreal:** `-game -RenderOffscreen -PixelStreamingConnectionURL=ws://localhost:8888`
   (`-PixelStreamingURL` still works but is the legacy name). Uncooked for now; package the game
   before the showroom.
 
-On the showroom network, other devices open `http://<PC's IP>:8080`. That works on one LAN
+On the showroom network, other devices open `http://<PC's IP>:8080` (or the port
+`start-demo.ps1` printed). That works on one LAN
 without a TURN server; across the internet it needs TURN (not set up).
 
 `Binaries/`, `Intermediate/`, `Saved/` are git-ignored. `*.uasset` and `*.umap` go through Git LFS.
