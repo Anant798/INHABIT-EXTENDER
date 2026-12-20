@@ -1,0 +1,105 @@
+{
+ "note": "Design values: 8 lm per scene unit; room lux = lumens x 0.5 / 7.43 m2 floor.",
+ "moods": {
+  "Warm": {
+   "hex": "#FFE5C5",
+   "lumens": 1864,
+   "lux": 125,
+   "lights": [
+    {
+     "light": "Ceiling panel",
+     "qty": 1,
+     "lumens_each": 520,
+     "lumens_total": 520
+    },
+    {
+     "light": "Under-cabinet strips",
+     "qty": 2,
+     "lumens_each": 144,
+     "lumens_total": 288
+    },
+    {
+     "light": "Downlights",
+     "qty": 6,
+     "lumens_each": 176,
+     "lumens_total": 1056
+    }
+   ]
+  },
+  "Daylight": {
+   "hex": "#FFFCF8",
+   "lumens": 2160,
+   "lux": 145,
+   "lights": [
+    {
+     "light": "Ceiling panel",
+     "qty": 1,
+     "lumens_each": 880,
+     "lumens_total": 880
+    },
+    {
+     "light": "Under-cabinet strips",
+     "qty": 2,
+     "lumens_each": 64,
+     "lumens_total": 128
+    },
+    {
+     "light": "Downlights",
+     "qty": 6,
+     "lumens_each": 192,
+     "lumens_total": 1152
+    }
+   ]
+  },
+  "Evening": {
+   "hex": "#FFDDB8",
+   "lumens": 1072,
+   "lux": 72,
+   "lights": [
+    {
+     "light": "Ceiling panel",
+     "qty": 1,
+     "lumens_each": 96,
+     "lumens_total": 96
+    },
+    {
+     "light": "Under-cabinet strips",
+     "qty": 2,
+     "lumens_each": 128,
+     "lumens_total": 256
+    },
+    {
+     "light": "Downlights",
+     "qty": 6,
+     "lumens_each": 120,
+     "lumens_total": 720
+    }
+   ]
+  },
+  "Night": {
+   "hex": "#FFCEA6",
+   "lumens": 504,
+   "lux": 34,
+   "lights": [
+    {
+     "light": "Ceiling panel",
+     "qty": 1,
+     "lumens_each": 24,
+     "lumens_total": 24
+    },
+    {
+     "light": "Under-cabinet strips",
+     "qty": 2,
+     "lumens_each": 96,
+     "lumens_total": 192
+    },
+    {
+     "light": "Downlights",
+     "qty": 6,
+     "lumens_each": 48,
+     "lumens_total": 288
+    }
+   ]
+  }
+ }
+}

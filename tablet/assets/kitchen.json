@@ -1,0 +1,1168 @@
+{
+ "source": "blender/build_kitchen.py",
+ "origin": [
+  8.0,
+  0
+ ],
+ "room": {
+  "w": 3048,
+  "d": 2438,
+  "ceiling": 2800
+ },
+ "slotWidth": 0.6096,
+ "slotDepth": 0.6,
+ "slots": {
+  "N0": {
+   "c": [
+    8.3048,
+    2.138
+   ],
+   "theta": 180
+  },
+  "S0": {
+   "c": [
+    8.3048,
+    0.3
+   ],
+   "theta": 0
+  },
+  "N1": {
+   "c": [
+    8.9144,
+    2.138
+   ],
+   "theta": 180
+  },
+  "S1": {
+   "c": [
+    8.9144,
+    0.3
+   ],
+   "theta": 0
+  },
+  "N2": {
+   "c": [
+    9.524,
+    2.138
+   ],
+   "theta": 180
+  },
+  "S2": {
+   "c": [
+    9.524,
+    0.3
+   ],
+   "theta": 0
+  },
+  "N3": {
+   "c": [
+    10.1336,
+    2.138
+   ],
+   "theta": 180
+  },
+  "S3": {
+   "c": [
+    10.1336,
+    0.3
+   ],
+   "theta": 0
+  },
+  "N4": {
+   "c": [
+    10.7432,
+    2.138
+   ],
+   "theta": 180
+  },
+  "S4": {
+   "c": [
+    10.7432,
+    0.3
+   ],
+   "theta": 0
+  },
+  "E0": {
+   "c": [
+    10.748,
+    1.5332
+   ],
+   "theta": 90
+  },
+  "E1": {
+   "c": [
+    10.748,
+    0.9236
+   ],
+   "theta": 90
+  },
+  "E2": {
+   "c": [
+    10.748,
+    0.314
+   ],
+   "theta": 90
+  }
+ },
+ "built": {
+  "P1": "N0",
+  "SK": "N1",
+  "DW": "N2",
+  "P2": "N3",
+  "F": "N4",
+  "P3": "S0",
+  "P4": "S1",
+  "HB": "S2",
+  "P5": "S3",
+  "OV": "S4",
+  "P6": "E0",
+  "P7": "E1"
+ },
+ "layouts": {
+  "Galley": {
+   "label": "Galley",
+   "note": "two runs facing each other",
+   "runs": [
+    "N",
+    "S"
+   ],
+   "assign": {
+    "P1": "N0",
+    "SK": "N1",
+    "DW": "N2",
+    "P2": "N3",
+    "F": "N4",
+    "P3": "S0",
+    "P4": "S1",
+    "HB": "S2",
+    "P5": "S3",
+    "OV": "S4"
+   }
+  },
+  "LShape": {
+   "label": "L-shape",
+   "note": "one long wall and one short",
+   "runs": [
+    "N",
+    "E"
+   ],
+   "assign": {
+    "F": "N0",
+    "SK": "N1",
+    "DW": "N2",
+    "P2": "N3",
+    "P1": "N4",
+    "HB": "E0",
+    "P3": "E1",
+    "OV": "E2"
+   }
+  },
+  "Wall": {
+   "label": "Single wall",
+   "note": "everything on the long wall",
+   "runs": [
+    "N"
+   ],
+   "assign": {
+    "P1": "N0",
+    "SK": "N1",
+    "HB": "N2",
+    "OV": "N3",
+    "F": "N4"
+   }
+  },
+  "UShape": {
+   "label": "U-shape",
+   "note": "three walls: the most worktop",
+   "runs": [
+    "N",
+    "S",
+    "E"
+   ],
+   "assign": {
+    "P1": "N0",
+    "SK": "N1",
+    "DW": "N2",
+    "P2": "N4",
+    "F": "N3",
+    "P3": "S0",
+    "P4": "S1",
+    "HB": "S2",
+    "P5": "S4",
+    "OV": "S3",
+    "P6": "E0",
+    "P7": "E1"
+   }
+  }
+ },
+ "presets": {
+  "Galley": [
+   {
+    "name": "Classic",
+    "note": "Sink and hob face each other",
+    "assign": {
+     "P1": "N0",
+     "SK": "N1",
+     "DW": "N2",
+     "P2": "N3",
+     "F": "N4",
+     "P3": "S0",
+     "P4": "S1",
+     "HB": "S2",
+     "P5": "S3",
+     "OV": "S4"
+    }
+   },
+   {
+    "name": "Fridge by the door",
+    "note": "Fridge first, easy to reach",
+    "assign": {
+     "P1": "N4",
+     "SK": "N1",
+     "DW": "N2",
+     "P2": "N3",
+     "F": "N0",
+     "P3": "S0",
+     "P4": "S1",
+     "HB": "S2",
+     "P5": "S3",
+     "OV": "S4"
+    }
+   },
+   {
+    "name": "Cooking side",
+    "note": "Hob and oven side by side",
+    "assign": {
+     "P1": "N0",
+     "SK": "N1",
+     "DW": "N2",
+     "P2": "N3",
+     "F": "N4",
+     "P3": "S0",
+     "P4": "S1",
+     "HB": "S2",
+     "P5": "S4",
+     "OV": "S3"
+    }
+   },
+   {
+    "name": "Sink by the door",
+    "note": "Wash up near the entrance",
+    "assign": {
+     "P1": "N1",
+     "SK": "N0",
+     "DW": "N2",
+     "P2": "N3",
+     "F": "N4",
+     "P3": "S0",
+     "P4": "S1",
+     "HB": "S2",
+     "P5": "S3",
+     "OV": "S4"
+    }
+   }
+  ],
+  "LShape": [
+   {
+    "name": "Classic",
+    "note": "Hob and oven on the short wall",
+    "assign": {
+     "F": "N0",
+     "SK": "N1",
+     "DW": "N2",
+     "P2": "N3",
+     "P1": "N4",
+     "HB": "E0",
+     "P3": "E1",
+     "OV": "E2"
+    }
+   },
+   {
+    "name": "Sink by the door",
+    "note": "Wash up near the entrance",
+    "assign": {
+     "F": "N1",
+     "SK": "N0",
+     "DW": "N2",
+     "P2": "N3",
+     "P1": "N4",
+     "HB": "E0",
+     "P3": "E1",
+     "OV": "E2"
+    }
+   },
+   {
+    "name": "Hob on the long wall",
+    "note": "Cook with your back to the room",
+    "assign": {
+     "F": "N0",
+     "SK": "N1",
+     "DW": "N2",
+     "P2": "E0",
+     "P1": "N4",
+     "HB": "N3",
+     "P3": "E1",
+     "OV": "E2"
+    }
+   },
+   {
+    "name": "Sink at the corner",
+    "note": "Sink near the turn",
+    "assign": {
+     "F": "N0",
+     "SK": "N3",
+     "DW": "N2",
+     "P2": "N1",
+     "P1": "N4",
+     "HB": "E0",
+     "P3": "E1",
+     "OV": "E2"
+    }
+   }
+  ],
+  "Wall": [
+   {
+    "name": "Classic",
+    "note": "Sink, hob, oven, fridge in a row",
+    "assign": {
+     "P1": "N0",
+     "SK": "N1",
+     "HB": "N2",
+     "OV": "N3",
+     "F": "N4"
+    }
+   },
+   {
+    "name": "Fridge first",
+    "note": "Fridge by the door",
+    "assign": {
+     "P1": "N4",
+     "SK": "N1",
+     "HB": "N2",
+     "OV": "N3",
+     "F": "N0"
+    }
+   },
+   {
+    "name": "Sink in the middle",
+    "note": "Sink and hob swapped",
+    "assign": {
+     "P1": "N0",
+     "SK": "N2",
+     "HB": "N1",
+     "OV": "N3",
+     "F": "N4"
+    }
+   },
+   {
+    "name": "Cook's end",
+    "note": "Hob first, by the door",
+    "assign": {
+     "P1": "N2",
+     "SK": "N1",
+     "HB": "N0",
+     "OV": "N3",
+     "F": "N4"
+    }
+   }
+  ],
+  "UShape": [
+   {
+    "name": "Classic",
+    "note": "Sink and hob face each other, a free end wall",
+    "assign": {
+     "P1": "N0",
+     "SK": "N1",
+     "DW": "N2",
+     "P2": "N4",
+     "F": "N3",
+     "P3": "S0",
+     "P4": "S1",
+     "HB": "S2",
+     "P5": "S4",
+     "OV": "S3",
+     "P6": "E0",
+     "P7": "E1"
+    }
+   },
+   {
+    "name": "Fridge by the door",
+    "note": "Fridge first, easy to reach",
+    "assign": {
+     "P1": "N3",
+     "SK": "N1",
+     "DW": "N2",
+     "P2": "N4",
+     "F": "N0",
+     "P3": "S0",
+     "P4": "S1",
+     "HB": "S2",
+     "P5": "S4",
+     "OV": "S3",
+     "P6": "E0",
+     "P7": "E1"
+    }
+   },
+   {
+    "name": "Hob on the end wall",
+    "note": "Cook facing the door",
+    "assign": {
+     "P1": "N0",
+     "SK": "N1",
+     "DW": "N2",
+     "P2": "N4",
+     "F": "N3",
+     "P3": "S0",
+     "P4": "S1",
+     "HB": "E0",
+     "P5": "S4",
+     "OV": "S3",
+     "P6": "S2",
+     "P7": "E1"
+    }
+   },
+   {
+    "name": "Sink on the end wall",
+    "note": "Wash up facing the door",
+    "assign": {
+     "P1": "N0",
+     "SK": "E1",
+     "DW": "N2",
+     "P2": "N4",
+     "F": "N3",
+     "P3": "S0",
+     "P4": "S1",
+     "HB": "S2",
+     "P5": "S4",
+     "OV": "S3",
+     "P6": "E0",
+     "P7": "N1"
+    }
+   }
+  ]
+ },
+ "movable": {
+  "F": "Fridge",
+  "SK": "Sink",
+  "HB": "Hob and hood",
+  "DW": "Dishwasher",
+  "OV": "Oven tower"
+ },
+ "needsFront": [
+  "F",
+  "DW",
+  "OV"
+ ],
+ "blocked": {
+  "Galley": [],
+  "LShape": [
+   "N4"
+  ],
+  "Wall": [],
+  "UShape": [
+   "N4",
+   "S4"
+  ]
+ },
+ "propMaterials": {
+  "M_P_fruitbowl_5": {
+   "tex": null,
+   "color": [
+    0.7874,
+    0.1239,
+    0.0862
+   ],
+   "rough": 0.432,
+   "metal": 0.0,
+   "glass": false
+  },
+  "M_P_fruitbowl_4": {
+   "tex": null,
+   "color": [
+    0.7874,
+    0.5055,
+    0.0862
+   ],
+   "rough": 0.324,
+   "metal": 0.0,
+   "glass": false
+  },
+  "M_P_fruitbowl_3": {
+   "tex": null,
+   "color": [
+    0.307,
+    0.5225,
+    0.1029
+   ],
+   "rough": 0.432,
+   "metal": 0.0,
+   "glass": false
+  },
+  "M_P_fruitbowl_2": {
+   "tex": null,
+   "color": [
+    0.177,
+    0.0209,
+    0.3185
+   ],
+   "rough": 0.216,
+   "metal": 0.0,
+   "glass": false
+  },
+  "M_P_fruitbowl_1": {
+   "tex": null,
+   "color": [
+    0.6,
+    0.6,
+    0.62
+   ],
+   "rough": 0.27,
+   "metal": 1.0,
+   "glass": false
+  },
+  "M_P_fruitbowl_0": {
+   "tex": null,
+   "color": [
+    0.0796,
+    0.5225,
+    0.0667
+   ],
+   "rough": 0.396,
+   "metal": 0.0,
+   "glass": false
+  },
+  "M_P_oilbottles_6": {
+   "tex": null,
+   "color": [
+    0.5574,
+    0.3206,
+    0.0
+   ],
+   "rough": 0.0,
+   "metal": 0.155,
+   "glass": true
+  },
+  "M_P_oilbottles_5": {
+   "tex": "P_oilbottles_5_D",
+   "color": [
+    0.8,
+    0.8,
+    0.8
+   ],
+   "rough": 0.5,
+   "metal": 0.0,
+   "glass": false
+  },
+  "M_P_oilbottles_4": {
+   "tex": "P_oilbottles_4_D",
+   "color": [
+    0.8,
+    0.8,
+    0.8
+   ],
+   "rough": 0.5,
+   "metal": 0.0,
+   "glass": false
+  },
+  "M_P_oilbottles_3": {
+   "tex": null,
+   "color": [
+    0.5158,
+    0.5225,
+    0.0
+   ],
+   "rough": 0.0,
+   "metal": 0.159,
+   "glass": true
+  },
+  "M_P_oilbottles_2": {
+   "tex": null,
+   "color": [
+    0.6188,
+    0.5485,
+    0.4327
+   ],
+   "rough": 0.0,
+   "metal": 0.0,
+   "glass": true
+  },
+  "M_P_oilbottles_1": {
+   "tex": "P_oilbottles_2_D",
+   "color": [
+    0.8,
+    0.8,
+    0.8
+   ],
+   "rough": 0.459,
+   "metal": 0.0,
+   "glass": false
+  },
+  "M_P_oilbottles_0": {
+   "tex": null,
+   "color": [
+    0.75,
+    0.8,
+    0.76
+   ],
+   "rough": 0.05,
+   "metal": 0.0,
+   "glass": true
+  },
+  "M_P_basil_1": {
+   "tex": null,
+   "color": [
+    0.1743,
+    0.1672,
+    0.1228
+   ],
+   "rough": 0.5,
+   "metal": 0.436,
+   "glass": false
+  },
+  "M_P_basil_0": {
+   "tex": "P_basil_0_D",
+   "color": [
+    0.8931,
+    0.8931,
+    0.8931
+   ],
+   "rough": 0.567,
+   "metal": 0.175,
+   "glass": false
+  }
+ },
+ "units": {
+  "P1": {
+   "objects": [
+    "SM_K_P1_Body",
+    "SM_K_P1_Door",
+    "SM_K_P1_Handle",
+    "SM_K_P1_Kick",
+    "SM_K_P1_LED",
+    "SM_K_P1_Prop_Board",
+    "SM_K_P1_Top",
+    "SM_K_P1_WBody",
+    "SM_K_P1_WDoor",
+    "SM_K_P1_WHandle"
+   ]
+  },
+  "SK": {
+   "objects": [
+    "SM_K_SK_Body",
+    "SM_K_SK_Bowl_A",
+    "SM_K_SK_Bowl_B",
+    "SM_K_SK_Bowl_C",
+    "SM_K_SK_Door",
+    "SM_K_SK_Handle",
+    "SM_K_SK_Kick",
+    "SM_K_SK_LED",
+    "SM_K_SK_Tap_A",
+    "SM_K_SK_Tap_B",
+    "SM_K_SK_Tap_C",
+    "SM_K_SK_Top_A",
+    "SM_K_SK_Top_B",
+    "SM_K_SK_Top_C",
+    "SM_K_SK_WBody",
+    "SM_K_SK_WDoor",
+    "SM_K_SK_WHandle"
+   ]
+  },
+  "DW": {
+   "objects": [
+    "SM_K_DW_App",
+    "SM_K_DW_Black",
+    "SM_K_DW_Body",
+    "SM_K_DW_Kick",
+    "SM_K_DW_LED",
+    "SM_K_DW_Top",
+    "SM_K_DW_WBody",
+    "SM_K_DW_WDoor",
+    "SM_K_DW_WHandle"
+   ]
+  },
+  "P2": {
+   "objects": [
+    "SM_K_P2_Body",
+    "SM_K_P2_Door",
+    "SM_K_P2_Handle",
+    "SM_K_P2_Kick",
+    "SM_K_P2_LED",
+    "SM_K_P2_Prop_fruitbowl_0",
+    "SM_K_P2_Prop_fruitbowl_1",
+    "SM_K_P2_Prop_fruitbowl_2",
+    "SM_K_P2_Prop_fruitbowl_3",
+    "SM_K_P2_Prop_fruitbowl_4",
+    "SM_K_P2_Prop_fruitbowl_5",
+    "SM_K_P2_Top",
+    "SM_K_P2_WBody",
+    "SM_K_P2_WDoor",
+    "SM_K_P2_WHandle"
+   ]
+  },
+  "F": {
+   "objects": [
+    "SM_K_F_Body",
+    "SM_K_F_Door_A",
+    "SM_K_F_Door_B",
+    "SM_K_F_Door_C",
+    "SM_K_F_Kick",
+    "SM_K_F_WBody",
+    "SM_K_F_WDoor",
+    "SM_K_F_WHandle"
+   ]
+  },
+  "P3": {
+   "objects": [
+    "SM_K_P3_Body",
+    "SM_K_P3_Door",
+    "SM_K_P3_Handle",
+    "SM_K_P3_Kick",
+    "SM_K_P3_LED",
+    "SM_K_P3_Prop_Crock",
+    "SM_K_P3_Prop_Spoon",
+    "SM_K_P3_Prop_SpoonHead",
+    "SM_K_P3_Top",
+    "SM_K_P3_WBody",
+    "SM_K_P3_WDoor",
+    "SM_K_P3_WHandle"
+   ]
+  },
+  "P4": {
+   "objects": [
+    "SM_K_P4_Body",
+    "SM_K_P4_Door",
+    "SM_K_P4_Handle",
+    "SM_K_P4_Kick",
+    "SM_K_P4_LED",
+    "SM_K_P4_Prop_basil_0",
+    "SM_K_P4_Prop_basil_1",
+    "SM_K_P4_Prop_oilbottles_0",
+    "SM_K_P4_Prop_oilbottles_1",
+    "SM_K_P4_Prop_oilbottles_2",
+    "SM_K_P4_Prop_oilbottles_3",
+    "SM_K_P4_Prop_oilbottles_4",
+    "SM_K_P4_Prop_oilbottles_5",
+    "SM_K_P4_Prop_oilbottles_6",
+    "SM_K_P4_Top",
+    "SM_K_P4_WBody",
+    "SM_K_P4_WDoor",
+    "SM_K_P4_WHandle"
+   ]
+  },
+  "HB": {
+   "objects": [
+    "SM_K_HB_Body",
+    "SM_K_HB_Caps_A",
+    "SM_K_HB_Caps_B",
+    "SM_K_HB_Door",
+    "SM_K_HB_Handle",
+    "SM_K_HB_HoodK_A",
+    "SM_K_HB_HoodK_B",
+    "SM_K_HB_Hood_A",
+    "SM_K_HB_Hood_B",
+    "SM_K_HB_Kick",
+    "SM_K_HB_LED_A",
+    "SM_K_HB_LED_B",
+    "SM_K_HB_Parts_A",
+    "SM_K_HB_Parts_B",
+    "SM_K_HB_Parts_C",
+    "SM_K_HB_Plate_A",
+    "SM_K_HB_Plate_B",
+    "SM_K_HB_Plate_C",
+    "SM_K_HB_Top"
+   ]
+  },
+  "P5": {
+   "objects": [
+    "SM_K_P5_Body",
+    "SM_K_P5_Door",
+    "SM_K_P5_Handle",
+    "SM_K_P5_Kick",
+    "SM_K_P5_LED",
+    "SM_K_P5_Prop_Hook",
+    "SM_K_P5_Prop_Rail",
+    "SM_K_P5_Prop_Utensil",
+    "SM_K_P5_Prop_UtensilHead",
+    "SM_K_P5_Top",
+    "SM_K_P5_WBody",
+    "SM_K_P5_WDoor",
+    "SM_K_P5_WHandle"
+   ]
+  },
+  "OV": {
+   "objects": [
+    "SM_K_OV_App_A",
+    "SM_K_OV_App_B",
+    "SM_K_OV_App_C",
+    "SM_K_OV_Body",
+    "SM_K_OV_Door_A",
+    "SM_K_OV_Door_B",
+    "SM_K_OV_Door_C",
+    "SM_K_OV_Glass_A",
+    "SM_K_OV_Glass_B",
+    "SM_K_OV_Glass_C",
+    "SM_K_OV_Handle_A",
+    "SM_K_OV_Handle_B",
+    "SM_K_OV_Handle_C",
+    "SM_K_OV_Kick"
+   ]
+  },
+  "P6": {
+   "objects": [
+    "SM_K_P6_Body",
+    "SM_K_P6_Door",
+    "SM_K_P6_Handle",
+    "SM_K_P6_Kick",
+    "SM_K_P6_LED",
+    "SM_K_P6_Top",
+    "SM_K_P6_WBody",
+    "SM_K_P6_WDoor",
+    "SM_K_P6_WHandle"
+   ]
+  },
+  "P7": {
+   "objects": [
+    "SM_K_P7_Body",
+    "SM_K_P7_Door",
+    "SM_K_P7_Handle",
+    "SM_K_P7_Kick",
+    "SM_K_P7_LED",
+    "SM_K_P7_Top",
+    "SM_K_P7_WBody",
+    "SM_K_P7_WDoor",
+    "SM_K_P7_WHandle"
+   ]
+  }
+ },
+ "options": {
+  "sink": {
+   "A": [
+    "SM_K_SK_Bowl_A",
+    "SM_K_SK_Top_A"
+   ],
+   "B": [
+    "SM_K_SK_Bowl_B",
+    "SM_K_SK_Top_B"
+   ],
+   "C": [
+    "SM_K_SK_Bowl_C",
+    "SM_K_SK_Top_C"
+   ]
+  },
+  "kitchentap": {
+   "A": [
+    "SM_K_SK_Tap_A"
+   ],
+   "B": [
+    "SM_K_SK_Tap_B"
+   ],
+   "C": [
+    "SM_K_SK_Tap_C"
+   ]
+  },
+  "hob": {
+   "A": [
+    "SM_K_HB_Caps_A",
+    "SM_K_HB_Parts_A",
+    "SM_K_HB_Plate_A"
+   ],
+   "B": [
+    "SM_K_HB_Caps_B",
+    "SM_K_HB_Parts_B",
+    "SM_K_HB_Plate_B"
+   ],
+   "C": [
+    "SM_K_HB_Parts_C",
+    "SM_K_HB_Plate_C"
+   ]
+  },
+  "hood": {
+   "A": [
+    "SM_K_HB_HoodK_A",
+    "SM_K_HB_Hood_A",
+    "SM_K_HB_LED_A"
+   ],
+   "B": [
+    "SM_K_HB_HoodK_B",
+    "SM_K_HB_Hood_B",
+    "SM_K_HB_LED_B"
+   ]
+  },
+  "fridge": {
+   "A": [
+    "SM_K_F_Door_A"
+   ],
+   "B": [
+    "SM_K_F_Door_B"
+   ],
+   "C": [
+    "SM_K_F_Door_C"
+   ]
+  },
+  "oven": {
+   "A": [
+    "SM_K_OV_App_A",
+    "SM_K_OV_Door_A",
+    "SM_K_OV_Glass_A",
+    "SM_K_OV_Handle_A"
+   ],
+   "B": [
+    "SM_K_OV_App_B",
+    "SM_K_OV_Door_B",
+    "SM_K_OV_Glass_B",
+    "SM_K_OV_Handle_B"
+   ],
+   "C": [
+    "SM_K_OV_App_C",
+    "SM_K_OV_Door_C",
+    "SM_K_OV_Glass_C",
+    "SM_K_OV_Handle_C"
+   ]
+  }
+ },
+ "materials": {
+  "M_Ceramic_White": [
+   "SM_K_SK_Bowl_C"
+  ],
+  "M_K_App": [
+   "SM_K_DW_App",
+   "SM_K_F_Body",
+   "SM_K_F_Door_A",
+   "SM_K_F_Door_B",
+   "SM_K_F_Door_C",
+   "SM_K_HB_Hood_A",
+   "SM_K_HB_Hood_B",
+   "SM_K_HB_Parts_A",
+   "SM_K_HB_Parts_B",
+   "SM_K_HB_Parts_C",
+   "SM_K_OV_App_A",
+   "SM_K_OV_App_B",
+   "SM_K_OV_App_C"
+  ],
+  "M_K_Black": [
+   "SM_K_DW_Black",
+   "SM_K_HB_Caps_A",
+   "SM_K_HB_Caps_B",
+   "SM_K_HB_HoodK_A",
+   "SM_K_HB_HoodK_B",
+   "SM_K_HB_Plate_A",
+   "SM_K_HB_Plate_B",
+   "SM_K_HB_Plate_C",
+   "SM_K_OV_Glass_A",
+   "SM_K_OV_Glass_B",
+   "SM_K_OV_Glass_C"
+  ],
+  "M_K_Carcass": [
+   "SM_K_DW_Body",
+   "SM_K_DW_WBody",
+   "SM_K_F_WBody",
+   "SM_K_HB_Body",
+   "SM_K_OV_Body",
+   "SM_K_P1_Body",
+   "SM_K_P1_WBody",
+   "SM_K_P2_Body",
+   "SM_K_P2_WBody",
+   "SM_K_P3_Body",
+   "SM_K_P3_WBody",
+   "SM_K_P4_Body",
+   "SM_K_P4_WBody",
+   "SM_K_P5_Body",
+   "SM_K_P5_WBody",
+   "SM_K_P6_Body",
+   "SM_K_P6_WBody",
+   "SM_K_P7_Body",
+   "SM_K_P7_WBody",
+   "SM_K_SK_Body",
+   "SM_K_SK_WBody"
+  ],
+  "M_K_Cream": [
+   "SM_K_P3_Prop_Crock"
+  ],
+  "M_K_Door": [
+   "SM_K_DW_WDoor",
+   "SM_K_F_WDoor",
+   "SM_K_HB_Door",
+   "SM_K_OV_Door_A",
+   "SM_K_OV_Door_B",
+   "SM_K_OV_Door_C",
+   "SM_K_P1_Door",
+   "SM_K_P1_WDoor",
+   "SM_K_P2_Door",
+   "SM_K_P2_WDoor",
+   "SM_K_P3_Door",
+   "SM_K_P3_WDoor",
+   "SM_K_P4_Door",
+   "SM_K_P4_WDoor",
+   "SM_K_P5_Door",
+   "SM_K_P5_WDoor",
+   "SM_K_P6_Door",
+   "SM_K_P6_WDoor",
+   "SM_K_P7_Door",
+   "SM_K_P7_WDoor",
+   "SM_K_SK_Door",
+   "SM_K_SK_WDoor"
+  ],
+  "M_K_Floor": [
+   "SM_K_Floor"
+  ],
+  "M_K_Handle": [
+   "SM_K_DW_WHandle",
+   "SM_K_F_WHandle",
+   "SM_K_HB_Handle",
+   "SM_K_OV_Handle_A",
+   "SM_K_OV_Handle_B",
+   "SM_K_OV_Handle_C",
+   "SM_K_P1_Handle",
+   "SM_K_P1_WHandle",
+   "SM_K_P2_Handle",
+   "SM_K_P2_WHandle",
+   "SM_K_P3_Handle",
+   "SM_K_P3_WHandle",
+   "SM_K_P4_Handle",
+   "SM_K_P4_WHandle",
+   "SM_K_P5_Handle",
+   "SM_K_P5_Prop_Rail",
+   "SM_K_P5_WHandle",
+   "SM_K_P6_Handle",
+   "SM_K_P6_WHandle",
+   "SM_K_P7_Handle",
+   "SM_K_P7_WHandle",
+   "SM_K_SK_Handle",
+   "SM_K_SK_Tap_A",
+   "SM_K_SK_Tap_B",
+   "SM_K_SK_Tap_C",
+   "SM_K_SK_WHandle"
+  ],
+  "M_K_Kick": [
+   "SM_K_DW_Kick",
+   "SM_K_F_Kick",
+   "SM_K_HB_Kick",
+   "SM_K_OV_Kick",
+   "SM_K_P1_Kick",
+   "SM_K_P2_Kick",
+   "SM_K_P3_Kick",
+   "SM_K_P4_Kick",
+   "SM_K_P5_Kick",
+   "SM_K_P6_Kick",
+   "SM_K_P7_Kick",
+   "SM_K_SK_Kick"
+  ],
+  "M_K_Sink": [
+   "SM_K_P5_Prop_Hook",
+   "SM_K_P5_Prop_Utensil",
+   "SM_K_P5_Prop_UtensilHead",
+   "SM_K_SK_Bowl_A",
+   "SM_K_SK_Bowl_B"
+  ],
+  "M_K_SplashX": [
+   "SM_K_Splash_N",
+   "SM_K_Splash_S"
+  ],
+  "M_K_SplashY": [
+   "SM_K_Splash_E"
+  ],
+  "M_K_Top": [
+   "SM_K_DW_Top",
+   "SM_K_HB_Top",
+   "SM_K_P1_Top",
+   "SM_K_P2_Top",
+   "SM_K_P3_Top",
+   "SM_K_P4_Top",
+   "SM_K_P5_Top",
+   "SM_K_P6_Top",
+   "SM_K_P7_Top",
+   "SM_K_SK_Top_A",
+   "SM_K_SK_Top_B",
+   "SM_K_SK_Top_C"
+  ],
+  "M_K_Wall": [
+   "SM_K_Wall_E",
+   "SM_K_Wall_N",
+   "SM_K_Wall_S",
+   "SM_K_Wall_W"
+  ],
+  "M_K_Wood": [
+   "SM_K_P1_Prop_Board",
+   "SM_K_P3_Prop_Spoon",
+   "SM_K_P3_Prop_SpoonHead"
+  ],
+  "M_LED_Warm": [
+   "SM_K_DW_LED",
+   "SM_K_Downlight_0",
+   "SM_K_Downlight_1",
+   "SM_K_Downlight_2",
+   "SM_K_Downlight_3",
+   "SM_K_Downlight_4",
+   "SM_K_Downlight_5",
+   "SM_K_HB_LED_A",
+   "SM_K_HB_LED_B",
+   "SM_K_P1_LED",
+   "SM_K_P2_LED",
+   "SM_K_P3_LED",
+   "SM_K_P4_LED",
+   "SM_K_P5_LED",
+   "SM_K_P6_LED",
+   "SM_K_P7_LED",
+   "SM_K_SK_LED"
+  ],
+  "M_Oak": [
+   "SM_K_DoorLeaf"
+  ],
+  "M_P_basil_0": [
+   "SM_K_P4_Prop_basil_1"
+  ],
+  "M_P_basil_1": [
+   "SM_K_P4_Prop_basil_0"
+  ],
+  "M_P_fruitbowl_0": [
+   "SM_K_P2_Prop_fruitbowl_5"
+  ],
+  "M_P_fruitbowl_1": [
+   "SM_K_P2_Prop_fruitbowl_4"
+  ],
+  "M_P_fruitbowl_2": [
+   "SM_K_P2_Prop_fruitbowl_3"
+  ],
+  "M_P_fruitbowl_3": [
+   "SM_K_P2_Prop_fruitbowl_2"
+  ],
+  "M_P_fruitbowl_4": [
+   "SM_K_P2_Prop_fruitbowl_1"
+  ],
+  "M_P_fruitbowl_5": [
+   "SM_K_P2_Prop_fruitbowl_0"
+  ],
+  "M_P_oilbottles_0": [
+   "SM_K_P4_Prop_oilbottles_6"
+  ],
+  "M_P_oilbottles_1": [
+   "SM_K_P4_Prop_oilbottles_5"
+  ],
+  "M_P_oilbottles_2": [
+   "SM_K_P4_Prop_oilbottles_4"
+  ],
+  "M_P_oilbottles_3": [
+   "SM_K_P4_Prop_oilbottles_3"
+  ],
+  "M_P_oilbottles_4": [
+   "SM_K_P4_Prop_oilbottles_2"
+  ],
+  "M_P_oilbottles_5": [
+   "SM_K_P4_Prop_oilbottles_1"
+  ],
+  "M_P_oilbottles_6": [
+   "SM_K_P4_Prop_oilbottles_0"
+  ],
+  "M_Plaster": [
+   "SM_K_Ceiling",
+   "SM_K_DoorFrame"
+  ]
+ },
+ "camera": {
+  "x": 8.3,
+  "y": 1.219,
+  "z": 1.5,
+  "yaw": 0,
+  "pitch": -8
+ }
+}
