@@ -41,6 +41,8 @@ One Windows PC with an NVIDIA RTX card runs everything:
 
 - **`tools/start-demo.ps1`** starts the control server, the Pixel Streaming signalling server, Unreal
   (rendering off-screen into the stream), the tunnel, and the TV page in Edge. `stop-demo.ps1` stops it all.
+- **Player page port:** both start scripts (`start-demo.ps1`, `package/start-inhabit.ps1`) use 8080 or the
+  next free port and pass it to the control server as `STREAM_PORT`. `stop-demo.ps1` still looks on 8080.
 - **Phones** reach the server through a Cloudflare quick tunnel because browsers allow the microphone only
   on `https` or `localhost`. The link changes on every start.
 - **Remote viewing:** the same link + `/tv` shows the room anywhere; the video goes peer to peer over
