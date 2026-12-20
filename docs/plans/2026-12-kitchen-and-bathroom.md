@@ -14,7 +14,7 @@ needs Blender, Unreal, binary files or the running room).
 | ID | Phase | Status | PR | Notes |
 |----|-------|--------|----|-------|
 | P1 | Get ready | in review | | session, before the owner leaves |
-| P2 | Start-up port fix | not started | | orch, the trial run |
+| P2 | Start-up port fix | done | | orch, the trial run |
 | P3 | Bathroom changes in the 3D room | not started | | session |
 | P4 | Floor tiles | not started | | orch |
 | P5 | Wall-hung things can change wall | not started | | orch |
@@ -54,15 +54,28 @@ A phase named here doesn't start until its question is answered and moved to Dec
 
 ## Handoff
 
-P1 (2026-12-20) is in review: the phone tests are PR #28; this plan, the reference files, the kitchen's pictures and
-`orchestrator.yaml` are the `chore/kitchen-plan` pull request. Both together passed orch's two tiers in a fresh worktree:
-285 server, 126 page and 36 whole-system tests. Run side by side the fast tier took 83 s and the full tier 79 s; orch runs
-the commands one after another, so it takes longer.
+**P2 is done** (2026-12-21).
 
-Not verified: Chrome started by the `orch serve` service (it runs without a desktop; P2 shows whether the whole-system tests
-work there), orch's own push and pull request, and everything after a restart without signing in.
+Done:
 
-Next: the owner merges both, the PC's `main` is updated, and P2 runs through orch as the trial.
+- `package/start-inhabit.ps1` and `tools/start-demo.ps1` start the picture server on 8080 or the next free port, and set it as `STREAM_PORT` before the control server starts.
+- `start-demo.ps1` prints the port in use for the raw stream.
+- `docs/architecture/overview.md` and `unreal/README.md` describe the port fallback.
+- The fast and full tiers passed.
+
+Not verified:
+
+- The manual check was not done: with something else listening on 8080, `tools/start-demo.ps1` should show the room.
+- Neither start script was run for real, including the packaged one on a client PC, and no test found by searching for their names or ports exercises them.
+- The rest of P2's loop (Telegram, push, pull request, merge, updating `main`) is not confirmed by the checks listed here.
+- Manual check not done: Unreal build and automation tests (unreal/README.md)
+- Manual check not done: Demo smoke test in the running room (docs/rules/engineering-rules.md, section 9)
+- Manual check not done: with something listening on 8080, `tools/start-demo.ps1` shows the room. This phase also proves the whole loop: Telegram, push, pull request, merge, update `main`.
+
+Next:
+
+- `tools/stop-demo.ps1` still stops whatever listens on 8080, so during the manual check it will also kill the other program; our picture server is still found through port 8888 (this script was outside P2's scope).
+- P3 (bathroom changes in the 3D room: Blender export and Unreal level) starts after P2 is merged and the PC's `main` is updated.
 
 ## How it runs while the owner is away
 
