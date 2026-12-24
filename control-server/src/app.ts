@@ -27,6 +27,7 @@ import { StreamUpstream, streamController, streamRoutes } from "./stream";
 import { TileSession, tileController, tileRouter } from "./tile";
 import { ViewSession, viewController, viewRoutes } from "./view";
 import { VoiceService, speech, voiceController, voiceRouter } from "./voice";
+import { openTemplateDatabase, templateService, templateRouter } from "./templates";
 
 // The phone and TV pages, and their assets: the plan's code and geometry (layout/) come from there too, so the
 // 2D plan and the 3D room agree. The pages are built by Vite into tablet/dist (npm run build in tablet/).
@@ -55,6 +56,8 @@ export function createServer(options: ServerOptions = {}): http.Server {
 
   app.use(healthRouter(createHealthService({ version: appVersion(), now: Date.now })));
   app.use(catalogueRouter(CATALOGUE, MOCKUPS));
+  const templateDb = openTemplateDatabase(config.dataDir);
+  app.use(express.json({ limit: "64kb" }), templateRouter(templateService(templateDb.db, templateDb.showroomId, CATALOGUE), config.templateWriteCidrs));
 
   const roomEvents = createEventBus<RoomEvents>();
   const room = roomController(new RoomSession({ options: OPTIONS, name: optionName }), hub, roomEvents);

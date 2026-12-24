@@ -24,6 +24,8 @@ export interface Config {
   piperVoice: string;
   ffmpegBin: string;
   logLevel: LogLevel;
+  dataDir?: string;
+  templateWriteCidrs?: string;
 }
 
 export class ConfigError extends Error {}
@@ -79,6 +81,8 @@ export function loadConfig(env: Env = process.env): Config {
     piperVoice: str("PIPER_VOICE") ?? path.join(toolsDir, "models", "en_US-lessac-medium.onnx"),
     ffmpegBin: str("FFMPEG_BIN") ?? "ffmpeg",
     logLevel: logLevel(),
+    dataDir: str("INHABIT_DATA_DIR"),
+    templateWriteCidrs: str("INHABIT_TEMPLATE_WRITE_CIDRS"),
   };
   if (problems.length) throw new ConfigError(`Bad configuration, not starting:\n  ${problems.join("\n  ")}`);
   return config;

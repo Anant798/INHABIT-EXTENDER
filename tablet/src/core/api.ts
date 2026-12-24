@@ -28,6 +28,11 @@ export async function fetchMockups(): Promise<Mockups> {
   return (await r.json()) as Mockups;
 }
 
+export async function saveTemplate(name: string, choices: Record<string, string>): Promise<void> {
+  const r = await fetch("/templates", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, choices }) });
+  if (!r.ok) { const body = await r.json().catch(() => null) as { error?: string } | null; throw new Error(body?.error ?? `Save failed (${r.status}).`); }
+}
+
 /** What POST /voice answered: its reply, or its error with the status. Rejects when the server can't be reached
  * or the answer isn't JSON. */
 export type VoiceAnswer = { ok: true; reply: VoiceReply } | { ok: false; status: number; error?: VoiceError["error"] };

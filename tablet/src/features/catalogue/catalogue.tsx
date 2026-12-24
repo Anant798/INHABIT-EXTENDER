@@ -2,8 +2,9 @@
 // colours) and a card each for the wall tiles, the lighting (each mood's colour and brightness, and a table of its
 // lights) and the shower frame. A tap sends {"type":"set"}; what's in the room is ticked once the server's state has
 // arrived (every screen sees the same).
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useConnection, useRoom } from "../../core/context";
+import { saveTemplate } from "../../core/api";
 import type { Catalogue, CatalogueOption, LightingSchedule, Mockups } from "../../core/messages";
 import { CHIP_SECTIONS, FITTINGS, chipTitle, chosen, dotBackground, lidNote, numbered, type Fitting } from "./fittings";
 import { moodLine } from "./lighting";
@@ -103,6 +104,9 @@ function LightingChips({ catalogue, schedule }: { catalogue: Catalogue; schedule
 function MockupsCard({ catalogue, mockups }: { catalogue: Catalogue; mockups: Mockups }) {
   const connection = useConnection();
   const selected = useSelected(catalogue);
+  const { choices, synced } = useRoom();
+  const [name,setName]=useState(""); const [saving,setSaving]=useState(false); const [message,setMessage]=useState("");
+  async function save() { if(saving||!synced)return; setSaving(true);setMessage(""); try { const complete=Object.fromEntries(Object.keys(catalogue).map(k=>[k,(choices as Record<string,string>)[k]??catalogue[k as keyof Catalogue][0].value])); await saveTemplate(name,complete);setMessage("Template saved.");setName(""); } catch(e) { setMessage(e instanceof Error?e.message:"Could not save template."); } finally {setSaving(false);} }
   return (
     <Card title="Mockups" note="four finished looks · tap one to apply it">
       <div className="chips">
@@ -120,6 +124,11 @@ function MockupsCard({ catalogue, mockups }: { catalogue: Catalogue; mockups: Mo
             </button>
           );
         })}
+      </div>
+      <div className="templateSave">
+        <label>Save current design <input value={name} maxLength={120} onChange={e=>setName(e.target.value)} placeholder="Template name" /></label>
+        <button type="button" className="pill" disabled={!synced||saving||!name.trim()} onClick={save}>{saving?"Saving…":"Save Template"}</button>
+        {message&&<p role="status">{message}</p>}
       </div>
     </Card>
   );

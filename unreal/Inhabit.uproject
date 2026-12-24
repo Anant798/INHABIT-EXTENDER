@@ -1,6 +1,6 @@
 {
 	"FileVersion": 3,
-	"EngineAssociation": "5.7",
+	"EngineAssociation": "{6B62FD5F-42A8-27D5-CE3D-BC8180A7694B}",
 	"Category": "",
 	"Description": "Voice-controlled interactive bathroom visualisation prototype",
 	"Modules": [
@@ -34,6 +34,10 @@
 		},
 		{
 			"Name": "EditorScriptingUtilities",
+			"Enabled": true
+		},
+		{
+			"Name": "MovieRenderPipeline",
 			"Enabled": true
 		}
 	]
