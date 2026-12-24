@@ -57,7 +57,7 @@ export function createServer(options: ServerOptions = {}): http.Server {
   app.use(healthRouter(createHealthService({ version: appVersion(), now: Date.now })));
   app.use(catalogueRouter(CATALOGUE, MOCKUPS));
   const templateDb = openTemplateDatabase(config.dataDir);
-  app.use(express.json({ limit: "64kb" }), templateRouter(templateService(templateDb.db, templateDb.showroomId, CATALOGUE), config.templateWriteCidrs));
+  app.use(templateRouter(templateService(templateDb.db, templateDb.showroomId, CATALOGUE), config.templateWriteCidrs));
 
   const roomEvents = createEventBus<RoomEvents>();
   const room = roomController(new RoomSession({ options: OPTIONS, name: optionName }), hub, roomEvents);

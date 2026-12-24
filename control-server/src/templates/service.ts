@@ -1,12 +1,30 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, randomBytes } from "node:crypto";
 import type Database from "better-sqlite3";
 import type { Catalogue } from "../generated/catalogue/catalogue";
 import { CATEGORIES, type Category } from "../catalogue";
+import { shareTokenHash } from "./database";
 
 export class TemplateError extends Error { constructor(readonly status: number, message: string) { super(message); } }
 type Template = { id: string; name: string; choices: Record<string,string>; product_snapshot: Record<string,unknown>; preview_images: unknown[]; created_at: string; updated_at: string };
-export type TemplateInput = { name?: unknown; choices?: unknown; preview_images?: unknown };
-export interface TemplateService { list:()=>Template[]; get:(id:string)=>Template; create:(body:TemplateInput)=>Template; update:(id:string,body:TemplateInput)=>Template; remove:(id:string)=>void }
+export type TemplateInput = { name?: unknown; choices?: unknown; preview_images?: unknown; customer_id?: unknown; email?: unknown };
+export interface TemplateService { list:()=>Template[]; get:(id:string)=>Template; create:(body:TemplateInput)=>Template; update:(id:string,body:TemplateInput)=>Template; remove:(id:string)=>void; createCustomer:(body:CustomerInput)=>Customer; associate:(templateId:string,customerId:string)=>void; share:(templateId:string,customerId:string)=>string; revoke:(templateId:string,customerId:string)=>void; shared:(token:string)=>Template[] }
+export type CustomerInput={name?:unknown;email?:unknown};
+type Customer={id:string;name:string;email:string|null;created_at:string;updated_at:string};
+export const MAX_PREVIEW_IMAGES=6;
+export const MAX_PREVIEW_REFERENCE_LENGTH=512;
+const PREVIEW_ASSET=/^\/assets\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
+export function validatePreviewImages(value:unknown):string[]{
+  if(!Array.isArray(value))throw new TemplateError(400,"preview_images must be an array.");
+  if(value.length>MAX_PREVIEW_IMAGES)throw new TemplateError(400,`preview_images may contain at most ${MAX_PREVIEW_IMAGES} images.`);
+  const refs:string[]=[];
+  for(const image of value){
+    if(typeof image!=="string")throw new TemplateError(400,"Each preview image must be a local image reference string.");
+    if(image.length>MAX_PREVIEW_REFERENCE_LENGTH)throw new TemplateError(400,`Preview image references may not exceed ${MAX_PREVIEW_REFERENCE_LENGTH} characters.`);
+    if(image!=="/tile-image"&&!PREVIEW_ASSET.test(image))throw new TemplateError(400,"Preview images must reference /assets/<filename> or /tile-image.");
+    refs.push(image);
+  }
+  return refs;
+}
 export function templateService(db: Database.Database, showroomId: string, catalogue: Catalogue) {
   function get(id:string): Template { const r=db.prepare("SELECT * FROM templates WHERE id=? AND showroom_id=?").get(id,showroomId) as Record<string,unknown>|undefined; if(!r) throw new TemplateError(404,"Template not found."); return row(r); }
   function compose(name: unknown, choices: unknown, preview: unknown = [] as unknown[]) {
@@ -20,8 +38,8 @@ export function templateService(db: Database.Database, showroomId: string, catal
       resolved[c] = value; snapshot[c] = { ...option };
     }
     if (Object.keys(input).some(k => !CATEGORIES.includes(k as Category))) throw new TemplateError(400,"Unknown choice category.");
-    if (!Array.isArray(preview)) throw new TemplateError(400,"preview_images must be an array.");
-    return { name:name.trim(), choices:resolved, snapshot, preview };
+    const previewImages=validatePreviewImages(preview);
+    return { name:name.trim(), choices:resolved, snapshot, preview:previewImages };
   }
   const products = db.prepare("INSERT INTO template_products(id,template_id,category,option_value,product_snapshot) VALUES (?,?,?,?,?)");
   const insert = db.transaction((id:string, data:ReturnType<typeof compose>, now:string) => {
@@ -34,11 +52,20 @@ export function templateService(db: Database.Database, showroomId: string, catal
     if(!choices||typeof choices!=="object"||Array.isArray(choices)||!productSnapshot||typeof productSnapshot!=="object"||Array.isArray(productSnapshot)||!Array.isArray(previewImages)) throw new Error("Stored template data is invalid.");
     return {id:String(r.id),name:String(r.name),choices:choices as Record<string,string>,product_snapshot:productSnapshot as Record<string,unknown>,preview_images:previewImages,created_at:String(r.created_at),updated_at:String(r.updated_at)};
   }
+  function customerRow(r:Record<string,unknown>):Customer{return {id:String(r.id),name:String(r.name),email:typeof r.email==="string"?r.email:null,created_at:String(r.created_at),updated_at:String(r.updated_at)};}
+  const hasTemplate=db.prepare("SELECT id FROM templates WHERE id=? AND showroom_id=?");
+  const hasCustomer=db.prepare("SELECT id FROM customers WHERE id=? AND showroom_id=?");
+  function requireAssociation(templateId:string,customerId:string):void{if(!hasTemplate.get(templateId,showroomId))throw new TemplateError(404,"Template not found.");if(!hasCustomer.get(customerId,showroomId))throw new TemplateError(404,"Customer not found.");if(!db.prepare("SELECT 1 FROM customer_templates WHERE template_id=? AND customer_id=?").get(templateId,customerId))throw new TemplateError(409,"Template is not associated with this customer.");}
   return {
     list: () => (db.prepare("SELECT * FROM templates WHERE showroom_id=? ORDER BY created_at DESC").all(showroomId) as Record<string,unknown>[]).map(row),
     get,
     create: (body:TemplateInput) => { const data=compose(body?.name,body?.choices,body?.preview_images); const now=new Date().toISOString(),id=randomUUID(); insert(id,data,now); return row(db.prepare("SELECT * FROM templates WHERE id=?").get(id) as Record<string,unknown>); },
     update: (id:string, body:TemplateInput) => { const old=(db.prepare("SELECT id FROM templates WHERE id=? AND showroom_id=?").get(id,showroomId)); if(!old) throw new TemplateError(404,"Template not found."); const data=compose(body?.name,body?.choices,body?.preview_images); const tx=db.transaction(()=>{ db.prepare("UPDATE templates SET name=?,choices=?,product_snapshot=?,preview_images=?,updated_at=? WHERE id=? AND showroom_id=?").run(data.name,JSON.stringify(data.choices),JSON.stringify(data.snapshot),JSON.stringify(data.preview),new Date().toISOString(),id,showroomId); db.prepare("DELETE FROM template_products WHERE template_id=?").run(id); for(const c of CATEGORIES) products.run(randomUUID(),id,c,data.choices[c],JSON.stringify(data.snapshot[c])); }); tx(); return get(id); },
     remove: (id:string) => { if(db.prepare("DELETE FROM templates WHERE id=? AND showroom_id=?").run(id,showroomId).changes===0) throw new TemplateError(404,"Template not found."); },
+    createCustomer:(body:CustomerInput)=>{if(typeof body?.name!=="string"||!body.name.trim()||body.name.trim().length>160)throw new TemplateError(400,"Customer name must be 1–160 characters.");if(body.email!==undefined&&body.email!==null&&(typeof body.email!=="string"||body.email.length>320||!/^\S+@\S+\.\S+$/.test(body.email)))throw new TemplateError(400,"Customer email is invalid.");const now=new Date().toISOString(),id=randomUUID();db.prepare("INSERT INTO customers(id,showroom_id,name,email,created_at,updated_at) VALUES(?,?,?,?,?,?)").run(id,showroomId,body.name.trim(),body.email??null,now,now);return customerRow(db.prepare("SELECT * FROM customers WHERE id=?").get(id) as Record<string,unknown>);},
+    associate:(templateId:string,customerId:string)=>{if(!hasTemplate.get(templateId,showroomId))throw new TemplateError(404,"Template not found.");if(!hasCustomer.get(customerId,showroomId))throw new TemplateError(404,"Customer not found.");try{db.prepare("INSERT INTO customer_templates(customer_id,template_id,created_at) VALUES(?,?,?)").run(customerId,templateId,new Date().toISOString());}catch(e){if(e instanceof Error&&e.message.includes("UNIQUE"))throw new TemplateError(409,"Template already has a customer association.");throw e;}},
+    share:(templateId:string,customerId:string)=>{const token=randomBytes(32).toString("base64url"),now=new Date().toISOString(),expiresAt=new Date(Date.now()+30*24*60*60*1000).toISOString();const tx=db.transaction(()=>{requireAssociation(templateId,customerId);if(db.prepare("SELECT 1 FROM template_shares WHERE template_id=? AND customer_id=? AND revoked_at IS NULL AND expires_at>? LIMIT 1").get(templateId,customerId,now))throw new TemplateError(409,"Template is already actively shared with this customer.");db.prepare("INSERT INTO template_shares(id,customer_id,template_id,token_hash,created_at,revoked_at,expires_at) VALUES(?,?,?,?,?,NULL,?)").run(randomUUID(),customerId,templateId,shareTokenHash(token),now,expiresAt);});tx();return token;},
+    revoke:(templateId:string,customerId:string)=>{const result=db.prepare("UPDATE template_shares SET revoked_at=? WHERE template_id=? AND customer_id=? AND revoked_at IS NULL").run(new Date().toISOString(),templateId,customerId);if(result.changes===0)throw new TemplateError(404,"Active share not found.");},
+    shared:(token:string)=>{if(!token||token.length!==43||!/^[A-Za-z0-9_-]+$/.test(token))throw new TemplateError(404,"Shared templates not found.");const rows=db.prepare("SELECT t.* FROM templates t JOIN template_shares s ON s.template_id=t.id WHERE t.showroom_id=? AND s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? LIMIT 1").all(showroomId,shareTokenHash(token),new Date().toISOString()) as Record<string,unknown>[];if(rows.length===0)throw new TemplateError(404,"Shared templates not found.");return rows.map(row);},
   };
 }
