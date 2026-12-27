@@ -23,12 +23,17 @@ async function api(t: TestContext, cidrs?:string) {
 
 test("templates persist with showroom identity and all defaults; product rows stay transactional", (t) => {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"inhabit-templates-")); t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
-  let {db,showroomId}=openTemplateDatabase(dir); const service=templateService(db,showroomId,CATALOGUE);
+  const initial=openTemplateDatabase(dir);let db=initial.db;const showroomId=initial.showroomId;const service=templateService(db,showroomId,CATALOGUE);
   const item=service.create({name:"Demo",choices:{}}); assert.equal(Object.keys(item.choices).length,12);
   assert.equal((db.prepare("SELECT count(*) n FROM template_products WHERE template_id=?").get(item.id) as {n:number}).n,12);
-  db.close(); ({db,showroomId}=openTemplateDatabase(dir));
+  db.close(); db=openTemplateDatabase(dir).db;
   assert.equal(showroomId,(db.prepare("SELECT id FROM showrooms").get() as {id:string}).id);
   assert.equal(templateService(db,showroomId,CATALOGUE).get(item.id).name,"Demo"); db.close();
+});
+
+test("customer and template sync outbox is durable and changes are recorded in database transactions",t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"inhabit-outbox-"));let {db,showroomId}=openTemplateDatabase(dir);t.after(()=>{if(db.open)db.close();});t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const service=templateService(db,showroomId,CATALOGUE);const customer=service.createCustomer({name:"Portal customer"});const template=service.create({name:"Portal design",choices:{}});service.associate(template.id,customer.id);assert.equal((db.prepare("SELECT count(*) n FROM sync_outbox WHERE acknowledged_at IS NULL").get() as {n:number}).n,2);service.update(template.id,{name:"Changed design",choices:{}});assert.equal((db.prepare("SELECT count(*) n FROM sync_outbox WHERE event_type='template.upserted'").get() as {n:number}).n,2);service.remove(template.id);assert.equal((db.prepare("SELECT count(*) n FROM sync_outbox WHERE event_type='template.deleted'").get() as {n:number}).n,1);db.close();({db,showroomId}=openTemplateDatabase(dir));assert.equal((db.prepare("SELECT count(*) n FROM sync_outbox WHERE acknowledged_at IS NULL").get() as {n:number}).n,4);
+  assert.equal(showroomId,(db.prepare("SELECT id FROM showrooms").get() as {id:string}).id);
 });
 
 test("templates reject unknown catalogue values and delete only template-owned data", (t) => {
@@ -46,7 +51,7 @@ test("preview references accept existing local asset forms and reject unsafe or 
 });
 
 test("template CRUD endpoints scope reads and writes; writes require trusted socket peer",async t=>{
-  const blocked=await api(t); const denied=await blocked.request("/templates",{method:"POST",headers:{"content-type":"application/json","x-forwarded-for":"127.0.0.1"},body:JSON.stringify({name:"Denied",choices:{}})}); assert.equal(denied.status,403);
+  const blocked=await api(t); const denied=await blocked.request("/templates",{method:"POST",headers:{"content-type":"application/json","x-forwarded-for":"127.0.0.1"},body:JSON.stringify({name:"Denied",choices:{}})}); assert.equal(denied.status,403);assert.equal((await blocked.request("/templates")).status,403);assert.equal((await blocked.request("/templates/not-a-template")).status,403);
   const allowed=await api(t,"127.0.0.1/32"); const create=await allowed.request("/templates",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:"API demo",choices:{tap:CATALOGUE.tap[1].value}})}); assert.equal(create.status,201); const item=await create.json() as {id:string;choices:Record<string,string>}; assert.equal(Object.keys(item.choices).length,12);
   assert.equal((await allowed.request("/templates")).status,200); assert.equal((await allowed.request(`/templates/${item.id}`)).status,200);
   const update=await allowed.request(`/templates/${item.id}`,{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({name:"Updated",choices:{}})}); assert.equal(update.status,200); assert.equal(((await update.json()) as {name:string}).name,"Updated");

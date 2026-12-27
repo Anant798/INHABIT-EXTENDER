@@ -28,9 +28,53 @@ export async function fetchMockups(): Promise<Mockups> {
   return (await r.json()) as Mockups;
 }
 
-export async function saveTemplate(name: string, choices: Record<string, string>): Promise<void> {
-  const r = await fetch("/templates", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, choices }) });
-  if (!r.ok) { const body = await r.json().catch(() => null) as { error?: string } | null; throw new Error(body?.error ?? `Save failed (${r.status}).`); }
+export async function saveTemplate(name: string, choices: Record<string, string>): Promise<{ id: string }> {
+  const r = await fetch("/templates", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, choices }),
+  });
+  if (!r.ok) {
+    const body = (await r.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(body?.error ?? `Save failed (${r.status}).`);
+  }
+  return (await r.json()) as { id: string };
+}
+
+export interface StoreCustomer {
+  id: string;
+  name: string;
+  email: string | null;
+  username: string | null;
+  global_customer_id: string | null;
+  account_state: string;
+}
+async function customerRequest<T>(url: string, method = "GET", body?: unknown): Promise<T> {
+  const r = await fetch(url, {
+    method,
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = (await r.json().catch(() => null)) as (T & { error?: string }) | null;
+  if (!r.ok) throw new Error(data?.error ?? `Customer operation failed (${r.status}).`);
+  return data as T;
+}
+export function listStoreCustomers(): Promise<StoreCustomer[]> {
+  return customerRequest("/customers");
+}
+export function createStoreCustomer(name: string, email: string): Promise<StoreCustomer> {
+  return customerRequest("/customers", "POST", { name, email: email || undefined });
+}
+export function associateStoreTemplate(templateId: string, customerId: string): Promise<void> {
+  return customerRequest(`/templates/${encodeURIComponent(templateId)}/customer`, "POST", { customer_id: customerId });
+}
+export function claimStoreCustomer(customerId: string, claimToken: string): Promise<{ account_state: string }> {
+  return customerRequest(`/customers/${encodeURIComponent(customerId)}/claim`, "POST", { claim_token: claimToken });
+}
+export function issueStoreActivation(
+  customerId: string,
+): Promise<{ username: string; activation_credential: string; expires_in: number }> {
+  return customerRequest(`/customers/${encodeURIComponent(customerId)}/activation`, "POST", {});
 }
 
 /** What POST /voice answered: its reply, or its error with the status. Rejects when the server can't be reached

@@ -4,7 +4,15 @@
 // arrived (every screen sees the same).
 import { useState, type ReactNode } from "react";
 import { useConnection, useRoom } from "../../core/context";
-import { saveTemplate } from "../../core/api";
+import {
+  associateStoreTemplate,
+  claimStoreCustomer,
+  createStoreCustomer,
+  issueStoreActivation,
+  listStoreCustomers,
+  saveTemplate,
+  type StoreCustomer,
+} from "../../core/api";
 import type { Catalogue, CatalogueOption, LightingSchedule, Mockups } from "../../core/messages";
 import { CHIP_SECTIONS, FITTINGS, chipTitle, chosen, dotBackground, lidNote, numbered, type Fitting } from "./fittings";
 import { moodLine } from "./lighting";
@@ -105,8 +113,119 @@ function MockupsCard({ catalogue, mockups }: { catalogue: Catalogue; mockups: Mo
   const connection = useConnection();
   const selected = useSelected(catalogue);
   const { choices, synced } = useRoom();
-  const [name,setName]=useState(""); const [saving,setSaving]=useState(false); const [message,setMessage]=useState("");
-  async function save() { if(saving||!synced)return; setSaving(true);setMessage(""); try { const complete=Object.fromEntries(Object.keys(catalogue).map(k=>[k,(choices as Record<string,string>)[k]??catalogue[k as keyof Catalogue][0].value])); await saveTemplate(name,complete);setMessage("Template saved.");setName(""); } catch(e) { setMessage(e instanceof Error?e.message:"Could not save template."); } finally {setSaving(false);} }
+  const [name, setName] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [templateId, setTemplateId] = useState("");
+  const [manage, setManage] = useState(false);
+  const [customers, setCustomers] = useState<StoreCustomer[]>([]);
+  const [customerId, setCustomerId] = useState("");
+  const [customerName, setCustomerName] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+  const [claim, setClaim] = useState("");
+  const [activation, setActivation] = useState("");
+  const [customerMessage, setCustomerMessage] = useState("");
+  const [customerBusy, setCustomerBusy] = useState(false);
+  async function save() {
+    if (saving || !synced) return;
+    setSaving(true);
+    setMessage("");
+    try {
+      const complete = Object.fromEntries(
+        Object.keys(catalogue).map((k) => [
+          k,
+          (choices as Record<string, string>)[k] ?? catalogue[k as keyof Catalogue][0].value,
+        ]),
+      );
+      const saved = await saveTemplate(name, complete);
+      setTemplateId(saved.id);
+      setMessage("Design saved locally.");
+      setName("");
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Could not save template.");
+    } finally {
+      setSaving(false);
+    }
+  }
+  async function loadCustomers() {
+    setCustomerMessage("");
+    try {
+      const list = await listStoreCustomers();
+      setCustomers(list);
+      if (!customerId && list[0]) setCustomerId(list[0].id);
+    } catch (e) {
+      setCustomerMessage(e instanceof Error ? e.message : "Customer records are unavailable from this network.");
+    }
+  }
+  async function associate(customer: StoreCustomer) {
+    if (!templateId) return;
+    setCustomerBusy(true);
+    setCustomerMessage("");
+    try {
+      await associateStoreTemplate(templateId, customer.id);
+      setCustomerMessage(
+        `Design associated with ${customer.name}. It will sync when the cloud connection is available.`,
+      );
+    } catch (e) {
+      setCustomerMessage(e instanceof Error ? e.message : "Could not associate design.");
+    } finally {
+      setCustomerBusy(false);
+    }
+  }
+  async function createAndAssociate() {
+    setCustomerBusy(true);
+    setCustomerMessage("");
+    try {
+      const customer = await createStoreCustomer(customerName, customerEmail);
+      setCustomers((current) => [customer, ...current]);
+      setCustomerId(customer.id);
+      await associateStoreTemplate(templateId, customer.id);
+      setCustomerMessage(`Customer ${customer.name} created and design associated. Username: ${customer.username}.`);
+      setCustomerName("");
+      setCustomerEmail("");
+    } catch (e) {
+      setCustomerMessage(e instanceof Error ? e.message : "Could not create customer.");
+    } finally {
+      setCustomerBusy(false);
+    }
+  }
+  async function linkCustomer() {
+    if (!customerId) return;
+    const customer = customers.find((item) => item.id === customerId);
+    if (
+      !customer ||
+      !window.confirm(
+        `Link ${customer.name} to the account claim the customer just presented? This will sync their associated designs to that account.`,
+      )
+    )
+      return;
+    setCustomerBusy(true);
+    setCustomerMessage("");
+    try {
+      await claimStoreCustomer(customerId, claim);
+      setClaim("");
+      await loadCustomers();
+      setCustomerMessage("Customer account linked. Associated designs will sync to their account.");
+    } catch (e) {
+      setCustomerMessage(e instanceof Error ? e.message : "Could not link customer account.");
+    } finally {
+      setCustomerBusy(false);
+    }
+  }
+  async function generateActivation() {
+    if (!customerId) return;
+    setCustomerBusy(true);
+    setCustomerMessage("");
+    try {
+      const result = await issueStoreActivation(customerId);
+      setActivation(`${result.username}\n${result.activation_credential}`);
+      setCustomerMessage("One-time activation credential. Give it to the customer now; it will not be shown again.");
+    } catch (e) {
+      setCustomerMessage(e instanceof Error ? e.message : "Account activation is not ready yet.");
+    } finally {
+      setCustomerBusy(false);
+    }
+  }
   return (
     <Card title="Mockups" note="four finished looks · tap one to apply it">
       <div className="chips">
@@ -126,10 +245,102 @@ function MockupsCard({ catalogue, mockups }: { catalogue: Catalogue; mockups: Mo
         })}
       </div>
       <div className="templateSave">
-        <label>Save current design <input value={name} maxLength={120} onChange={e=>setName(e.target.value)} placeholder="Template name" /></label>
-        <button type="button" className="pill" disabled={!synced||saving||!name.trim()} onClick={save}>{saving?"Saving…":"Save Template"}</button>
-        {message&&<p role="status">{message}</p>}
+        <label>
+          Save current design{" "}
+          <input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder="Template name" />
+        </label>
+        <button type="button" className="pill" disabled={!synced || saving || !name.trim()} onClick={() => void save()}>
+          {saving ? "Saving…" : "Save Template"}
+        </button>
+        {message && <p role="status">{message}</p>}
+        {templateId && (
+          <button
+            type="button"
+            className="pill"
+            onClick={() => {
+              setManage((value) => !value);
+              if (!manage) void loadCustomers();
+            }}
+          >
+            Customer account
+          </button>
+        )}
       </div>
+      {manage && templateId && (
+        <div className="templateSave">
+          <h3>Associate this design</h3>
+          <label>
+            Existing local customer
+            <select value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
+              <option value="">Choose customer</option>
+              {customers.map((customer) => (
+                <option key={customer.id} value={customer.id}>
+                  {customer.name} · {customer.account_state}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            className="pill"
+            disabled={!customerId || customerBusy}
+            onClick={() => {
+              const customer = customers.find((item) => item.id === customerId);
+              if (customer) void associate(customer);
+            }}
+          >
+            Associate saved design
+          </button>
+          <label>
+            New customer name
+            <input value={customerName} onChange={(event) => setCustomerName(event.target.value)} maxLength={160} />
+          </label>
+          <label>
+            Customer email (optional)
+            <input
+              type="email"
+              value={customerEmail}
+              onChange={(event) => setCustomerEmail(event.target.value)}
+              maxLength={320}
+            />
+          </label>
+          <button
+            type="button"
+            className="pill"
+            disabled={!customerName.trim() || customerBusy}
+            onClick={() => void createAndAssociate()}
+          >
+            Create customer and associate
+          </button>
+          <label>
+            Existing account claim code
+            <input
+              value={claim}
+              onChange={(event) => setClaim(event.target.value)}
+              maxLength={43}
+              placeholder="Customer generates this in Showcase"
+            />
+          </label>
+          <button
+            type="button"
+            className="pill"
+            disabled={!customerId || claim.length !== 43 || customerBusy}
+            onClick={() => void linkCustomer()}
+          >
+            Link to existing account
+          </button>
+          <button
+            type="button"
+            className="pill"
+            disabled={!customerId || customerBusy}
+            onClick={() => void generateActivation()}
+          >
+            Issue one-time activation credential
+          </button>
+          {activation && <pre role="status">{activation}</pre>}
+          {customerMessage && <p role="status">{customerMessage}</p>}
+        </div>
+      )}
     </Card>
   );
 }

@@ -26,6 +26,8 @@ export interface Config {
   logLevel: LogLevel;
   dataDir?: string;
   templateWriteCidrs?: string;
+  customerSyncUrl?: string;
+  customerSyncDeviceToken?: string;
 }
 
 export class ConfigError extends Error {}
@@ -83,7 +85,12 @@ export function loadConfig(env: Env = process.env): Config {
     logLevel: logLevel(),
     dataDir: str("INHABIT_DATA_DIR"),
     templateWriteCidrs: str("INHABIT_TEMPLATE_WRITE_CIDRS"),
+    customerSyncUrl: str("INHABIT_CUSTOMER_SYNC_URL"),
+    customerSyncDeviceToken: str("INHABIT_CUSTOMER_SYNC_DEVICE_TOKEN"),
   };
+  if(Boolean(config.customerSyncUrl)!==Boolean(config.customerSyncDeviceToken)) problems.push("INHABIT_CUSTOMER_SYNC_URL and INHABIT_CUSTOMER_SYNC_DEVICE_TOKEN must be set together");
+  if(config.customerSyncUrl){try{const sync=new URL(config.customerSyncUrl);if(sync.protocol!=="https:"&&!(sync.protocol==="http:"&&(sync.hostname==="localhost"||sync.hostname==="127.0.0.1"||sync.hostname==="::1")))problems.push("INHABIT_CUSTOMER_SYNC_URL must use HTTPS, except for a local development host");}catch{problems.push("INHABIT_CUSTOMER_SYNC_URL must be a valid URL");}}
+  if(config.customerSyncDeviceToken&&config.customerSyncDeviceToken.length<32)problems.push("INHABIT_CUSTOMER_SYNC_DEVICE_TOKEN must be at least 32 characters");
   if (problems.length) throw new ConfigError(`Bad configuration, not starting:\n  ${problems.join("\n  ")}`);
   return config;
 }

@@ -4,14 +4,17 @@ import { config } from "./core/config";
 import { componentLogger } from "./core/logger";
 import { createServer } from "./app";
 import { speech } from "./voice";
+import { openTemplateDatabase, startCustomerSync } from "./templates";
 
 const log = componentLogger("server");
 
-createServer().listen(config.port, () => {
+const server=createServer();
+server.listen(config.port, () => {
   log.info({ port: config.port }, `Control server on http://localhost:${config.port} (ws + /voice)`);
   if (speech.sttAvailable()) log.info({ model: speech.sttModel() }, "Speech-to-text ready");
   else log.warn("Speech-to-text missing, run tools/setup.ps1");
   speech.warmUp();
   if (speech.ttsAvailable()) log.info("Text-to-speech ready");
   else log.warn("Text-to-speech missing, run tools/setup.ps1");
+  if(config.customerSyncUrl&&config.customerSyncDeviceToken){const local=openTemplateDatabase(config.dataDir);startCustomerSync(local.db,local.showroomId,config.customerSyncUrl,config.customerSyncDeviceToken,server);log.info("Customer sync worker enabled");}
 });
