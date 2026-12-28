@@ -11,6 +11,7 @@ const argon2_1 = __importDefault(require("argon2"));
 const express_rate_limit_1 = __importDefault(require("express-rate-limit"));
 const nodemailer_1 = __importDefault(require("nodemailer"));
 const db_1 = require("./db");
+const public_templates_1 = require("./public-templates");
 exports.app = (0, express_1.default)();
 const port = Number(process.env.PORT ?? 8788);
 const cookieSecure = process.env.SESSION_COOKIE_SECURE === "true";
@@ -30,6 +31,7 @@ exports.app.use((req, res, next) => { res.setHeader("Cache-Control", "no-store")
     res.status(403).json({ error: "Request origin is not allowed." });
     return;
 } next(); });
+exports.app.use(public_templates_1.publicTemplateRouter);
 exports.app.use("/auth/login", (0, express_rate_limit_1.default)({ windowMs: 15 * 60_000, limit: 20, standardHeaders: true, legacyHeaders: false }));
 exports.app.use("/auth/activate", (0, express_rate_limit_1.default)({ windowMs: 15 * 60_000, limit: 10, standardHeaders: true, legacyHeaders: false }));
 async function getSession(req) { const raw = (req.headers.cookie ?? "").split(";").map(v => v.trim()).find(v => v.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1); if (!raw || !/^[A-Za-z0-9_-]{40,60}$/.test(raw))

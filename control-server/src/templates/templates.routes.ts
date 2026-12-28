@@ -17,6 +17,8 @@ export function templateRouter(service: TemplateService, cidrs?: string, syncUrl
   router.post("/templates/:id/customer",(req,res,next)=>guarded((r,s)=>{const value=body(r.body,["customer_id"]).customer_id;if(typeof value!=="string"){s.status(400).json({error:"customer_id is required."});return;}service.associate(id(r),value);s.status(204).end();})(req,res,next));
   router.post("/templates/:id/share",(req,res,next)=>guarded((r,s)=>{const value=body(r.body,["customer_id"]).customer_id;if(typeof value!=="string"){s.status(400).json({error:"customer_id is required."});return;}s.status(201).json({access_token:service.share(id(r),value)});})(req,res,next));
   router.delete("/templates/:id/share/:customerId",(req,res,next)=>guarded((r,s)=>{service.revoke(id(r),customerId(r));s.status(204).end();})(req,res,next));
+  router.post("/templates/:id/publish",(req,res,next)=>guarded((r,s)=>s.status(202).json({ ...service.publish(id(r)), state:"queued" }))(req,res,next));
+  router.delete("/templates/:id/publish",(req,res,next)=>guarded((r,s)=>s.status(202).json({ ...service.unpublish(id(r)), state:"queued" }))(req,res,next));
   router.get("/customer/templates",(req,res,next)=>{const auth=req.get("authorization")??"";const match=/^Bearer ([A-Za-z0-9_-]{40,128})$/.exec(auth);if(!match){res.status(401).json({error:"Valid share access is required."});return;}try{res.json(service.shared(match[1]));}catch(e){next(e);}});
   router.get("/templates/:id",(req,res,next)=>guarded((r,s)=>s.json(service.get(id(r))))(req,res,next));
   router.post("/templates",(req,res,next)=>guarded((r,s)=>s.status(201).json(service.create(body(r.body,["name","choices","preview_images"]))))(req,res,next));

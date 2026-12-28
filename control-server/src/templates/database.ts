@@ -81,6 +81,75 @@ CREATE TRIGGER template_sync_delete BEFORE DELETE ON templates BEGIN
  WHERE EXISTS(SELECT 1 FROM customer_templates WHERE template_id=OLD.id);
 END;`;
 
+const PUBLIC_TEMPLATE_MIGRATION = `
+ALTER TABLE templates ADD COLUMN published INTEGER NOT NULL DEFAULT 0 CHECK(published IN (0,1));
+DROP TRIGGER customer_template_sync;
+DROP TRIGGER template_sync_update;
+DROP TRIGGER template_sync_delete;
+DROP INDEX sync_outbox_pending;
+ALTER TABLE sync_outbox RENAME TO sync_outbox_v4;
+CREATE TABLE sync_outbox (
+ id TEXT PRIMARY KEY, event_type TEXT NOT NULL CHECK(event_type IN ('customer.created','customer.linked','template.upserted','template.deleted','template.publish','template.unpublish')),
+ entity_id TEXT NOT NULL, payload TEXT NOT NULL CHECK(json_valid(payload)), created_at TEXT NOT NULL,
+ attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at TEXT NOT NULL, acknowledged_at TEXT, last_error TEXT
+);
+INSERT INTO sync_outbox(id,event_type,entity_id,payload,created_at,attempts,next_attempt_at,acknowledged_at,last_error)
+ SELECT id,event_type,entity_id,payload,created_at,attempts,next_attempt_at,acknowledged_at,last_error FROM sync_outbox_v4;
+DROP TABLE sync_outbox_v4;
+CREATE INDEX sync_outbox_pending ON sync_outbox(acknowledged_at,next_attempt_at,created_at);
+CREATE TRIGGER customer_template_sync AFTER INSERT ON customer_templates BEGIN
+ INSERT INTO sync_outbox(id,event_type,entity_id,payload,created_at,next_attempt_at)
+ SELECT lower(substr(hex(randomblob(16)),1,8)||'-'||substr(hex(randomblob(16)),9,4)||'-'||substr(hex(randomblob(16)),13,4)||'-'||substr(hex(randomblob(16)),17,4)||'-'||substr(hex(randomblob(16)),21,12)),'customer.created',c.id,
+ json_object('local_customer_id',c.id,'username',coalesce(c.username,'inhabit-'||substr(replace(c.id,'-',''),1,12)),'display_name',c.name,'email',c.email),strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')
+ FROM customers c WHERE c.id=NEW.customer_id AND c.global_customer_id IS NULL AND c.sync_eligible=1;
+ INSERT INTO sync_outbox(id,event_type,entity_id,payload,created_at,next_attempt_at)
+ SELECT lower(hex(randomblob(4))||'-'||hex(randomblob(2))||'-'||hex(randomblob(2))||'-'||hex(randomblob(2))||'-'||hex(randomblob(6))),'template.upserted',t.id,
+ json_object('local_template_id',t.id,'template_id',t.id,'local_customer_id',c.id,'revision',t.revision,'name',t.name,'choices',json(t.choices),'product_snapshot',json(t.product_snapshot),'preview_images',json(t.preview_images),'created_at',t.created_at,'updated_at',t.updated_at),strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')
+ FROM templates t JOIN customers c ON c.id=NEW.customer_id WHERE t.id=NEW.template_id AND (c.global_customer_id IS NOT NULL OR c.sync_eligible=1);
+END;
+CREATE TRIGGER template_sync_update AFTER UPDATE OF name,choices,product_snapshot,preview_images,revision ON templates BEGIN
+ INSERT INTO sync_outbox(id,event_type,entity_id,payload,created_at,next_attempt_at)
+ SELECT lower(hex(randomblob(4))||'-'||hex(randomblob(2))||'-'||hex(randomblob(2))||'-'||hex(randomblob(2))||'-'||hex(randomblob(6))),'template.upserted',NEW.id,
+ json_object('local_template_id',NEW.id,'template_id',NEW.id,'local_customer_id',c.id,'revision',NEW.revision,'name',NEW.name,'choices',json(NEW.choices),'product_snapshot',json(NEW.product_snapshot),'preview_images',json(NEW.preview_images),'created_at',NEW.created_at,'updated_at',NEW.updated_at),strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')
+ FROM customer_templates ct JOIN customers c ON c.id=ct.customer_id WHERE ct.template_id=NEW.id AND (c.global_customer_id IS NOT NULL OR c.sync_eligible=1);
+END;
+CREATE TRIGGER template_sync_delete BEFORE DELETE ON templates BEGIN
+ INSERT INTO sync_outbox(id,event_type,entity_id,payload,created_at,next_attempt_at)
+ SELECT lower(hex(randomblob(4))||'-'||hex(randomblob(2))||'-'||hex(randomblob(2))||'-'||hex(randomblob(2))||'-'||hex(randomblob(6))),'template.deleted',OLD.id,json_object('template_id',OLD.id,'revision',OLD.revision+1),strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')
+ WHERE EXISTS(SELECT 1 FROM customer_templates WHERE template_id=OLD.id);
+END;
+`;
+
+// Repair triggers left bound to the temporary sync_outbox_v4 table by older installs of migration 5.
+// SQLite rewrites trigger references when a table is renamed, so these need to be recreated after the
+// replacement table exists. This migration only changes trigger definitions; it preserves all stored rows.
+const OUTBOX_TRIGGER_REPAIR_MIGRATION = `
+DROP TRIGGER IF EXISTS customer_template_sync;
+DROP TRIGGER IF EXISTS template_sync_update;
+DROP TRIGGER IF EXISTS template_sync_delete;
+CREATE TRIGGER customer_template_sync AFTER INSERT ON customer_templates BEGIN
+ INSERT INTO sync_outbox(id,event_type,entity_id,payload,created_at,next_attempt_at)
+ SELECT lower(substr(hex(randomblob(16)),1,8)||'-'||substr(hex(randomblob(16)),9,4)||'-'||substr(hex(randomblob(16)),13,4)||'-'||substr(hex(randomblob(16)),17,4)||'-'||substr(hex(randomblob(16)),21,12)),'customer.created',c.id,
+ json_object('local_customer_id',c.id,'username',coalesce(c.username,'inhabit-'||substr(replace(c.id,'-',''),1,12)),'display_name',c.name,'email',c.email),strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')
+ FROM customers c WHERE c.id=NEW.customer_id AND c.global_customer_id IS NULL AND c.sync_eligible=1;
+ INSERT INTO sync_outbox(id,event_type,entity_id,payload,created_at,next_attempt_at)
+ SELECT lower(hex(randomblob(4))||'-'||hex(randomblob(2))||'-'||hex(randomblob(2))||'-'||hex(randomblob(2))||'-'||hex(randomblob(6))),'template.upserted',t.id,
+ json_object('local_template_id',t.id,'template_id',t.id,'local_customer_id',c.id,'revision',t.revision,'name',t.name,'choices',json(t.choices),'product_snapshot',json(t.product_snapshot),'preview_images',json(t.preview_images),'created_at',t.created_at,'updated_at',t.updated_at),strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')
+ FROM templates t JOIN customers c ON c.id=NEW.customer_id WHERE t.id=NEW.template_id AND (c.global_customer_id IS NOT NULL OR c.sync_eligible=1);
+END;
+CREATE TRIGGER template_sync_update AFTER UPDATE OF name,choices,product_snapshot,preview_images,revision ON templates BEGIN
+ INSERT INTO sync_outbox(id,event_type,entity_id,payload,created_at,next_attempt_at)
+ SELECT lower(hex(randomblob(4))||'-'||hex(randomblob(2))||'-'||hex(randomblob(2))||'-'||hex(randomblob(2))||'-'||hex(randomblob(6))),'template.upserted',NEW.id,
+ json_object('local_template_id',NEW.id,'template_id',NEW.id,'local_customer_id',c.id,'revision',NEW.revision,'name',NEW.name,'choices',json(NEW.choices),'product_snapshot',json(NEW.product_snapshot),'preview_images',json(NEW.preview_images),'created_at',NEW.created_at,'updated_at',NEW.updated_at),strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')
+ FROM customer_templates ct JOIN customers c ON c.id=ct.customer_id WHERE ct.template_id=NEW.id AND (c.global_customer_id IS NOT NULL OR c.sync_eligible=1);
+END;
+CREATE TRIGGER template_sync_delete BEFORE DELETE ON templates BEGIN
+ INSERT INTO sync_outbox(id,event_type,entity_id,payload,created_at,next_attempt_at)
+ SELECT lower(hex(randomblob(4))||'-'||hex(randomblob(2))||'-'||hex(randomblob(2))||'-'||hex(randomblob(2))||'-'||hex(randomblob(6))),'template.deleted',OLD.id,json_object('template_id',OLD.id,'revision',OLD.revision+1),strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')
+ WHERE EXISTS(SELECT 1 FROM customer_templates WHERE template_id=OLD.id);
+END;
+`;
+
 export function openTemplateDatabase(dataDir?: string) {
   const dir = dataDir ?? (process.platform === "win32"
     ? path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), "AppData", "Local"), "Inhabit")
@@ -116,6 +185,26 @@ export function openTemplateDatabase(dataDir?: string) {
   if (!identityMigration) db.transaction(() => {
     db.exec(IDENTITY_SYNC_MIGRATION);
     db.prepare("INSERT INTO schema_migrations(version,applied_at) VALUES (4,?)").run(new Date().toISOString());
+  })();
+  const publicTemplateMigration = db.prepare("SELECT version FROM schema_migrations WHERE version = 5").get();
+  if (!publicTemplateMigration) db.transaction(() => {
+    db.exec(PUBLIC_TEMPLATE_MIGRATION);
+    db.prepare("INSERT INTO schema_migrations(version,applied_at) VALUES (5,?)").run(new Date().toISOString());
+  })();
+  const outboxTriggerRepair = db.prepare("SELECT version FROM schema_migrations WHERE version = 6").get();
+  if (!outboxTriggerRepair) db.transaction(() => {
+    db.exec(OUTBOX_TRIGGER_REPAIR_MIGRATION);
+    db.prepare("INSERT INTO schema_migrations(version,applied_at) VALUES (6,?)").run(new Date().toISOString());
+  })();
+  const outboxEligibilityRepair = db.prepare("SELECT version FROM schema_migrations WHERE version = 7").get();
+  if (!outboxEligibilityRepair) db.transaction(() => {
+    const customerColumns = db.pragma("table_info(customers)") as Array<{ name: string }>;
+    if (!customerColumns.some((column) => column.name === "sync_eligible")) {
+      db.exec("ALTER TABLE customers ADD COLUMN sync_eligible INTEGER NOT NULL DEFAULT 0 CHECK(sync_eligible IN (0,1))");
+    }
+    db.exec("DROP TRIGGER IF EXISTS customer_new_sync_eligible; CREATE TRIGGER customer_new_sync_eligible AFTER INSERT ON customers BEGIN UPDATE customers SET sync_eligible=1 WHERE id=NEW.id; END;");
+    db.exec(OUTBOX_TRIGGER_REPAIR_MIGRATION);
+    db.prepare("INSERT INTO schema_migrations(version,applied_at) VALUES (7,?)").run(new Date().toISOString());
   })();
   const showroom = db.prepare("SELECT id FROM showrooms ORDER BY created_at LIMIT 1").get() as { id: string } | undefined;
   if (!showroom) throw new Error("Local showroom identity is missing; database was preserved.");

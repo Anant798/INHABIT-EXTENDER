@@ -166,6 +166,18 @@
   body.catalogue-open #panels{position:fixed;inset:0;z-index:20;display:grid;grid-template-columns:210px minmax(0,1fr);grid-template-rows:72px minmax(0,1fr);padding:72px 0 calc(94px + env(safe-area-inset-bottom));overflow:hidden;background:#f7f4ef}
   #catHeader{display:none}body.catalogue-open #catHeader{grid-column:1/3;grid-row:1;display:flex;align-items:center;gap:16px;padding:10px 24px;background:#fbf8f2;border-bottom:1px solid #e2d9cc}
   #catHeader img{width:110px;height:auto}#catHeader .planRow{width:auto;display:flex;gap:8px;margin:0 auto}#catHeader .planRow button{width:auto;flex:none;margin:0;padding:10px 14px;font-size:12px}#catHeader #catalogueClose{margin-left:auto;border-radius:999px;padding:10px 16px;background:transparent;border:1px solid #b8a78e;color:#352a20;cursor:pointer;font:inherit;font-size:12px}
+  #catHeader #saveTemplateButton{flex:none;border-radius:999px;padding:10px 16px;background:#4a3928;border:1px solid #4a3928;color:#fff9ef;cursor:pointer;font:inherit;font-size:12px;white-space:nowrap}
+  #catHeader #saveTemplateButton:hover{background:#604a34}
+  #catHeader #saveTemplateButton:disabled{opacity:.6;cursor:wait}
+  #saveTemplateDialog{width:min(420px,calc(100vw - 40px));border:1px solid #d3c2a8;border-radius:16px;padding:24px;background:#fbf8f2;color:#352a20;box-shadow:0 18px 60px #21180f40;font:inherit}
+  #saveTemplateDialog::backdrop{background:#21180f88}
+  #saveTemplateDialog h2{margin:0 0 16px;color:#483725;font:italic 25px Georgia,serif;text-transform:none;letter-spacing:0}
+  #saveTemplateDialog label{display:block;margin-bottom:7px;font-size:13px;color:#6b655c}
+  #saveTemplateName{box-sizing:border-box;width:100%;padding:12px;border:1px solid #b8a78e;border-radius:9px;background:#fff;color:#352a20;font:inherit}
+  #saveTemplateStatus{min-height:1.4em;margin:12px 0;color:#5f4b31;font-size:13px}
+  #saveTemplateDialog .template-dialog-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+  #saveTemplateDialog .template-dialog-actions button{border-radius:999px;padding:10px 15px;border:1px solid #b8a78e;background:#fff;color:#352a20;font:inherit;font-size:13px;cursor:pointer}
+  #saveTemplateDialog #saveTemplateSubmit{background:#4a3928;border-color:#4a3928;color:#fff9ef}
   #categoryNav{display:none}body.catalogue-open #categoryNav{display:flex;grid-column:1;grid-row:2;flex-direction:column;gap:4px;padding:18px 12px;border-right:1px solid #e2d9cc;background:#f2ece2}
   .category-tab{border:0;background:transparent;border-radius:7px;text-align:left;padding:13px 14px;color:#45382b;font:inherit;font-size:14px;cursor:pointer}.category-tab:hover{background:#e9dfd1}.category-tab.active{background:#4a3928;color:#fff9ef}
   body.catalogue-open #panels section{display:none;grid-column:2;grid-row:2;overflow-y:auto;min-height:0;margin:18px 24px 18px 22px;padding:20px 24px;border:1px solid #e3d9ca;border-radius:12px;background:#fffdf9;box-shadow:0 4px 15px #352a2010}
@@ -240,7 +252,20 @@
   <div id="heard" aria-live="polite"></div>
   <div id="reply" aria-live="polite"></div>
 </div>
-<main id="panels" aria-label="Product catalogue" hidden><div id="catHeader"><img src="/assets/logo.svg" alt="inhabit"/><div class="planRow"><button type="button" id="planHereCatalogue">Floor Plan on This Phone</button><button type="button" id="planViewCatalogue">Show 2D Floor Plan on the Screen</button></div><button type="button" id="catalogueClose">Close Catalogue</button></div><nav id="categoryNav" aria-label="Catalogue categories"></nav></main>
+<main id="panels" aria-label="Product catalogue" hidden><div id="catHeader"><img src="/assets/logo.svg" alt="inhabit"/><div class="planRow"><button type="button" id="planHereCatalogue">Floor Plan on This Phone</button><button type="button" id="planViewCatalogue">Show 2D Floor Plan on the Screen</button></div><button type="button" id="saveTemplateButton">Save Template</button><button type="button" id="catalogueClose">Close Catalogue</button></div><nav id="categoryNav" aria-label="Catalogue categories"></nav></main>
+<dialog id="saveTemplateDialog" aria-labelledby="saveTemplateHeading">
+  <form id="saveTemplateForm">
+    <h2 id="saveTemplateHeading">Save this design</h2>
+    <label for="saveTemplateName">Template name</label>
+    <input id="saveTemplateName" name="name" type="text" maxlength="120" autocomplete="off" required />
+    <p id="saveTemplateStatus" aria-live="polite"></p>
+    <div class="template-dialog-actions">
+      <button type="button" id="saveTemplateCancel">Cancel</button>
+      <button type="button" id="saveTemplateRetry" hidden>Retry publication</button>
+      <button type="submit" id="saveTemplateSubmit">Save Template</button>
+    </div>
+  </form>
+</dialog>
 <footer>Feel the Design come to Life.</footer>
 <div id="planSheet" class="inhabit-plan" role="dialog" aria-modal="true" aria-label="2D floor plan" hidden>
   <div class="bar"><strong>Floor plan</strong><span class="barBtns"><button type="button" id="planUndo">Undo</button><button type="button" id="planReset">Reset</button><button type="button" id="planClose">Close</button></span></div>
@@ -255,7 +280,34 @@
   </div>
 </div>
 
-<script src="/assets/intro.js"></script>
+<script>
+  (() => {
+    const intro = document.getElementById("intro");
+    const video = intro?.querySelector("video");
+    const skip = document.getElementById("skip");
+    if (!intro || !video || !skip) return;
+
+    let dismissed = false;
+    const dismiss = () => {
+      if (dismissed) return;
+      dismissed = true;
+      intro.classList.add("gone");
+      window.setTimeout(() => intro.remove(), 650);
+    };
+
+    skip.addEventListener("click", dismiss);
+    video.addEventListener("ended", dismiss, { once: true });
+    video.addEventListener("error", dismiss, { once: true });
+    video.src = window.matchMedia("(orientation: portrait)").matches
+      ? "/assets/intro-vertical.mp4"
+      : "/assets/intro-landscape.mp4";
+    void video.play().catch(() => {
+      video.muted = true;
+      void video.play().catch(dismiss);
+    });
+  })();
+</script>
+<script src="/assets/plan-core.js"></script>
 <script src="/assets/plan.js"></script>
 <script>
 // Every tap on this page is one control-server message, the same shape voice sends.
@@ -755,5 +807,6 @@ function endSession() {
 }
 document.getElementById("restart").onclick = () => location.reload();
 </script>
+<script src="/assets/templates.js"></script>
 </body>
 </html>

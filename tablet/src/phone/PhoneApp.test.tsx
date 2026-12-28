@@ -246,120 +246,47 @@ describe("phone page", () => {
     expect([button(1), button(2)].map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false"]);
   });
 
-  it("saves current selections, creates or associates a customer, links a claim, and issues activation once", async () => {
-    const customer = {
-      id: "local-customer",
-      name: "A Customer",
-      email: null,
-      username: "inhabit-customer",
-      global_customer_id: null,
-      account_state: "activation_pending",
-    };
+  it("saves current selections locally and queues publication without customer UI", async () => {
     const fetchMock = vi.fn((url: string, init?: RequestInit) => {
       if (url === "/templates" && init?.method === "POST")
         return new Response(JSON.stringify({ id: "saved-template" }), { status: 201 });
-      if (url === "/customers" && (!init?.method || init.method === "GET"))
-        return new Response(JSON.stringify([customer]));
-      if (url === "/customers" && init?.method === "POST")
-        return new Response(JSON.stringify({ ...customer, id: "new-customer", name: "New Customer" }), { status: 201 });
-      if (url === "/templates/saved-template/customer" && init?.method === "POST")
-        return new Response(null, { status: 204 });
-      if (url === "/customers/local-customer/claim" && init?.method === "POST")
-        return new Response(JSON.stringify({ account_state: "linked" }));
-      if (url === "/customers/local-customer/activation" && init?.method === "POST")
-        return new Response(
-          JSON.stringify({ username: "inhabit-customer", activation_credential: "x".repeat(43), expires_in: 172800 }),
-        );
+      if (url === "/templates/saved-template/publish" && init?.method === "POST")
+        return new Response(JSON.stringify({ id: "saved-template", revision: 2, state: "queued" }), { status: 202 });
       throw new Error(`Unexpected request ${url}`);
     });
     vi.stubGlobal("fetch", fetchMock);
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     const { socket, receive, view } = await renderPhone({ mockups: Promise.resolve(mockupsFixture()) });
     act(() => socket().open());
     receive(STATE);
     const card = within(view.container.querySelectorAll<HTMLElement>(".card")[1]);
     fireEvent.change(card.getByPlaceholderText("Template name"), { target: { value: "Warm stone" } });
     fireEvent.click(card.getByRole("button", { name: "Save Template" }));
-    await waitFor(() => expect(card.getByText("Design saved locally.")).toBeTruthy());
-    fireEvent.click(card.getByRole("button", { name: "Customer account" }));
-    await waitFor(() => expect(card.getByRole("option", { name: /A Customer/ })).toBeTruthy());
-    fireEvent.click(card.getByRole("button", { name: "Associate saved design" }));
-    await waitFor(() => expect(card.getByText(/Design associated with A Customer/)).toBeTruthy());
-    fireEvent.change(card.getByLabelText("New customer name"), { target: { value: "New Customer" } });
-    fireEvent.click(card.getByRole("button", { name: "Create customer and associate" }));
-    await waitFor(() => expect(card.getByText(/Username: inhabit-customer/)).toBeTruthy());
-    const customerSelect = card.getByLabelText<HTMLSelectElement>("Existing local customer");
-    fireEvent.change(customerSelect, { target: { value: "local-customer" } });
-    expect(customerSelect.value).toBe("local-customer");
-    const claimInput = card.getByLabelText<HTMLInputElement>("Existing account claim code");
-    fireEvent.change(claimInput, { target: { value: "c".repeat(43) } });
-    expect(claimInput.value).toBe("c".repeat(43));
-    const claimButton = card.getByRole<HTMLButtonElement>("button", { name: "Link to existing account" });
-    expect(claimButton.disabled).toBe(false);
-    fireEvent.click(claimButton);
-    await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith(
-        "/customers/local-customer/claim",
-        expect.objectContaining({ method: "POST" }),
-      ),
-    );
-    await waitFor(() =>
-      expect(card.getByText("Customer account linked. Associated designs will sync to their account.")).toBeTruthy(),
-    );
-    fireEvent.click(card.getByRole("button", { name: "Issue one-time activation credential" }));
-    await waitFor(() => expect(card.getByText(/inhabit-customer/)).toBeTruthy());
+    await waitFor(() => expect(card.getByText("Template saved locally and queued for Showcase.")).toBeTruthy());
     expect(fetchMock).toHaveBeenCalledWith("/templates", expect.objectContaining({ method: "POST" }));
+    expect(fetchMock).toHaveBeenCalledWith("/templates/saved-template/publish", expect.objectContaining({ method: "POST" }));
+    expect(card.queryByRole("button", { name: "Customer account" })).toBeNull();
+    expect(card.queryByLabelText("Existing account claim code")).toBeNull();
   });
 
-  it("shows trusted-network and API failures without hiding management errors", async () => {
-    const customer = {
-      id: "local-customer",
-      name: "A Customer",
-      email: null,
-      username: "inhabit-customer",
-      global_customer_id: null,
-      account_state: "linked",
-    };
-    let listFails = true;
+  it("keeps a local save when publication queueing fails and shows retry errors", async () => {
     const fetchMock = vi.fn((url: string, init?: RequestInit) => {
       if (url === "/templates" && init?.method === "POST")
         return new Response(JSON.stringify({ id: "saved-template" }), { status: 201 });
-      if (url === "/customers" && (!init?.method || init.method === "GET")) {
-        if (listFails) {
-          listFails = false;
-          return new Response(JSON.stringify({ error: "trusted store network" }), { status: 403 });
-        }
-        return new Response(JSON.stringify([customer]));
-      }
-      return new Response(JSON.stringify({ error: "store operation unavailable" }), { status: 503 });
+      if (url === "/templates/saved-template/publish")
+        return new Response(JSON.stringify({ error: "template write route unavailable" }), { status: 403 });
+      throw new Error(`Unexpected request ${url}`);
     });
     vi.stubGlobal("fetch", fetchMock);
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     const { socket, receive, view } = await renderPhone({ mockups: Promise.resolve(mockupsFixture()) });
     act(() => socket().open());
     receive(STATE);
     const card = within(view.container.querySelectorAll<HTMLElement>(".card")[1]);
     fireEvent.change(card.getByPlaceholderText("Template name"), { target: { value: "Saved once" } });
     fireEvent.click(card.getByRole("button", { name: "Save Template" }));
-    await waitFor(() => expect(card.getByText("Design saved locally.")).toBeTruthy());
-    fireEvent.click(card.getByRole("button", { name: "Customer account" }));
-    await waitFor(() => expect(card.getByText("trusted store network")).toBeTruthy());
-    fireEvent.click(card.getByRole("button", { name: "Customer account" }));
-    fireEvent.click(card.getByRole("button", { name: "Customer account" }));
-    await waitFor(() => expect(card.getByRole("option", { name: /A Customer/ })).toBeTruthy());
-    fireEvent.click(card.getByRole("button", { name: "Associate saved design" }));
-    await waitFor(() => expect(card.getByText("store operation unavailable")).toBeTruthy());
-    fireEvent.change(card.getByLabelText("New customer name"), { target: { value: "New Customer" } });
-    fireEvent.click(card.getByRole("button", { name: "Create customer and associate" }));
-    await waitFor(() => expect(card.getByText("store operation unavailable")).toBeTruthy());
-    fireEvent.change(card.getByLabelText("Existing account claim code"), { target: { value: "c".repeat(43) } });
-    fireEvent.click(card.getByRole("button", { name: "Link to existing account" }));
-    expect(confirm).toHaveBeenCalled();
-    confirm.mockReturnValue(true);
-    fireEvent.click(card.getByRole("button", { name: "Link to existing account" }));
-    await waitFor(() => expect(card.getByText("store operation unavailable")).toBeTruthy());
-    fireEvent.click(card.getByRole("button", { name: "Issue one-time activation credential" }));
-    await waitFor(() => expect(card.getByText("store operation unavailable")).toBeTruthy());
+    await waitFor(() => expect(card.getByText(/Saved locally\. Cloud publication could not be queued/)).toBeTruthy());
+    expect(fetchMock).toHaveBeenCalledWith("/templates", expect.objectContaining({ method: "POST" }));
+    fireEvent.click(card.getByRole("button", { name: "Publish to Showcase" }));
+    await waitFor(() => expect(card.getByText("template write route unavailable")).toBeTruthy());
   });
 
   it("mockups: no card when the designs can't be had (an older server)", async () => {

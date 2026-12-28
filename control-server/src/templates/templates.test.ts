@@ -18,7 +18,7 @@ async function api(t: TestContext, cidrs?:string) {
   t.after(async()=>{await new Promise<void>(resolve=>{server.close(()=>resolve());server.closeAllConnections();});db.close();});
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   const address=server.address(); if(!address||typeof address==="string")throw new Error("No test server address."); const base=`http://127.0.0.1:${address.port}`;
-  return {base,request:(url:string,init?:RequestInit)=>fetch(base+url,init)};
+  return {base,db,showroomId,request:(url:string,init?:RequestInit)=>fetch(base+url,init)};
 }
 
 test("templates persist with showroom identity and all defaults; product rows stay transactional", (t) => {
@@ -29,6 +29,24 @@ test("templates persist with showroom identity and all defaults; product rows st
   db.close(); db=openTemplateDatabase(dir).db;
   assert.equal(showroomId,(db.prepare("SELECT id FROM showrooms").get() as {id:string}).id);
   assert.equal(templateService(db,showroomId,CATALOGUE).get(item.id).name,"Demo"); db.close();
+});
+
+test("migration 6 repairs old outbox trigger references without changing saved templates", (t) => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"inhabit-outbox-repair-")); t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const first=openTemplateDatabase(dir); const service=templateService(first.db,first.showroomId,CATALOGUE);
+  const item=service.create({name:"Saved before trigger repair",choices:{tap:CATALOGUE.tap[1].value}});
+  const savedChoices=item.choices; const savedSnapshot=item.product_snapshot;
+  first.db.exec("DROP TRIGGER customer_new_sync_eligible; DROP TRIGGER customer_template_sync; DROP TRIGGER template_sync_update; DROP TRIGGER template_sync_delete; ALTER TABLE customers DROP COLUMN sync_eligible; CREATE TRIGGER template_sync_update AFTER UPDATE OF revision ON templates BEGIN INSERT INTO sync_outbox_v4(id,event_type,entity_id,payload,created_at,next_attempt_at) VALUES('stale-trigger','template.publish',NEW.id,'{}','now','now'); END; DELETE FROM schema_migrations WHERE version IN (6,7);");
+  first.db.close();
+
+  const migrated=openTemplateDatabase(dir); const repaired=templateService(migrated.db,migrated.showroomId,CATALOGUE);
+  assert.deepEqual(repaired.get(item.id).choices,savedChoices);
+  assert.deepEqual(repaired.get(item.id).product_snapshot,savedSnapshot);
+  assert.equal((migrated.db.prepare("SELECT version FROM schema_migrations WHERE version=7").get() as {version:number}).version,7);
+  assert.ok((migrated.db.pragma("table_info(customers)") as Array<{name:string}>).some((column)=>column.name==="sync_eligible"));
+  assert.deepEqual(repaired.publish(item.id),{id:item.id,revision:2});
+  assert.equal((migrated.db.prepare("SELECT count(*) n FROM sync_outbox WHERE event_type='template.publish' AND entity_id=?").get(item.id) as {n:number}).n,1);
+  migrated.db.close();
 });
 
 test("customer and template sync outbox is durable and changes are recorded in database transactions",t=>{
@@ -42,6 +60,16 @@ test("templates reject unknown catalogue values and delete only template-owned d
   assert.throws(()=>service.create({name:"Bad",choices:{tap:"not-a-value"}}),TemplateError);
   const item=service.create({name:"Delete",choices:{}}); service.remove(item.id);
   assert.equal(service.list().length,0); assert.ok(CATALOGUE.tap.length>0); db.close();
+});
+
+test("trusted store can queue public template publish and unpublish without customer association",async t=>{
+  const allowed=await api(t,"127.0.0.1/32");const blocked=await api(t);
+  const created=await allowed.request("/templates",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:"Public design",choices:{}})});assert.equal(created.status,201);const template=await created.json() as {id:string};
+  assert.equal((await blocked.request(`/templates/${template.id}/publish`,{method:"POST"})).status,403);
+  const published=await allowed.request(`/templates/${template.id}/publish`,{method:"POST"});assert.equal(published.status,202);assert.deepEqual(await published.json(),{id:template.id,revision:2,state:"queued"});
+  const queued=allowed.db.prepare("SELECT event_type,payload FROM sync_outbox WHERE entity_id=? AND acknowledged_at IS NULL ORDER BY created_at").all(template.id) as Array<{event_type:string;payload:string}>;assert.equal(queued.length,1);assert.equal(queued[0].event_type,"template.publish");const payload=JSON.parse(queued[0].payload) as {choices:Record<string,string>;product_snapshot:Record<string,unknown>;preview_images:string[]};assert.equal(Object.keys(payload.choices).length,12);assert.equal(Object.keys(payload.product_snapshot).length,12);assert.ok(payload.preview_images.length>0);
+  const updated=await allowed.request(`/templates/${template.id}`,{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({name:"Updated public design",choices:{tap:CATALOGUE.tap[1].value}})});assert.equal(updated.status,200);
+  const unpublished=await allowed.request(`/templates/${template.id}/publish`,{method:"DELETE"});assert.equal(unpublished.status,202);const last=allowed.db.prepare("SELECT event_type,payload FROM sync_outbox WHERE entity_id=? AND event_type='template.unpublish' ORDER BY created_at DESC LIMIT 1").get(template.id) as {event_type:string;payload:string};assert.equal(last.event_type,"template.unpublish");assert.equal((JSON.parse(last.payload) as {revision:number}).revision,4);
 });
 
 test("preview references accept existing local asset forms and reject unsafe or oversized values",t=>{

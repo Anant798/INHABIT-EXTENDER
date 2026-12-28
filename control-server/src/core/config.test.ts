@@ -49,6 +49,12 @@ test("config: silent under the test runner unless LOG_LEVEL says otherwise", () 
   assert.equal(loadConfig({ NODE_TEST_CONTEXT: "child-v8", LOG_LEVEL: "warn" }).logLevel, "warn");
 });
 
+test("config: template publishing accepts a per-install credential and keeps legacy names compatible",()=>{
+  assert.deepEqual([loadConfig({INHABIT_CLOUD_API_URL:"https://cloud.example",INHABIT_DEVICE_TOKEN:"x".repeat(43)}).customerSyncUrl,loadConfig({INHABIT_CLOUD_API_URL:"https://cloud.example",INHABIT_DEVICE_TOKEN:"x".repeat(43)}).customerSyncDeviceToken],["https://cloud.example","x".repeat(43)]);
+  assert.equal(loadConfig({INHABIT_CUSTOMER_SYNC_URL:"http://127.0.0.1:8788",INHABIT_CUSTOMER_SYNC_DEVICE_TOKEN:"x".repeat(43)}).customerSyncUrl,"http://127.0.0.1:8788");
+  assert.throws(()=>loadConfig({INHABIT_CLOUD_API_URL:"https://cloud.example",INHABIT_DEVICE_TOKEN:"short"}),ConfigError);
+});
+
 test("config: bad values stop start-up, naming every one", () => {
   for (const bad of ["abc", "0", "70000", "80.5", "-1"]) {
     assert.throws(

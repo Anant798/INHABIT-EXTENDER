@@ -127,7 +127,7 @@ test("pages: both pages are never cached and have their own Content-Security-Pol
     const page = await get(url); // fetch always sends its own Host: localhost and the port
     assert.equal(page.headers.get("cache-control"), "no-cache", url);
     const csp = page.headers.get("content-security-policy") ?? "";
-    assert.match(csp, /^default-src 'self'; script-src 'self';/, url);
+    assert.match(csp, /^default-src 'self'; script-src 'self'(?: 'sha256-[^']+')*;/, url);
     assert.match(csp, /connect-src 'self'( blob:)? ws:\/\/localhost:\d+ wss:\/\/localhost:\d+;/, url);
     assert.match(csp, frames, url);
   }

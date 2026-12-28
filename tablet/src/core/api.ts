@@ -41,6 +41,15 @@ export async function saveTemplate(name: string, choices: Record<string, string>
   return (await r.json()) as { id: string };
 }
 
+export async function publishStoreTemplate(templateId: string): Promise<{ id: string; revision: number; state: "queued" }> {
+  const r = await fetch(`/templates/${encodeURIComponent(templateId)}/publish`, { method: "POST" });
+  const data = (await r.json().catch(() => null)) as { id?: string; revision?: number; state?: string; error?: string } | null;
+  if (!r.ok || !data || data.state !== "queued" || typeof data.revision !== "number") {
+    throw new Error(data?.error ?? `Publish could not be queued (${r.status}).`);
+  }
+  return { id: data.id ?? templateId, revision: data.revision, state: "queued" };
+}
+
 export interface StoreCustomer {
   id: string;
   name: string;

@@ -28,3 +28,18 @@ test("pagePolicy: the phone may play its spoken replies (data: WAVs) and read th
   assert.match(tv, /media-src 'self';/);
   assert.match(tv, /frame-src 'self'/);
 });
+
+test("pagePolicy: only the phone's exact inline scripts are allowed by hash", () => {
+  const phone = pagePolicy("phone", "localhost:8787");
+  const tv = pagePolicy("tv", "localhost:8787");
+  for (const hash of [
+    "sha256-to2CX9egzmczEQWrOXWLMY78nWgEmBhZUa5Z2LiZg5I=",
+    "sha256-a4tS3lgLQp9Go3veEijH6YfwKQDKvOvzYyaBlapISBA=",
+    "sha256-dUl4wFBMUwWe2FdLi2GJAOq7e0+1WPWvEBNhL+EZwvs=",
+  ]) {
+    assert.ok(phone.includes(`'${hash}'`));
+    assert.ok(!tv.includes(hash));
+  }
+  assert.match(phone, /script-src 'self'/);
+  assert.doesNotMatch(phone, /script-src[^;]*'unsafe-inline'/);
+});

@@ -10,6 +10,7 @@ import {
   createStoreCustomer,
   issueStoreActivation,
   listStoreCustomers,
+  publishStoreTemplate,
   saveTemplate,
   type StoreCustomer,
 } from "../../core/api";
@@ -115,9 +116,10 @@ function MockupsCard({ catalogue, mockups }: { catalogue: Catalogue; mockups: Mo
   const { choices, synced } = useRoom();
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const [message, setMessage] = useState("");
   const [templateId, setTemplateId] = useState("");
-  const [manage, setManage] = useState(false);
+  const [manage] = useState(false);
   const [customers, setCustomers] = useState<StoreCustomer[]>([]);
   const [customerId, setCustomerId] = useState("");
   const [customerName, setCustomerName] = useState("");
@@ -139,8 +141,16 @@ function MockupsCard({ catalogue, mockups }: { catalogue: Catalogue; mockups: Mo
       );
       const saved = await saveTemplate(name, complete);
       setTemplateId(saved.id);
-      setMessage("Design saved locally.");
       setName("");
+      setPublishing(true);
+      try {
+        await publishStoreTemplate(saved.id);
+        setMessage("Template saved locally and queued for Showcase.");
+      } catch (publishError) {
+        setMessage(`Saved locally. Cloud publication could not be queued: ${publishError instanceof Error ? publishError.message : "Please try again."}`);
+      } finally {
+        setPublishing(false);
+      }
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Could not save template.");
     } finally {
@@ -257,16 +267,14 @@ function MockupsCard({ catalogue, mockups }: { catalogue: Catalogue; mockups: Mo
           <button
             type="button"
             className="pill"
-            onClick={() => {
-              setManage((value) => !value);
-              if (!manage) void loadCustomers();
-            }}
+            disabled={publishing}
+            onClick={() => void publishStoreTemplate(templateId).then(() => setMessage("Template publication queued for Showcase.")).catch((error: unknown) => setMessage(error instanceof Error ? error.message : "Could not queue template publication."))}
           >
-            Customer account
+            {publishing ? "Publishing…" : "Publish to Showcase"}
           </button>
         )}
       </div>
-      {manage && templateId && (
+      {import.meta.env.DEV && import.meta.env.VITE_CUSTOMER_PHASE === "enabled" && manage && templateId && (
         <div className="templateSave">
           <h3>Associate this design</h3>
           <label>

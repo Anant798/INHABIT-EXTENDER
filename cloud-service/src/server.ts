@@ -4,6 +4,7 @@ import argon2 from "argon2";
 import rateLimit from "express-rate-limit";
 import nodemailer from "nodemailer";
 import { migrate, pool, transaction } from "./db";
+import { publicTemplateRouter } from "./public-templates";
 
 export const app = express();
 const port = Number(process.env.PORT ?? 8788);
@@ -21,6 +22,7 @@ app.disable("x-powered-by");
 app.use(express.json({ limit: "128kb", strict: true }));
 app.get("/health",(_req,res)=>res.json({status:"ok"}));
 app.use((req,res,next)=>{res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");if(req.method!=="GET"&&req.method!=="HEAD"&&req.path.startsWith("/auth/")&&req.get("origin")!==origin){res.status(403).json({error:"Request origin is not allowed."});return;}next();});
+app.use(publicTemplateRouter);
 app.use("/auth/login",rateLimit({windowMs:15*60_000,limit:20,standardHeaders:true,legacyHeaders:false}));
 app.use("/auth/activate",rateLimit({windowMs:15*60_000,limit:10,standardHeaders:true,legacyHeaders:false}));
 

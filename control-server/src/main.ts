@@ -4,7 +4,7 @@ import { config } from "./core/config";
 import { componentLogger } from "./core/logger";
 import { createServer } from "./app";
 import { speech } from "./voice";
-import { openTemplateDatabase, startCustomerSync } from "./templates";
+import { openTemplateDatabase, startTemplateSync } from "./templates";
 
 const log = componentLogger("server");
 
@@ -16,5 +16,5 @@ server.listen(config.port, () => {
   speech.warmUp();
   if (speech.ttsAvailable()) log.info("Text-to-speech ready");
   else log.warn("Text-to-speech missing, run tools/setup.ps1");
-  if(config.customerSyncUrl&&config.customerSyncDeviceToken){const local=openTemplateDatabase(config.dataDir);startCustomerSync(local.db,local.showroomId,config.customerSyncUrl,config.customerSyncDeviceToken,server);log.info("Customer sync worker enabled");}
+  if(config.customerSyncUrl&&config.customerSyncDeviceToken){const local=openTemplateDatabase(config.dataDir);startTemplateSync(local.db,local.showroomId,config.customerSyncUrl,config.customerSyncDeviceToken,server);log.info("Template publishing worker enabled");}
 });
