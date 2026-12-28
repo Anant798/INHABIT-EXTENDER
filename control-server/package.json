@@ -6,9 +6,9 @@
   "scripts": {
     "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
     "build": "npm run clean && tsc",
-    "start": "node dist/main.js",
+    "start": "node --env-file=.env dist/main.js",
     "showroom:id": "node dist/templates/showroom-identity.js",
-    "dev": "ts-node src/main.ts | pino-pretty",
+    "dev": "node --env-file=.env -r ts-node/register src/main.ts | pino-pretty",
     "test": "npm run build && npm run schema:check && node --test --test-timeout=20000 \"dist/**/*test.js\"",
     "test:coverage": "npm run build && npm run schema:check && node --test --test-timeout=20000 --experimental-test-coverage --test-coverage-exclude=\"dist/**/*test.js\" --test-coverage-exclude=\"dist/integration/**\" --test-coverage-exclude=\"dist/generated/**\" --test-coverage-lines=93 --test-coverage-branches=90 --test-coverage-functions=85 \"dist/**/*test.js\"",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run test:coverage",
